@@ -7,7 +7,8 @@ import { test, expect } from './hulp.js';
 const FORMULIER = 'contact.html?onderwerp=prematuurkleding#formulier';
 // volgorde op de pagina (Ontwerprichting punt 1): G in 001, daarna B, K, A, I, H, J, F, C in 003
 const FOTOS = ['prematuur-regenboog-setje', 'prematuur-setjes-rek', 'prematuur-roze-setje', 'prematuur-hangers-mutsjes',
-  'prematuur-wit-shirtje-roze', 'prematuur-lieveheersbeestjes', 'prematuur-vestje-blaadjes', 'prematuur-mutsje-blauw', 'prematuur-strik-label'];
+  'prematuur-wit-shirtje-roze', 'prematuur-lieveheersbeestjes', 'prematuur-setje-bloemenbroekje', 'prematuur-mutsje-blauw', 'prematuur-overslagshirtje-wit'];
+// brief 2026-12-05-fotos-stoffen-maten: J en C zijn vervangen door nieuwe foto's van Carien (bron 29 en 21), zelfde plek en verhouding
 // plaats in het raster vanaf 761 px: [klasse, eerste kolom, kolommen, verschuiving desktop, verschuiving tablet]
 const RASTER = [['vb-b', 1, 7, 0, 0], ['vb-k', 9, 4, 96, 48], ['vb-a', 1, 5, 0, 0], ['vb-i', 7, 3, 64, 32],
   ['vb-h', 10, 3, 0, 0], ['vb-j', 1, 3, 0, 0], ['vb-f', 5, 5, 0, 0], ['vb-c', 10, 3, 128, 64]];

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { controleer, bouwMail, THEMAS } from '../src/formulier.js';
+import { controleer, bouwMail, THEMAS, MATEN } from '../src/formulier.js';
 
 const geldig = {
   naam: 'Zoë de Vries', email: 'zoe@example.nl', telefoon: '0612345678',
@@ -99,17 +99,35 @@ test('geen regeleinden en een maximumlengte in extra velden (geen kopinjectie)',
   assert.equal(new TextDecoder().decode(Uint8Array.from(atob(onderwerp), (c) => c.charCodeAt(0))), 'Website: Kraamcadeaubox – Zoë de Vries');
 });
 
-test('thema geldt alleen als het een van de acht thema\'s of "Een eigen stof of kleur" is', () => {
+test('thema geldt alleen als het een van de zeventien stoffen of "Een eigen stof of kleur" is', () => {
   const thema = (t) => (controleer({ ...geldig, box_thema: t }).velden.extra.find(([k]) => k === 'Thema') || [])[1];
   assert.equal(thema('Wilde blaadjes'), 'Wilde blaadjes');
   assert.equal(thema('Een eigen stof of kleur'), 'Een eigen stof of kleur');
   for (const t of ['giraf', 'Olifant', '<script>', 'Giraf\r\nBcc: x@y.nl', '']) assert.equal(thema(t), undefined, `thema ${JSON.stringify(t)}`);
 });
 
+// Brief 2026-12-05-fotos-stoffen-maten: negen nieuwe stoffen (namen van Carien); onbekende waarden geven geen themaregel
+const STOFFEN = ['Giraf', 'Vos', 'Tulp', 'Wilde blaadjes', 'Framboos', 'Regenboog', 'Wilgentakjes', 'Blaadjes en bloemen',
+  'Natuurlijke bloem', 'Hondje', 'Schildpad', 'Off white', 'Nude roze', 'Oud roze', 'Taupe', 'Cacao', 'Bruin'];
+test('de zeventien stoffen staan als "Thema: <naam>" in de mail; onbekende waarden niet', () => {
+  assert.deepEqual(THEMAS, [...STOFFEN, 'Een eigen stof of kleur']);
+  for (const t of STOFFEN) {
+    const r = controleer({ ...geldig, box_thema: t });
+    assert.deepEqual(r.velden.extra.find(([k]) => k === 'Thema'), ['Thema', t], `thema ${t}`);
+    assert.match(leesTekst(mail(r.velden)), new RegExp(`\nThema: ${t}\n`), `mail met ${t}`);
+  }
+  for (const t of ['Walvis', '<b>Giraf</b>', 'Bruin ', ' Bruin', 'bruin', 'Offwhite', 'Nude Roze', 'B'.repeat(500)]) {
+    const r = controleer({ ...geldig, box_thema: t });
+    assert.equal(r.ok, true, `verzending met box_thema ${JSON.stringify(t)}`);
+    assert.equal(r.velden.extra.find(([k]) => k === 'Thema'), undefined, `thema ${JSON.stringify(t)}`);
+    assert.doesNotMatch(leesTekst(mail(r.velden)), /Thema:/, `geen themaregel bij ${JSON.stringify(t)}`);
+  }
+});
+
 // Brief 2026-11-14-walvis-uit-assortiment: Walvis is uit het assortiment; de verzending slaagt, alleen het thema valt weg
 test('Walvis is geen geldig thema meer; de verzending slaagt wel', () => {
   assert.ok(!THEMAS.includes('Walvis'));
-  assert.deepEqual(THEMAS, ['Giraf', 'Vos', 'Tulp', 'Wilde blaadjes', 'Framboos', 'Regenboog', 'Wilgentakjes', 'Blaadjes en bloemen', 'Een eigen stof of kleur']);
+  assert.ok(THEMAS.includes('Blaadjes en bloemen') && THEMAS.length === 18); // de volledige lijst toetst de test hieronder
   for (const t of ['Walvis', 'walvis']) {
     const r = controleer({ ...geldig, box_thema: t });
     assert.equal(r.ok, true, `verzending met box_thema ${t}`);
@@ -117,7 +135,8 @@ test('Walvis is geen geldig thema meer; de verzending slaagt wel', () => {
   }
 });
 
-// Brief 2026-11-11-c5-babymaten: maatkeuzes per onderwerp (besluit Carst 11 nov.); maat 44, 46 en 48 erbij (Story 16, 12 nov.), bij de box weer weg, 34 en 36 erbij bij prematuurkleding (Carst 14 nov.)
+// Brief 2026-11-11-c5-babymaten: maatkeuzes per onderwerp (besluit Carst 11 nov.); maat 44, 46 en 48 erbij (Story 16, 12 nov.), bij de box weer weg, 34 en 36 erbij bij prematuurkleding (Carst 14 nov.);
+// prematuurkleding en iets op maat vanaf maat 38: 32, 34 en 36 weg (Carst 5 dec., brief 2026-12-05-fotos-stoffen-maten)
 const maatIn = (onderwerp, velden) => controleer({ ...geldig, onderwerp, ...velden }).velden.extra;
 
 test('kraamcadeaubox: alleen maat 50 t/m 74, als "maat 50" in de mail', () => {
@@ -129,9 +148,10 @@ test('kraamcadeaubox: alleen maat 50 t/m 74, als "maat 50" in de mail', () => {
   assert.match(leesTekst(mail(controleer({ ...geldig, box_maat: '50' }).velden)), /\nKledingmaat: maat 50\n/);
 });
 
-test('prematuurkleding: maat 32 t/m 50 of anders met een vrij veld', () => {
-  for (const m of ['32', '34', '36', '38', '44', '46', '48', '50']) assert.deepEqual(maatIn('Prematuurkleding', { prem_maat: m }), [['Maat van de baby', `maat ${m}`]]);
-  for (const m of ['56', '33', '35', '37', '42', '47', '92', '0', 'hack', '<script>', '<b>46</b>', '46cm', '4'.repeat(500)]) assert.deepEqual(maatIn('Prematuurkleding', { prem_maat: m }), [], `prem_maat ${JSON.stringify(m)}`);
+test('prematuurkleding: maat 38 t/m 50 of anders met een vrij veld', () => {
+  assert.deepEqual(MATEN.prem_maat, ['38', '44', '46', '48', '50', 'anders']);
+  for (const m of ['38', '44', '46', '48', '50']) assert.deepEqual(maatIn('Prematuurkleding', { prem_maat: m }), [['Maat van de baby', `maat ${m}`]]);
+  for (const m of ['32', '34', '36', '56', '33', '35', '37', '42', '47', '92', '0', 'hack', '<script>', '<b>46</b>', '46cm', '4'.repeat(500)]) assert.deepEqual(maatIn('Prematuurkleding', { prem_maat: m }), [], `prem_maat ${JSON.stringify(m)}`);
   // anders: alleen het vrije veld; leeg vrij veld geeft niets
   assert.deepEqual(maatIn('Prematuurkleding', { prem_maat: 'anders', prem_maat_anders: '1450 gram' }), [['Andere maat of gewicht', '1450 gram']]);
   assert.deepEqual(maatIn('Prematuurkleding', { prem_maat: 'anders', prem_maat_anders: '  ' }), []);
@@ -142,13 +162,15 @@ test('prematuurkleding: maat 32 t/m 50 of anders met een vrij veld', () => {
   const tekst = leesTekst(mail(controleer({ ...geldig, onderwerp: 'Prematuurkleding', prem_maat: 'anders', prem_maat_anders: '1450 gram' }).velden));
   assert.match(tekst, /\nAndere maat of gewicht: 1450 gram\n/);
   assert.match(leesTekst(mail(controleer({ ...geldig, onderwerp: 'Prematuurkleding', prem_maat: '48' }).velden)), /\nMaat van de baby: maat 48\n/);
-  assert.match(leesTekst(mail(controleer({ ...geldig, onderwerp: 'Prematuurkleding', prem_maat: '34' }).velden)), /\nMaat van de baby: maat 34\n/);
+  assert.match(leesTekst(mail(controleer({ ...geldig, onderwerp: 'Prematuurkleding', prem_maat: '38' }).velden)), /\nMaat van de baby: maat 38\n/);
+  for (const m of ['32', '34', '36']) assert.doesNotMatch(leesTekst(mail(controleer({ ...geldig, onderwerp: 'Prematuurkleding', prem_maat: m }).velden)), /Maat van de baby/, `prem_maat ${m} in de mail`);
   assert.doesNotMatch(tekst, /anders\n|Maat van de baby/);
 });
 
-test('iets op maat: maat 32 t/m 86 of anders met een vrij veld', () => {
-  for (const m of ['32', '38', '44', '46', '48', '50', '56', '62', '68', '74', '80', '86']) assert.deepEqual(maatIn('Iets op maat laten maken', { op_maat: m }), [['Maat', `maat ${m}`]]);
-  for (const m of ['92', '42', '47', '1', 'Anders', '<b>46</b>', '46cm', '86 ', 'x'.repeat(300)]) {
+test('iets op maat: maat 38 t/m 86 of anders met een vrij veld', () => {
+  assert.deepEqual(MATEN.op_maat, ['38', '44', '46', '48', '50', '56', '62', '68', '74', '80', '86', 'anders']);
+  for (const m of ['38', '44', '46', '48', '50', '56', '62', '68', '74', '80', '86']) assert.deepEqual(maatIn('Iets op maat laten maken', { op_maat: m }), [['Maat', `maat ${m}`]]);
+  for (const m of ['32', '34', '36', '92', '42', '47', '1', 'Anders', '<b>46</b>', '46cm', '86 ', 'x'.repeat(300)]) {
     const extra = maatIn('Iets op maat laten maken', { op_maat: m });
     if (m === '86 ') assert.deepEqual(extra, [['Maat', 'maat 86']]); // spaties eromheen tellen niet
     else assert.deepEqual(extra, [], `op_maat ${JSON.stringify(m)}`);

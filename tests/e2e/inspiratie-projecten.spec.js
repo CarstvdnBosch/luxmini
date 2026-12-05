@@ -7,13 +7,15 @@ const OP_MAAT = 'contact.html?onderwerp=iets-op-maat-laten-maken#formulier';
 const PROJECTEN = [
   { id: 'kleding', naam: 'Kleding', kort: 'Kleding', pad: '/inspiratie-kleding', licht: 'rgb(222, 183, 153)', diep: 'rgb(200, 134, 84)',
     links: [['Bespreek je idee', OP_MAAT]],
-    fotos: ['p-sjaaltje-kleur', 'p-shirtje-kleur', 'p-shirtje-roze-kleur-vierkant', 'p-broekje-kleur', 'p-broekje-vos', 'ig-outfit-ladder', 'ig-jasje-teddy', 'ig-jasje-tricot'] },
+    fotos: ['p-sjaaltje-kleur', 'p-shirtje-kleur', 'p-shirtje-roze-kleur-vierkant', 'p-broekje-kleur', 'p-broekje-vos', 'ig-outfit-ladder', 'ig-jasje-teddy', 'ig-jasje-tricot',
+      'kleding-shirtje-oker', 'kleding-body-bootjes'] }, // nieuwe foto's van Carien: brief 2026-12-05-fotos-stoffen-maten
   { id: 'textiel', naam: 'Knuffels, swaddles en babynest', kort: 'Knuffels', pad: '/inspiratie-knuffels-en-babynest', licht: 'rgb(181, 150, 158)', diep: 'rgb(174, 140, 148)',
     links: [['Bespreek je idee', OP_MAAT]],
-    fotos: ['p-swaddle-open-kleur', 'p-knuffel-naam', 'ig-babynest', 'p-swaddle-strik-kleur'] },
+    fotos: ['p-swaddle-open-kleur', 'p-knuffel-naam', 'ig-babynest', 'p-swaddle-strik-kleur', 'knuffel-taupe', 'douchehandschoen-gezichtje'] },
   { id: 'siliconen', naam: 'Siliconen en hangers', kort: 'Siliconen', pad: '/inspiratie-siliconen-en-hangers', licht: 'rgb(180, 177, 154)', diep: 'rgb(153, 149, 117)',
     links: [['Bespreek je idee', OP_MAAT]],
-    fotos: ['p-bijtring-kleur', 'p-bijtring-giraf-kleur', 'p-bijtring-naam', 'ig-bijtringen', 'ig-speenkoord-paardje', 'ig-charme-blauw', 'ig-charme-roze'] },
+    fotos: ['p-bijtring-kleur', 'p-bijtring-giraf-kleur', 'p-bijtring-naam', 'ig-bijtringen', 'ig-speenkoord-paardje', 'ig-charme-blauw', 'ig-charme-roze',
+      'speenkoord-regenboog', 'speenkoord-giraf'] },
   { id: 'boxen', naam: 'Kraamcadeauboxen', kort: 'Cadeauboxen', pad: '/inspiratie-kraamcadeauboxen', licht: 'rgb(195, 207, 188)', diep: 'rgb(131, 156, 117)',
     links: [["Bekijk thema's en prijzen", 'kraamcadeauboxen.html'], ['Bespreek je idee', 'contact.html?onderwerp=kraamcadeaubox#formulier']],
     fotos: ['hero-box-open', 'hero-box-dicht', 'box-giraf', 'box-vos', 'box-tulp', 'box-wilde-blaadjes', 'box-framboos', 'box-regenboog', 'box-wilgentakjes', 'box-blaadjes-en-bloemen'] },

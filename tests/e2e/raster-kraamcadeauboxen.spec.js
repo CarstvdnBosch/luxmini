@@ -45,9 +45,11 @@ test('raster: linkerrand op alle breedtes, rechterrand op desktop, maten en geen
       expect(Math.abs(m.t.tegels[3].r - m.label.r), `${w}: thema 4 op de rechterrand`).toBeLessThanOrEqual(1);
     }
     if ([1025, 1280, 1440].includes(w)) {
-      // 5: producten en stoffen scrollen niet: geen knoppen, geen tabstop
+      // 5: de producten scrollen niet: geen knoppen, geen tabstop. De stoffen (17 sinds brief 2026-12-05-fotos-stoffen-maten) scrollen
+      // in hetzelfde raster: stof 9 begint in de rechterrand, met knoppen en een tabstop (O1)
       await expect.poll(async () => { const n = await meet(page); return [n.p.scrolt, n.s.scrolt, n.p.knoppen, n.s.knoppen, n.p.tab, n.s.tab]; },
-        { message: `${w}: producten en stoffen zonder scrollen, knoppen en tabstop` }).toEqual([false, false, false, false, null, null]);
+        { message: `${w}: producten zonder scrollen, knoppen en tabstop; stoffen met` }).toEqual([false, true, false, true, null, '0']);
+      expect(m.s.tegels[8].l, `${w}: stof 9 begint rechts van de rand`).toBeGreaterThan(m.label.r);
     }
     if (w === 1024) {
       await expect.poll(async () => { const n = await meet(page); return [n.p.knoppen, n.s.knoppen, n.p.tab, n.s.tab]; },
@@ -70,12 +72,14 @@ test('raster: gelijke kolommen en vierkante foto\'s (criteria 3 en 4)', async ({
   expect(Math.abs(m.t.tegels[0].b - (2 * m.p.tegels[0].b + m.t.gat)), 'thema = 2 × kolom + gat').toBeLessThanOrEqual(1);
   expect(Math.abs(m.p.gat - m.s.gat), 'zelfde gat').toBeLessThanOrEqual(0.5);
   for (let i = 0; i < n; i++) expect(Math.abs(m.p.tegels[i].l - m.s.tegels[i].l), `${info.project.name}: product ${i + 1} en stof ${i + 1} op dezelfde x`).toBeLessThanOrEqual(1);
-  // 4: elke productfoto, de tekening en elke stoffoto is vierkant
-  expect(m.fotos.length).toBe(16);
+  // 4: elke productfoto en elke stoffoto is vierkant (de tekening van de douchehandschoen is een foto geworden; 17 stoffen: brief 2026-12-05)
+  expect(m.fotos.length).toBe(25);
   for (const f of m.fotos) expect(Math.abs(f.h - f.b), `vierkant (${f.b} × ${f.h})`).toBeLessThanOrEqual(1);
   // brief criterium 10: uitsnede met een klasse, geen inline style; width/height blijven de maat van het bestand
   await expect(page.locator('#productenrij img.p-knuffel-naam')).toHaveCSS('object-position', '50% 40%');
   await expect(page.locator('#productenrij img.p-speenkoord-hond')).toHaveCSS('object-position', /^50% 0(%|px)?$/);
+  await expect(page.locator('#productenrij img.p-douchehandschoen')).toHaveCSS('object-position', '50% 20%');
+  await expect(page.locator('#productenrij .product-tekening'), 'geen lijntekening meer').toHaveCount(0);
   expect(await page.locator('#productenrij [style], #stoffenrij [style], #themacarrousel [style]').count(), 'geen inline style').toBe(0);
   const maten = await page.locator('#productenrij img').evaluateAll(is => is.map(i => [i.getAttribute('width'), i.getAttribute('height')]));
   for (const [w, h] of maten) expect([w, h]).toEqual(['600', '800']);

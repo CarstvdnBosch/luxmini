@@ -38,7 +38,7 @@ De huidige productfoto's zijn bruikbaar, maar het zijn vooral studiofoto's op ee
 14. De dichte box met naam op linnen, en dezelfde box half open
 15. Per thema een **staande** foto van de open box (de huidige zijn liggend en grijs)
 16. Stofstalen van alle thema's naast elkaar, van bovenaf
-20. **Douchehandschoen** — los, staand (3 : 4), op een lichte achtergrond zoals de andere productfoto's (`p-*-kleur.jpg`); liefst met naam. Op Kraamcadeauboxen ("Wat er in de box kan") staat tot dan een lijntekening (brief 2026-11-06).
+20. ~~**Douchehandschoen**~~ — **binnen (5 dec. 2026, foto's van Carien).** In de productrij van Kraamcadeauboxen staat `p-douchehandschoen-kleur.jpg` (taupe, met gezichtje en LUX-label; `-600` erbij); een close-up (`douchehandschoen-gezichtje.jpg`) staat op Inspiratie · Knuffels (brief 2026-12-05-fotos-stoffen-maten). Een versie met naam is nog welkom.
 
 ### Over Carien
 17. Portret van Carien aan het werk, met daglicht op het gezicht
@@ -66,4 +66,14 @@ Het logo is nu een PNG van 248 px breed. Daardoor kan het in de intro niet grote
 
 ## Tijdelijke foto's
 - **Belettering** in Personaliseren toont tijdelijk `hero-box-dicht.jpg` (de doos met naam), tot er een foto van belettering op kleding is (opname 8).
-- **Douchehandschoen** op Kraamcadeauboxen: een lijntekening op grijsblauw, tot er een foto is (opname 20). Geen nepfoto.
+
+## Foto's van Carien, 5 dec. 2026 (brief 2026-12-05-fotos-stoffen-maten)
+Webversies (eerst rechtgezet volgens EXIF, daarna zonder EXIF opgeslagen; lichte warme correctie; JPEG 80):
+- `p-douchehandschoen-kleur.jpg` (900 × 1200, `-600`) — productrij Kraamcadeauboxen (bron 16).
+- `prematuur-setje-bloemenbroekje.jpg` (1050 × 1400, `-600`) — Prematuurkleding 003, plek J (bron 29); vervangt `prematuur-vestje-blaadjes.jpg`.
+- `prematuur-overslagshirtje-wit.jpg` (1400 × 1050, `-800`, `-600`) — Prematuurkleding 003, plek C (bron 21); vervangt `prematuur-strik-label.jpg`.
+- `kleding-shirtje-oker.jpg`, `kleding-body-bootjes.jpg` — Inspiratie · Kleding (bron 10 en 15).
+- `knuffel-taupe.jpg`, `douchehandschoen-gezichtje.jpg` — Inspiratie · Knuffels (bron 44 en 38).
+- `speenkoord-regenboog.jpg`, `speenkoord-giraf.jpg` — Inspiratie · Siliconen (bron 24 en 27).
+- Negen stoffen (320 × 320, middenuitsnede): `stof-natuurlijke-bloem.jpg`, `stof-hondje.jpg`, `stof-schildpad.jpg`, `stof-off-white.jpg`, `stof-nude-roze.jpg`, `stof-oud-roze.jpg`, `stof-taupe.jpg`, `stof-cacao.jpg`, `stof-bruin.jpg`.
+- Nog niet gebruikt: de kartonnen dozen "Lux mini 2020" (bron 09, 13, 30, 40; later 40), de andere speenkoorden en de dubbele opnames.

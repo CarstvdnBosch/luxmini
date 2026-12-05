@@ -56,19 +56,22 @@ export const DATUM_VOLGT = ['box_datum_volgt', 'prem_datum_volgt', 'nest_datum_v
 export const DATUM_VOLGT_REGEL = 'volgt nog (Carien neemt eerst contact op)';
 // Maatkeuzes per veld (besluit Carst 11 nov., brief 2026-11-11-c5-babymaten; 44, 46 en 48 erbij: Story 16, 12 nov.,
 // brief 2026-11-12-productrij-carrousel-en-maten; bij de box weer weg en 34 en 36 erbij bij prematuurkleding:
-// Carst 14 nov., brief 2026-11-14-goedkeuringen-teksten).
+// Carst 14 nov., brief 2026-11-14-goedkeuringen-teksten). Prematuurkleding en iets op maat vanaf maat 38 (32, 34 en 36 weg):
+// Carst 5 dec., brief 2026-12-05-fotos-stoffen-maten.
 // Andere waarden vallen weg;
 // in de mail staat "maat 50". "anders" geeft geen maatregel, dan telt het vrije veld.
 export const MATEN = {
   box_maat: ['50', '56', '62', '68', '74'],
-  prem_maat: ['32', '34', '36', '38', '44', '46', '48', '50', 'anders'],
-  op_maat: ['32', '38', '44', '46', '48', '50', '56', '62', '68', '74', '80', '86', 'anders'],
+  prem_maat: ['38', '44', '46', '48', '50', 'anders'],
+  op_maat: ['38', '44', '46', '48', '50', '56', '62', '68', '74', '80', '86', 'anders'],
 };
 // Vrij veld bij "Anders" → het bijbehorende keuzeveld. Valt weg als daar een vaste maat is gekozen
 // (een verborgen, eerder ingevuld vrij veld gaat dus niet mee naast een vaste maat).
 const ANDERS_BIJ = { prem_maat_anders: 'prem_maat', op_maat_anders: 'op_maat' };
 // Thema's zoals op de site (Kraamcadeauboxen en de keuzelijst in het formulier); andere waarden vallen weg.
-export const THEMAS = ['Giraf', 'Vos', 'Tulp', 'Wilde blaadjes', 'Framboos', 'Regenboog', 'Wilgentakjes', 'Blaadjes en bloemen', 'Een eigen stof of kleur'];
+// Zeventien stoffen: de acht thema's, drie nieuwe prints en zes effen stoffen (namen van Carien; brief 2026-12-05-fotos-stoffen-maten).
+export const THEMAS = ['Giraf', 'Vos', 'Tulp', 'Wilde blaadjes', 'Framboos', 'Regenboog', 'Wilgentakjes', 'Blaadjes en bloemen',
+  'Natuurlijke bloem', 'Hondje', 'Schildpad', 'Off white', 'Nude roze', 'Oud roze', 'Taupe', 'Cacao', 'Bruin', 'Een eigen stof of kleur'];
 export const EIGEN_STOF = 'Een eigen stof of kleur';
 
 // Kleurkeuze (wens Carst 14 nov., brief 2026-11-14-kleurkeuze; Carien kan de lijst later bijstellen): hoofdkleur en tweede kleur
@@ -190,7 +193,8 @@ export function controleer(form) {
     let waarde = schoon(get(naam), max);
     if (DATUM_VOLGT.includes(naam)) waarde = get(naam) === 'ja' ? DATUM_VOLGT_REGEL : '';
     if (naam === 'box_formaat') waarde = FORMATEN.includes(waarde) ? `€ ${waarde}` : '';
-    if (naam === 'box_thema' && !THEMAS.includes(waarde)) waarde = '';
+    // thema: alleen een exacte naam uit de lijst (ook geen spaties eromheen; de keuzekaarten sturen de naam precies zo)
+    if (naam === 'box_thema' && !THEMAS.includes(String(get(naam) ?? ''))) waarde = '';
     if (MATEN[naam]) waarde = MATEN[naam].includes(waarde) && waarde !== 'anders' ? `maat ${waarde}` : '';
     if (KLEUR_KEUZE[naam]) waarde = KLEUR_KEUZE[naam].includes(waarde) && waarde !== 'anders' ? waarde : '';
     if (ANDERS_BIJ[naam] || KLEUR_ANDERS_BIJ[naam]) {

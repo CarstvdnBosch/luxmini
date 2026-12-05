@@ -7,7 +7,7 @@ const SECTIES = [['', 'Babynest'], ['babynest', 'Het nest'], ['stof', 'De stof']
 const FORMULIER = 'contact.html?onderwerp=babynest#formulier';
 const BLOKKEN = [
   { id: 'babynest', kleur: '#B5969E', kop: 'Het nest', pijl: 'Bespreek je idee', href: FORMULIER },
-  { id: 'stof', kleur: '#C3CFBC', kop: 'De stof', pijl: 'Bekijk de stoffen', href: 'kraamcadeauboxen.html#stoffen' }, // besluit Carst 14 nov.: dezelfde negen stoffen
+  { id: 'stof', kleur: '#C3CFBC', kop: 'De stof', pijl: 'Bekijk de stoffen', href: 'kraamcadeauboxen.html#stoffen' }, // besluit Carst 14 nov.: dezelfde stoffen (sinds 5 dec. zeventien)
   { id: 'dekentje', kleur: '#DEB799', kop: 'Het dekentje', pijl: 'Vraag ernaar', href: FORMULIER },
 ];
 const INKT = 'rgb(32, 32, 32)';

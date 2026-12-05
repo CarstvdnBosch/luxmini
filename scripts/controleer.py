@@ -28,7 +28,7 @@ Wat het doet:
     de foto (Babynest net zo vol als de andere twee), koppen binnen de kolom op 1025/1280/1440),
     002 Technieken (vier links, diepe tint bij aanwijzen, kaarten op touch-tablets, op mobiel vier lookbook-panelen met tabjes),
     003 Inspiratie (grote foto, witte tekst 4,5:1 op de sluier, #contact),
-    004 Instagram; LET OP's (tijdelijke foto's, babynestfoto, douchehandschoen;
+    004 Instagram; LET OP's (tijdelijke foto's, babynestfoto; douchehandschoen met foto, 5 dec.;
     goedgekeurde teksten en formuliervelden juist zonder LET OP, Carst 14 nov.); prijskaarten en contactlinks met ?onderwerp=;
     formulier met groepen per onderwerp; Kraamcadeauboxen (volgorde,
     acht thema's twee kolommen breed in sets van vier/twee, statementfoto direct
@@ -895,8 +895,11 @@ def controleer_bestanden():
     if "nest-lijst" in home or "ig-babynest.jpg" in (drie.group(0) if drie else ""):
         fouten.append("index.html: het drieluik heeft nog de kleine ingelijste babynestfoto (wens Carst 14 nov.: net zo vol als de andere kolommen)")
     box = (ROOT / "kraamcadeauboxen.html").read_text(encoding="utf-8")
-    if not re.search(r"<!--\s*LET OP:[^>]*douchehandschoen[^>]*-->\s*<li class=\"product\"><div class=\"product-tekening\">", box):
-        fouten.append("kraamcadeauboxen.html: de douchehandschoen (lijntekening) heeft geen LET OP-opmerking")
+    # brief 2026-12-05-fotos-stoffen-maten (criterium 17): de lijntekening is vervangen door een echte foto, de LET OP is weg
+    if "product-tekening" in box or not re.search(r'<li class="product"><img class="p-douchehandschoen"[^>]*data-src="assets/img/p-douchehandschoen-kleur-600\.jpg"', box):
+        fouten.append("kraamcadeauboxen.html: de douchehandschoen in de productrij heeft geen foto (p-douchehandschoen-kleur-600.jpg) of nog de lijntekening")
+    if re.search(r"<!--\s*LET OP:[^>]*douchehandschoen", box):
+        fouten.append("kraamcadeauboxen.html: de LET OP over de foto van de douchehandschoen staat er nog (foto aangeleverd door Carien, 5 dec.)")
     if "Douchehandschoen" not in (PROJECT / "docs" / "fotolijst.md").read_text(encoding="utf-8"):
         fouten.append("docs/fotolijst.md: de opname 'Douchehandschoen' ontbreekt")
     contact = (ROOT / "contact.html").read_text(encoding="utf-8")
@@ -907,15 +910,14 @@ def controleer_bestanden():
             fouten.append(f"contact.html: de formuliervelden voor {stuk} hebben nog een LET OP-opmerking (goedgekeurd door Carst, 14 nov.)")
         if f'name="{veld}"' not in contact:
             fouten.append(f"contact.html: het veld {veld} ({stuk}) ontbreekt")
-    # criterium 8: "wacht op akkoord Carien" alleen nog bij de douchehandschoen (herotabjes goedgekeurd: Carst 14 nov., open vraag 1)
+    # criterium 8: "wacht op akkoord Carien" nergens meer (herotabjes goedgekeurd: Carst 14 nov., open vraag 1; de douchehandschoen
+    # heeft sinds 5 dec. een foto, brief 2026-12-05-fotos-stoffen-maten)
     for pagina in ["index.html", "werkwijze.html", "prematuurkleding.html", "kraamcadeauboxen.html", "inspiratie.html", "contact.html", "privacy.html"]:
         html = (ROOT / pagina).read_text(encoding="utf-8")
         for m in re.finditer(r"<!--(?:(?!-->).)*?wacht op akkoord Carien(?:(?!-->).)*-->\s*(<[^>]*>)?", html, re.S):
-            toegestaan = pagina == "kraamcadeauboxen.html" and "douchehandschoen" in m.group(0)
-            if not toegestaan:
-                regel = html[:m.start()].count("\n") + 1
-                fouten.append(f"{pagina} r. {regel}: 'wacht op akkoord Carien' staat er nog (goedgekeurd door Carst, 14 nov.)")
-        if pagina != "kraamcadeauboxen.html" and "wacht op akkoord Carien" in html:
+            regel = html[:m.start()].count("\n") + 1
+            fouten.append(f"{pagina} r. {regel}: 'wacht op akkoord Carien' staat er nog (goedgekeurd door Carst, 14 nov.)")
+        if "wacht op akkoord Carien" in html:
             fouten.append(f"{pagina}: 'wacht op akkoord Carien' staat er nog (goedgekeurd door Carst, 14 nov.)")
     # criterium 10 en 11: de quote op Inspiratie is Cariens zin van de oude site; de oude quote is overal weg
     insp = (ROOT / "inspiratie.html").read_text(encoding="utf-8")
@@ -1571,7 +1573,7 @@ def controleer_babynest(browser):
           return [r ? r.textContent.replace(/\\s+/g, ' ').trim() : null, r ? parseFloat(getComputedStyle(r).fontSize) : 0, z ? z.textContent.trim() : null, z ? getComputedStyle(z).color : null,
             z ? parseFloat(getComputedStyle(z).fontSize) : 0, a ? [a.textContent.trim(), a.getAttribute('href')] : null, s.querySelector('.label').textContent.trim(),
             s.getBoundingClientRect().height, innerHeight]; }""")
-        if p[0] != "Richtprijs € 95" or not 30 <= p[1] <= 34 or p[2] != "De prijs kan iets wijzigen, afhankelijk van de stof en extra wensen." or p[3] != INKT or p[4] < 16 \
+        if p[0] != "Richtprijs € 105" or not 30 <= p[1] <= 34 or p[2] != "De prijs kan iets wijzigen, afhankelijk van de stof en extra wensen." or p[3] != INKT or p[4] < 16 \
                 or p[5] != ["Vraag naar de prijs", v["formulier"]] or p[6] != "Prijs":
             fouten.append(f"{tag}: #prijs heeft niet de richtprijs (ca. 32 px), de zin in inkt en 'Vraag naar de prijs' ({p})")
         elif naam == "mobiel" and p[7] > 0.5 * p[8]:
@@ -1605,15 +1607,16 @@ PROJECTEN = [
     {"id": "kleding", "naam": "Kleding", "kort": "Kleding", "pagina": "inspiratie-kleding.html", "licht": "#DEB799", "diep": "#C88654",
      "uitleg": "Maatwerk in (prematuur)babykleding: net iets anders en persoonlijks. Samen kies je wat het wordt, en in welke stof, kleur en maat. Een naam, geboortedatum of klein figuurtje, geborduurd op kleding, knuffels en zakjes. Carien maakt elk stuk met de hand in haar atelier in Ospel.",
      "links": [["Bespreek je idee", OP_MAAT]],
-     "fotos": ["p-sjaaltje-kleur", "p-shirtje-kleur", "p-shirtje-roze-kleur-vierkant", "p-broekje-kleur", "p-broekje-vos", "ig-outfit-ladder", "ig-jasje-teddy", "ig-jasje-tricot"]},
+     "fotos": ["p-sjaaltje-kleur", "p-shirtje-kleur", "p-shirtje-roze-kleur-vierkant", "p-broekje-kleur", "p-broekje-vos", "ig-outfit-ladder", "ig-jasje-teddy", "ig-jasje-tricot",
+                "kleding-shirtje-oker", "kleding-body-bootjes"]},  # nieuwe foto's van Carien: brief 2026-12-05-fotos-stoffen-maten
     {"id": "textiel", "naam": "Knuffels, swaddles en babynest", "kort": "Knuffels", "pagina": "inspiratie-knuffels-en-babynest.html", "licht": "#B5969E", "diep": "#AE8C94",
      "uitleg": "Een knuffel en swaddle met naam, of een babynest in de stof en kleur die jij kiest. Een naam, geboortedatum of klein figuurtje, geborduurd op kleding, knuffels en zakjes. Knuffel en swaddle zitten in elke kraamcadeaubox. Een eigen stof of kleur is altijd bespreekbaar.",
      "links": [["Bespreek je idee", OP_MAAT]],
-     "fotos": ["p-swaddle-open-kleur", "p-knuffel-naam", "ig-babynest", "p-swaddle-strik-kleur"]},
+     "fotos": ["p-swaddle-open-kleur", "p-knuffel-naam", "ig-babynest", "p-swaddle-strik-kleur", "knuffel-taupe", "douchehandschoen-gezichtje"]},
     {"id": "siliconen", "naam": "Siliconen en hangers", "kort": "Siliconen", "pagina": "inspiratie-siliconen-en-hangers.html", "licht": "#B4B19A", "diep": "#999575",
      "uitleg": "Bijtring, speenkoord, sleutelhanger, Maxi-Cosi-hanger en mobiel, in jouw kleuren en met naam. Altijd met naam of eigen detail. Een bijtring of speenkoord kan ook in de kraamcadeaubox van € 80.",
      "links": [["Bespreek je idee", OP_MAAT]],
-     "fotos": ["p-bijtring-kleur", "p-bijtring-giraf-kleur", "p-bijtring-naam", "ig-bijtringen", "ig-speenkoord-paardje", "ig-charme-blauw", "ig-charme-roze"]},
+     "fotos": ["p-bijtring-kleur", "p-bijtring-giraf-kleur", "p-bijtring-naam", "ig-bijtringen", "ig-speenkoord-paardje", "ig-charme-blauw", "ig-charme-roze", "speenkoord-regenboog", "speenkoord-giraf"]},
     {"id": "boxen", "naam": "Kraamcadeauboxen", "kort": "Cadeauboxen", "pagina": "inspiratie-kraamcadeauboxen.html", "licht": "#C3CFBC", "diep": "#839C75",
      "uitleg": "Een box vol handgemaakte babyproducten in één thema, met de naam en geboortedatum van de baby. Zelfs de doos is persoonlijk. Vier formaten, van € 35 tot € 80. Een kraamcadeaubox wordt binnen 7 werkdagen verzonden.",
      "links": [["Bekijk thema's en prijzen", "kraamcadeauboxen.html"], ["Bespreek je idee", "contact.html?onderwerp=kraamcadeaubox#formulier"]],
@@ -1777,7 +1780,8 @@ def KLEURVELDEN(pre):
     return [["input", f"{pre}_kleur", "radio"]] * 11 + [["input", f"{pre}_kleur_anders", "text"]] + [["input", f"{pre}_kleur2", "radio"]] * 12 + [["input", f"{pre}_kleur2_anders", "text"]]
 
 # brief 2026-11-06: eerst het onderwerp, dan de groepen; thema als keuzekaarten met het blok eigen stof (brief 2026-11-11-c7-stofkeuze) (alle velden optioneel), bericht, naam, e-mail, telefoon
-FORMULIER_VELDEN = [["select", "onderwerp", ""]] + [["input", "box_formaat", "radio"]] * 4 + [["input", "box_thema", "radio"]] * 10 + [["input", "stof_foto", "file"], ["input", "stof_link", "text"]] + [["input", "box_naam", "text"], ["input", "box_datum", "text"], ["input", "box_datum_volgt", "checkbox"], ["select", "box_maat", ""],
+# brief 2026-12-05-fotos-stoffen-maten: raster 1 (elf prints en de eigen stof), het blok eigen stof, raster 2 (zes effen stoffen) en "Nog niet gekozen"
+FORMULIER_VELDEN = [["select", "onderwerp", ""]] + [["input", "box_formaat", "radio"]] * 4 + [["input", "box_thema", "radio"]] * 12 + [["input", "stof_foto", "file"], ["input", "stof_link", "text"]] + [["input", "box_thema", "radio"]] * 7 + [["input", "box_naam", "text"], ["input", "box_datum", "text"], ["input", "box_datum_volgt", "checkbox"], ["select", "box_maat", ""],
                     ["select", "prem_maat", ""], ["input", "prem_maat_anders", "text"], ["input", "prem_naam", "text"]] + KLEURVELDEN("prem") + [["input", "prem_datum_volgt", "checkbox"], ["input", "nest_stof", "text"], ["input", "nest_naam", "text"]] + KLEURVELDEN("nest") + [["input", "nest_datum_volgt", "checkbox"],
                     ["select", "op_maat", ""], ["input", "op_maat_anders", "text"]] + KLEURVELDEN("op") + [["input", "op_maat_datum_volgt", "checkbox"],  # maatkeuzes: brief 2026-11-11-c5-babymaten (besluit Carst); vakjes "Geboortedatum volgt nog": brief 2026-11-14-geboortedatum-volgt
                     ["textarea", "bericht", ""], ["input", "naam", "text"], ["input", "email", "email"], ["input", "telefoon", "tel"], ["input", "website", "text"],

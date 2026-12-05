@@ -250,6 +250,7 @@ test('touch: de iconen staan er zonder aanwijzen; formulier op 390 px compact, b
     return { zicht: ks.flatMap((k) => [...k.querySelectorAll('.icoon')].map((s) => getComputedStyle(s).opacity)),
       kaarten: ks.map((k) => { const r = k.getBoundingClientRect(), g = k.querySelector('.keuze-iconen').getBoundingClientRect(); return { b: r.width, h: r.height, marge: r.right - g.right, binnen: g.left >= r.left && g.bottom <= r.bottom }; }),
       rij: document.querySelector('.keuze-kaarten').getBoundingClientRect().height, groep: document.querySelector('.groep[data-groep="Kraamcadeaubox"]').getBoundingClientRect().height,
+      stof: document.querySelector('fieldset.stofkeuze').getBoundingClientRect().height,
       breed: document.documentElement.scrollWidth - document.documentElement.clientWidth };
   });
   expect(m.zicht.every((o) => o === '1'), 'alle iconen zichtbaar zonder aanwijzen').toBe(true);
@@ -258,7 +259,9 @@ test('touch: de iconen staan er zonder aanwijzen; formulier op 390 px compact, b
   if (info.project.name === 'mobiel') {
     expect(m.rij, '.keuze-kaarten ≤ 400 px').toBeLessThanOrEqual(400);
     m.kaarten.forEach((k, i) => expect(k.marge, `€ ${PRIJZEN[i]}: minstens 12 px marge rechts`).toBeGreaterThanOrEqual(12));
-    expect(m.groep, 'groep Kraamcadeaubox hooguit 180 px hoger (was 1306 px)').toBeLessThanOrEqual(1306 + 180);
+    // brief 2026-12-05-fotos-stoffen-maten: de themagroep groeide door de negen nieuwe stoffen van 574 naar ca. 960 px (die heeft een
+    // eigen grens, O6 in stofkeuze.spec.js: ≤ 1000 px); de grens hier blijft voor de rest van de groep gelijk
+    expect(m.groep - (m.stof - 574), 'groep Kraamcadeaubox (zonder de groei van de stoffen) hooguit 180 px hoger (was 1306 px)').toBeLessThanOrEqual(1306 + 180);
   }
 });
 

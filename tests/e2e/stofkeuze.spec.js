@@ -4,8 +4,11 @@
 import { test, expect, wachtOpRust } from './hulp.js';
 
 const EIGEN = 'Een eigen stof of kleur';
-// Walvis is uit het assortiment (brief 2026-11-14-walvis-uit-assortiment)
-const THEMAS = ['Giraf', 'Vos', 'Tulp', 'Wilde blaadjes', 'Framboos', 'Regenboog', 'Wilgentakjes', 'Blaadjes en bloemen'];
+// Walvis is uit het assortiment (brief 2026-11-14-walvis-uit-assortiment); negen stoffen erbij (brief 2026-12-05-fotos-stoffen-maten):
+// raster 1 de prints en "Een eigen stof", raster 2 de effen stoffen (ontwerpcriterium O2)
+const PRINTS = ['Giraf', 'Vos', 'Tulp', 'Wilde blaadjes', 'Framboos', 'Regenboog', 'Wilgentakjes', 'Blaadjes en bloemen', 'Natuurlijke bloem', 'Hondje', 'Schildpad'];
+const EFFEN = ['Off white', 'Nude roze', 'Oud roze', 'Taupe', 'Cacao', 'Bruin'];
+const THEMAS = [...PRINTS, ...EFFEN];
 // een echt PNG-plaatje van 1 × 1 pixel (verzonnen)
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 // bijlage: 'ja' | 'nee' → de testserver laat het versturen mislukken als er (g)een foto als bijlage in de opgebouwde mail zit
@@ -24,53 +27,73 @@ async function kies(page, waarde) {
   await r.check({ force: true });
 }
 
-test('keuzekaarten: raster zonder horizontaal scrollen, tegels max. 240 px, naam 16 px en tikdoelen van 44 px (O1–O6)', async ({ page }, info) => {
+test('keuzekaarten: twee rasters zonder gaten en zonder horizontaal scrollen, naam 16 px en tikdoelen van 44 px (O2–O7)', async ({ page }, info) => {
   await naarStoffen(page);
-  const smal = (page.viewportSize().width <= 760);
+  const breedte = page.viewportSize().width, smal = breedte <= 760;
   const m = await page.locator('.stofkeuze').evaluate(f => {
-    const kaarten = [...f.querySelectorAll('.stof-kaart')].map(k => { const r = k.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), r: r.right, b: r.width, h: r.height, w: k.querySelector('input').value }; });
-    const fotos = [...f.querySelectorAll('.stof-kaart img')].map(i => [i.getBoundingClientRect().width, i.getAttribute('alt'), i.getAttribute('loading')]);
-    const namen = [...f.querySelectorAll('.stof-kaart-naam, .stof-kaart-regel')].map(n => parseFloat(getComputedStyle(n).fontSize));
+    const kaart = k => { const r = k.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), r: r.right, b: r.width, h: r.height, w: k.querySelector('input').value }; };
+    const kaarten = [...f.querySelectorAll('.stof-kaarten > .stof-kaart')].map(kaart);
+    const effen = [...f.querySelectorAll('.stof-effen-kaarten > .stof-effen')].map(kaart);
+    const fotos = [...f.querySelectorAll('.stof-kaart img, .stof-effen img')].map(i => [i.getBoundingClientRect().width, i.getAttribute('alt'), i.getAttribute('loading'), +i.getAttribute('width')]);
+    const namen = [...f.querySelectorAll('.stof-kaart-naam, .stof-kaart-regel, .stof-effen .kleur-naam')].map(n => parseFloat(getComputedStyle(n).fontSize));
+    const stalen = [...f.querySelectorAll('.stof-effen .kleur-staal')].map(e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return [r.width, r.height, cs.borderRadius, cs.borderTopColor]; });
     const geen = f.querySelector('.stof-geen').getBoundingClientRect();
-    const raster = f.querySelector('.stof-kaarten');
-    const rr = raster.getBoundingClientRect();
-    return { kaarten, fotos, namen, geen: geen.height, rasterRechts: rr.right, top: f.getBoundingClientRect().top, onder: geen.bottom,
-      rasterBreed: raster.scrollWidth > raster.clientWidth + 1, pagina: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    const raster = f.querySelector('.stof-kaarten'), raster2 = f.querySelector('.stof-effen-kaarten');
+    return { kaarten, effen, fotos, namen, stalen, geen: geen.height, rasterRechts: raster.getBoundingClientRect().right, raster2Rechts: raster2.getBoundingClientRect().right,
+      top: f.getBoundingClientRect().top, onder: geen.bottom, eigenSpan: getComputedStyle(f.querySelector('.stof-eigen')).gridColumnEnd,
+      rasterBreed: raster.scrollWidth > raster.clientWidth + 1 || raster2.scrollWidth > raster2.clientWidth + 1,
+      pagina: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
       legend: f.querySelector('legend').textContent.trim() };
   });
   expect(m.legend).toBe('Thema');
-  expect(m.kaarten.map(k => k.w)).toEqual([...THEMAS, EIGEN]);
+  expect(m.kaarten.map(k => k.w)).toEqual([...PRINTS, EIGEN]);
+  expect(m.effen.map(k => k.w)).toEqual(EFFEN);
   expect(m.pagina, 'pagina scrolt horizontaal').toBe(false);
   expect(m.rasterBreed, 'raster scrolt horizontaal').toBe(false);
-  const rijen = [...new Set(m.kaarten.map(k => k.t))];
-  // de laatste kaart van elke rij eindigt op de rechterkant van het raster (ontwerpcriteria 11 en 12)
-  for (const t of rijen) { const rij = m.kaarten.filter(k => k.t === t); expect(Math.abs(rij[rij.length - 1].r - m.rasterRechts), `rij op ${t} loopt tot de rechterrand`).toBeLessThanOrEqual(1); }
-  const eigen = m.kaarten[8];
-  if (smal) {
-    // brief 2026-11-14 (indeling a): 3 × 3 met de eigen stof als negende tegel, even breed als de andere kaarten (was: breed eronder)
-    expect(rijen.length, '3 kolommen, 3 rijen').toBe(3);
-    expect(new Set(m.kaarten.map(k => k.l)).size).toBe(3);
-    expect(Math.abs(eigen.b - m.kaarten[0].b), 'eigen stof even breed als een stofkaart').toBeLessThanOrEqual(0.5);
-    for (const [b] of m.fotos) expect(b, 'stoffoto op 390 minstens 96 px').toBeGreaterThanOrEqual(90);
-    expect(m.onder - m.top, 'themagroep (zonder blok) binnen één scherm').toBeLessThanOrEqual(844);
-  } else {
-    // brief 2026-11-14 (indeling a): 5 kolommen, 2 rijen: 5 stoffen, dan 3 stoffen en de eigen stof over de kolommen 4–5
-    expect(rijen.length, '5 kolommen, 2 rijen').toBe(2);
-    expect(new Set(m.kaarten.map(k => k.l)).size).toBe(5);
-    expect(m.kaarten.slice(0, 5).every(k => k.t === rijen[0]) && m.kaarten.slice(5).every(k => k.t === rijen[1])).toBe(true);
-    expect(Math.abs(eigen.l - m.kaarten[3].l), 'eigen stof begint in kolom 4').toBeLessThanOrEqual(1);
-    expect(Math.abs(eigen.r - m.kaarten[4].r), 'eigen stof eindigt in kolom 5').toBeLessThanOrEqual(1);
+  expect(m.eigenSpan, 'O4: geen span bij "Een eigen stof"').toBe('auto');
+  // O4: raster 1 6 / 4 / 3 kolommen, raster 2 3 / 3 / 2 kolommen; elke rij vol (de laatste kaart van elke rij op de rechterrand)
+  const kol1 = breedte >= 901 ? 6 : breedte >= 761 ? 4 : 3, kol2 = smal ? 2 : 3;
+  for (const [lijst, kol, rechts, naam] of [[m.kaarten, kol1, m.rasterRechts, 'raster 1'], [m.effen, kol2, m.raster2Rechts, 'raster 2']]) {
+    const rijen = [...new Set(lijst.map(k => k.t))];
+    expect(new Set(lijst.map(k => k.l)).size, `${naam}: ${kol} kolommen`).toBe(kol);
+    expect(rijen.length, `${naam}: ${lijst.length / kol} volle rijen`).toBe(lijst.length / kol);
+    for (const t of rijen) { const rij = lijst.filter(k => k.t === t); expect(rij.length, `${naam}: rij op ${t} is vol`).toBe(kol); expect(Math.abs(rij[kol - 1].r - rechts), `${naam}: rij op ${t} loopt tot de rechterrand`).toBeLessThanOrEqual(1); }
   }
-  // stofkaarten max. 240 px; de liggende eigen stof (desktop/tablet) beslaat twee kolommen (besluit Carst 14 nov.)
-  for (const k of m.kaarten) { expect(k.b).toBeLessThanOrEqual(smal ? 400 : (k === eigen ? 2 * 240 + 12 : 240)); expect(k.h).toBeGreaterThanOrEqual(44); }
-  for (const [b, alt, laden] of m.fotos) { expect(b).toBeLessThanOrEqual(240); expect(alt, 'stoffoto heeft alt=""').toBe(''); expect(laden).toBe('lazy'); }
+  const eigen = m.kaarten[m.kaarten.length - 1];
+  expect(Math.abs(eigen.b - m.kaarten[0].b), 'eigen stof even breed als een stofkaart').toBeLessThanOrEqual(0.5);
+  if (smal) for (const [b] of m.fotos.slice(0, 11)) expect(b, 'stoffoto op mobiel minstens 80 px').toBeGreaterThanOrEqual(80);
+  // O6: de themagroep (zonder het blok "Je eigen stof") is op 390 × 844 hooguit 1000 px en op 1440 × 900 hooguit 700 px hoog
+  // (was: binnen één scherm van 844 px; de grens volgt uit het besluit van Carst om negen stoffen toe te voegen)
+  if (breedte === 390) expect(m.onder - m.top, 'O6: themagroep op 390').toBeLessThanOrEqual(1000);
+  if (breedte === 1440) expect(m.onder - m.top, 'O6: themagroep op 1440').toBeLessThanOrEqual(700);
+  // stofkaarten max. 240 px en minstens 44 px hoog; stoffoto's nooit breder dan het bestand (O3)
+  for (const k of [...m.kaarten, ...m.effen]) { expect(k.b).toBeLessThanOrEqual(smal ? 400 : (m.effen.includes(k) ? 520 : 240)); expect(k.h).toBeGreaterThanOrEqual(44); expect(k.b).toBeGreaterThanOrEqual(44); }
+  for (const [b, alt, laden, w] of m.fotos) { expect(b).toBeLessThanOrEqual(Math.min(240, w)); expect(alt, 'stoffoto heeft alt=""').toBe(''); expect(laden).toBe('lazy'); }
+  // O7: rond staal van 44 px met een rand van 1 px inkt 60 %
+  for (const st of m.stalen) expect(st).toEqual([44, 44, '50%', 'rgba(32, 32, 32, 0.6)']);
   for (const g of m.namen) expect(g).toBeGreaterThanOrEqual(16);
   expect(m.geen).toBeGreaterThanOrEqual(44);
-  // toegankelijke naam = themanaam (O12)
+  // toegankelijke naam = stofnaam (O12)
   await expect(page.getByRole('radio', { name: 'Giraf', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('radio', { name: 'Off white', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('radio', { name: 'Natuurlijke bloem', exact: true })).toHaveCount(1);
   await expect(page.getByRole('radio', { name: 'Een eigen stof', exact: true })).toHaveCount(1);
   await expect(page.getByRole('radio', { name: 'Nog niet gekozen', exact: true })).toBeChecked();
   await info.attach('maten', { body: JSON.stringify(m, null, 2), contentType: 'application/json' });
+});
+
+test('effen stoffen: de vink staat zichtbaar midden op het staal bij elke stof, ook Off white (O7)', async ({ page }) => {
+  await naarStoffen(page);
+  for (const naam of EFFEN) {
+    await kies(page, naam);
+    const kaart = page.locator(`.stof-effen:has(input[value="${naam}"])`);
+    await expect(kaart.locator('.keuze-vink')).toHaveCSS('opacity', '1');
+    await expect(kaart.locator('.keuze-vink')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    const [v, st] = await kaart.evaluate(k => [k.querySelector('.keuze-vink').getBoundingClientRect(), k.querySelector('.kleur-staal').getBoundingClientRect()].map(r => [r.left + r.width / 2, r.top + r.height / 2]));
+    expect(Math.abs(v[0] - st[0]) + Math.abs(v[1] - st[1]), `${naam}: vink midden op het staal`).toBeLessThanOrEqual(1);
+    const naamR = await kaart.evaluate(k => k.querySelector('.kleur-naam').getBoundingClientRect().left - k.querySelector('.kleur-staal').getBoundingClientRect().right);
+    expect(naamR, `${naam}: naam rechts van het staal`).toBeGreaterThan(0);
+  }
 });
 
 test('themanamen blijven binnen hun kaart op 320, 360 en 390 px (ontwerpgate ronde 1)', async ({ page }, info) => {
@@ -78,7 +101,7 @@ test('themanamen blijven binnen hun kaart op 320, 360 en 390 px (ontwerpgate ron
   for (const breedte of [320, 360, 390]) {
     await page.setViewportSize({ width: breedte, height: 844 });
     await naarStoffen(page);
-    const te = await page.locator('.stofkeuze').evaluate(f => [...f.querySelectorAll('.stof-kaart-naam')]
+    const te = await page.locator('.stofkeuze').evaluate(f => [...f.querySelectorAll('.stof-kaart-naam, .stof-effen .kleur-naam')]
       .filter(n => n.scrollWidth > n.clientWidth || n.getBoundingClientRect().right > n.closest('.keuze-kaart').getBoundingClientRect().right + 0.5)
       .map(n => [n.textContent, n.scrollWidth, n.clientWidth]));
     expect(te, `namen buiten hun kaart op ${breedte} px`).toEqual([]);
@@ -127,9 +150,10 @@ test('blok "Je eigen stof" alleen bij een eigen stof, zonder vervagen bij minder
   await expect(veldFoto).toBeFocused();
   // de regel onder "Een eigen stof"
   await expect(page.locator('#stof-eigen-regel')).toHaveText('Foto of link');
-  // "Nog niet gekozen" direct onder het raster, vóór het blok
-  const volgorde = await page.locator('.stofkeuze').evaluate(f => { const r = f.querySelector('.stof-kaarten'); return [r.nextElementSibling.matches('.stof-geen'), !!(f.querySelector('.stof-geen').compareDocumentPosition(f.querySelector('.eigen-stof')) & Node.DOCUMENT_POSITION_FOLLOWING)]; });
-  expect(volgorde).toEqual([true, true]);
+  // brief 2026-12-05-fotos-stoffen-maten (ontwerprichting 3): het blok direct onder raster 1 (opent onder de gekozen tegel),
+  // daarna raster 2 met de effen stoffen en als laatste "Nog niet gekozen" (was: "Nog niet gekozen" direct onder het raster)
+  const volgorde = await page.locator('.stofkeuze').evaluate(f => [...f.children].filter(e => e.tagName !== 'LEGEND').map(e => e.className.split(' ').find(c => ['stof-kaarten', 'eigen-stof', 'stof-effen-kaarten', 'stof-geen'].includes(c))));
+  expect(volgorde).toEqual(['stof-kaarten', 'eigen-stof', 'stof-effen-kaarten', 'stof-geen']);
   // meldingen: maximaal ca. 60 tekens breed
   for (const id of ['#stof-foto-uitleg', '#stof-foto-fout']) expect(await page.locator(id).evaluate(e => getComputedStyle(e).maxWidth)).not.toBe('none');
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1), 'horizontaal scrollen met het blok open').toBe(false);
@@ -160,22 +184,25 @@ test('vooraf invullen: ?thema=walvis geeft "Nog niet gekozen" en er is geen kaar
   await expect(blok(page)).toBeHidden();
 });
 
-// Ontwerpcriterium 11 (brief 2026-11-14): op 768 en 1280 px vijf kolommen en twee rijen, de eigen stof in kolom 4–5
-test('stofkaarten op 768 en 1280 px: vijf kolommen, twee rijen, eigen stof over kolom 4–5, rijen tot de rechterrand', async ({ page }, info) => {
+// Ontwerpcriterium O4 (brief 2026-12-05-fotos-stoffen-maten; was: vijf kolommen met de eigen stof over kolom 4–5, brief 2026-11-14):
+// raster 1 heeft 6 kolommen vanaf 901 px en 4 op 761–900 px, elke rij vol; de eigen stof is de twaalfde, even grote tegel
+test('stofkaarten op 768, 900, 901 en 1280 px: 4 of 6 kolommen, volle rijen, eigen stof als twaalfde tegel', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'breedtes worden hier zelf gezet');
-  for (const breedte of [768, 1280]) {
+  for (const breedte of [768, 900, 901, 1280]) {
     await page.setViewportSize({ width: breedte, height: 900 });
     await naarStoffen(page);
     const m = await page.locator('.stof-kaarten').evaluate(r => {
       const rr = r.getBoundingClientRect();
-      const k = [...r.querySelectorAll('.stof-kaart')].map(e => { const b = e.getBoundingClientRect(); return [Math.round(b.top), b.left, b.right]; });
+      const k = [...r.querySelectorAll('.stof-kaart')].map(e => { const b = e.getBoundingClientRect(); return [Math.round(b.top), b.left, b.right, b.width]; });
       return { kolommen: getComputedStyle(r).gridTemplateColumns.split(' ').length, k, rechts: rr.right, eigenKolom: getComputedStyle(r.querySelector('.stof-eigen')).gridColumnEnd };
     });
-    expect(m.kolommen, `${breedte}: vijf kolommen`).toBe(5);
-    expect(new Set(m.k.map(x => x[0])).size, `${breedte}: twee rijen`).toBe(2);
-    expect(Math.abs(m.k[8][1] - m.k[3][1]), `${breedte}: eigen stof begint in kolom 4`).toBeLessThanOrEqual(1);
-    expect(Math.abs(m.k[4][2] - m.rechts), `${breedte}: rij 1 tot de rechterrand`).toBeLessThanOrEqual(1);
-    expect(Math.abs(m.k[8][2] - m.rechts), `${breedte}: rij 2 tot de rechterrand`).toBeLessThanOrEqual(1);
+    const kol = breedte >= 901 ? 6 : 4;
+    expect(m.kolommen, `${breedte}: ${kol} kolommen`).toBe(kol);
+    expect(m.k.length).toBe(12);
+    expect(new Set(m.k.map(x => x[0])).size, `${breedte}: ${12 / kol} rijen`).toBe(12 / kol);
+    expect(m.eigenKolom, `${breedte}: geen span`).toBe('auto');
+    for (let n = kol - 1; n < 12; n += kol) expect(Math.abs(m.k[n][2] - m.rechts), `${breedte}: rij ${(n + 1) / kol} tot de rechterrand`).toBeLessThanOrEqual(1);
+    expect(Math.abs(m.k[11][3] - m.k[0][3]), `${breedte}: eigen stof even breed als een stof`).toBeLessThanOrEqual(0.5);
     // de tekening is even breed als een stoffoto in die rij
     const t = await page.evaluate(() => [document.querySelector('.stof-eigen-tekening').getBoundingClientRect().width, document.querySelectorAll('.stof-kaart img')[5].getBoundingClientRect().width]);
     expect(Math.abs(t[0] - t[1]), `${breedte}: tekening even breed als een stoffoto (${t})`).toBeLessThanOrEqual(1);

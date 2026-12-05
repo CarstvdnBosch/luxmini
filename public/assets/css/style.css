@@ -1420,10 +1420,12 @@ html.zacht-scrollen { scroll-behavior: auto; }
 @media (min-width: 761px) { .formulier .groep > .datum-volgt:not(.breed) { grid-column: 2; } } /* box: onder het datumveld */
 
 /* ---------- Contactformulier: thema als keuzekaarten met de stoffoto's (wens Carst 11 nov., brief 2026-11-11-c7-stofkeuze) ----------
-   Raster zonder scrollbalk (indeling a, brief 2026-11-14, De stoffen: één raster): vanaf 761 px 5 kolommen, rij 1 vijf stoffen,
-   rij 2 drie stoffen en "Een eigen stof" liggend over twee kolommen; op mobiel 3 × 3 met de eigen stof als negende tegel.
-   Daaronder het blok "Je eigen stof" (alleen bij een eigen stof) en "Nog niet gekozen". */
-.stof-kaarten { clear: both; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; padding-top: 8px; }
+   Zeventien stoffen (brief 2026-12-05-fotos-stoffen-maten): twee rasters zonder scrollbalk en zonder lege cellen in één radiogroep.
+   Raster 1: de elf prints en "Een eigen stof" als twaalfde, even grote tegel: 6 kolommen vanaf 901 px, 4 op 761–900 px, 3 op mobiel.
+   Daaronder het blok "Je eigen stof" (alleen bij een eigen stof), raster 2 met de zes effen stoffen als liggende kaarten met een
+   rond staal van 44 px (patroon van de kleurkeuze; 3 kolommen vanaf 761 px, 2 op mobiel) en "Nog niet gekozen". */
+.stof-kaarten { clear: both; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; padding-top: 8px; }
+@media (min-width: 761px) and (max-width: 900px) { .stof-kaarten { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .formulier .stof-kaart { gap: 8px; padding: 8px 8px 12px; }
 .stof-kaart img, .stof-eigen-tekening { display: block; width: 100%; max-width: 240px; height: auto; aspect-ratio: 1; object-fit: cover; }
 .stof-eigen-tekening { background: var(--grijsblauw); color: var(--inkt); }
@@ -1465,20 +1467,21 @@ html.zacht-scrollen { scroll-behavior: auto; }
   .js .formulier .eigen-stof { animation: groep-in .3s ease both; }
 }
 @media (prefers-reduced-motion: reduce) { .formulier .eigen-stof { animation: none !important; } }
-@media (min-width: 761px) {
-  /* "Een eigen stof" liggend over twee kolommen: de tekening links even breed als een stoffoto in die rij
-     (kaart 2 × kolom + 12 px, padding 8 px links en 44 px rechts: 50% + 4 px = kolom − 16 px), de tekst rechts en verticaal
-     gecentreerd (afbreken alleen tussen woorden), de vink rechts in het midden */
-  .formulier .stof-eigen { grid-column: span 2; flex-direction: row; align-items: center; gap: 12px; padding: 8px 44px 8px 8px; }
-  .stof-eigen .stof-eigen-tekening { width: calc(50% + 4px); flex: none; align-self: flex-start; }
-  .stof-eigen .stof-kaart-naam { hyphens: manual; -webkit-hyphens: manual; overflow-wrap: normal; }
-  .stofkeuze .stof-eigen .keuze-vink { top: 50%; margin-top: -12px; }
-}
+/* "Een eigen stof" is een gewone tegel van raster 1 (brief 2026-12-05; niet meer over twee kolommen); afbreken alleen tussen woorden */
+.stof-eigen .stof-kaart-naam { hyphens: manual; -webkit-hyphens: manual; overflow-wrap: normal; }
+/* raster 2: de effen stoffen; het staal toont de stoffoto (middenuitsnede van 320 px), de vink wit in het midden */
+.stof-effen-kaarten { clear: both; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.stofkeuze .stof-effen .kleur-staal { width: 44px; height: 44px; }
+.stof-effen .kleur-staal img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.stofkeuze .stof-effen .kleur-staal .keuze-vink { top: 50%; left: 50%; right: auto; width: 20px; height: 20px; padding: 3px; margin: -10px 0 0 -10px; }
 @media (max-width: 760px) {
   .stof-kaarten { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .formulier .stof-kaart { padding: 6px 6px 10px; gap: 6px; }
   .stofkeuze .keuze-vink { top: 10px; right: 10px; }
+  .stof-effen-kaarten { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+  .formulier .stof-effen { gap: 10px; }
 }
+@media (max-width: 359px) { .formulier .stof-effen { padding: 10px 8px; gap: 8px; } }
 
 /* ---------- Contactformulier: hoofdkleur en tweede kleur met kleurstalen (wens Carst 14 nov., brief 2026-11-14-kleurkeuze) ----------
    Bij Prematuurkleding, Babynest en Iets op maat: liggende keuzekaarten met links een rond staal (decoratief) en rechts de naam.
@@ -1560,6 +1563,7 @@ html.zacht-scrollen { scroll-behavior: auto; }
 .product img, .product-tekening { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
 .product img.p-knuffel-naam { object-position: 50% 40%; } /* oren met naam en datum, knoopje en label LUX in beeld */
 .product img.p-speenkoord-hond { object-position: 50% 0; } /* clip, kralen en hondje in beeld; alleen het koord onderaan valt weg */
+.product img.p-douchehandschoen { object-position: 50% 20%; } /* gezichtje en duim heel; alleen de zoom onderaan valt weg (brief 2026-12-05) */
 .product-tekening { display: flex; align-items: center; justify-content: center; background: var(--grijsblauw); color: var(--inkt); }
 .product-tekening svg { height: 70%; width: auto; }
 .product-naam { margin: 12px 0 0; font-family: var(--display); font-size: 20px; line-height: 1.15; hyphens: manual; }

@@ -33,13 +33,15 @@ test('formulier: per onderwerp alleen de eigen groep zichtbaar', async ({ page }
     await page.locator('select[name="onderwerp"]').selectOption(o);
     expect(await zichtbareGroepen(page), `zichtbare groepen bij ${o}`).toEqual(GROEPEN.includes(o) ? [o] : []);
   }
-  // kraamcadeaubox: vier formaten (keuzekaartjes van minstens 44 px), acht thema's plus een eigen stof (Walvis is uit het assortiment, brief 2026-11-14)
+  // kraamcadeaubox: vier formaten (keuzekaartjes van minstens 44 px), zeventien stoffen plus een eigen stof (Walvis is uit het assortiment,
+  // brief 2026-11-14; negen stoffen erbij, brief 2026-12-05-fotos-stoffen-maten, in de volgorde van O2)
   await page.locator('select[name="onderwerp"]').selectOption('Kraamcadeaubox');
   const kaarten = await page.locator('.keuze-kaart:has(input[name="box_formaat"])').evaluateAll(ks => ks.map(k => [k.querySelector('input').value, Math.round(k.getBoundingClientRect().height), Math.round(k.querySelector('input').getBoundingClientRect().height)]));
   expect(kaarten.map(k => k[0])).toEqual(['35', '50', '65', '80']);
   for (const [, h, ih] of kaarten) { expect(h).toBeGreaterThanOrEqual(44); expect(ih).toBeGreaterThanOrEqual(44); }
   const themas = await page.locator('input[name="box_thema"]').evaluateAll(os => os.map(o => o.value).filter(Boolean));
-  expect(themas).toEqual(['Giraf', 'Vos', 'Tulp', 'Wilde blaadjes', 'Framboos', 'Regenboog', 'Wilgentakjes', 'Blaadjes en bloemen', 'Een eigen stof of kleur']);
+  expect(themas).toEqual(['Giraf', 'Vos', 'Tulp', 'Wilde blaadjes', 'Framboos', 'Regenboog', 'Wilgentakjes', 'Blaadjes en bloemen',
+    'Natuurlijke bloem', 'Hondje', 'Schildpad', 'Een eigen stof of kleur', 'Off white', 'Nude roze', 'Oud roze', 'Taupe', 'Cacao', 'Bruin']);
   // alle groepsvelden zijn optioneel; verplicht blijven naam, e-mail en bericht
   expect(await page.locator('form .groep [required]').count()).toBe(0);
   expect(await page.locator('form [required]').evaluateAll(es => es.map(e => e.name))).toEqual(['bericht', 'naam', 'email']);
@@ -63,8 +65,8 @@ test('formulier: maatkeuzes per onderwerp en het vrije veld alleen bij anders', 
   expect(await keuzes('box_maat')).toEqual([['', 'Weet ik nog niet'], ...['50', '56', '62', '68', '74'].map(m => [m, `Maat ${m}`])]);
   await expect(page.locator('select[name="box_maat"]')).toBeVisible();
   for (const [o, naam, maten, anders, vrij] of [
-    ['Prematuurkleding', 'prem_maat', ['32', '34', '36', '38', '44', '46', '48', '50'], 'Anders / gewicht', 'prem_maat_anders'],
-    ['Iets op maat laten maken', 'op_maat', ['32', '38', '44', '46', '48', '50', '56', '62', '68', '74', '80', '86'], 'Anders', 'op_maat_anders'],
+    ['Prematuurkleding', 'prem_maat', ['38', '44', '46', '48', '50'], 'Anders / gewicht', 'prem_maat_anders'],
+    ['Iets op maat laten maken', 'op_maat', ['38', '44', '46', '48', '50', '56', '62', '68', '74', '80', '86'], 'Anders', 'op_maat_anders'],
   ]) {
     await onderwerp.selectOption(o);
     const kies = page.locator(`select[name="${naam}"]`), veld = page.locator(`input[name="${vrij}"]`);
@@ -95,6 +97,31 @@ test('formulier: kraamcadeaubox met maat 50 geeft "Kledingmaat: maat 50" in de m
   expect(Math.round(opmaak[1]), 'select minstens 44 px hoog').toBeGreaterThanOrEqual(44);
   await maat.selectOption('50');
   await page.locator('textarea[name="bericht"]').fill('Graag een box');
+  await page.locator('input[name="naam"]').fill('Test');
+  await page.locator('input[name="email"]').fill('test@example.nl');
+  await page.locator('button.verstuur').click();
+  await expect(page).toHaveURL(/\/bedankt$/);
+});
+
+// Brief 2026-12-05-fotos-stoffen-maten (criteria 3 en 12): een nieuwe stof en maat 38 bij prematuurkleding komen echt in de mail aan Carien.
+test('formulier: stof Schildpad geeft "Thema: Schildpad" in de mail', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-testmail': 'ok', 'x-testmail-bevat': encodeURIComponent('\nThema: Schildpad\n') });
+  await page.goto('/contact?onderwerp=kraamcadeaubox#formulier');
+  const r = page.locator('input[name="box_thema"][value="Schildpad"]');
+  await r.evaluate(el => el.closest('label').scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await r.check({ force: true });
+  await page.locator('textarea[name="bericht"]').fill('Graag een box');
+  await page.locator('input[name="naam"]').fill('Test');
+  await page.locator('input[name="email"]').fill('test@example.nl');
+  await page.locator('button.verstuur').click();
+  await expect(page).toHaveURL(/\/bedankt$/);
+});
+
+test('formulier: prematuurkleding maat 38 geeft "Maat van de baby: maat 38" in de mail', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-testmail': 'ok', 'x-testmail-bevat': encodeURIComponent('\nMaat van de baby: maat 38\n') });
+  await page.goto('/contact?onderwerp=prematuurkleding#formulier');
+  await page.locator('select[name="prem_maat"]').selectOption('38');
+  await page.locator('textarea[name="bericht"]').fill('Graag een setje');
   await page.locator('input[name="naam"]').fill('Test');
   await page.locator('input[name="email"]').fill('test@example.nl');
   await page.locator('button.verstuur').click();
@@ -134,7 +161,8 @@ test('kraamcadeauboxen: acht producten met de juiste prijsregels', async ({ page
   await page.goto('/kraamcadeauboxen');
   const p = await page.locator('#in-de-box .producten > li').evaluateAll(ls => ls.map(l => [l.querySelector('.product-naam').textContent.replace(/­/g, ''), l.querySelector('.product-regel').textContent.replace(/\s+/g, ' '), !!l.querySelector('img'), !!l.querySelector('svg')]));
   expect(p).toEqual([['Knuffel', 'vanaf € 35', true, false], ['Swaddle', 'vanaf € 35', true, false], ['Broekje', 'vanaf € 35', true, false], ['Sjaaltje', 'vanaf € 50', true, false],
-    ['Shirtje', 'vanaf € 65', true, false], ['Douchehandschoen', 'vanaf € 65', false, true], ['Bijtring', 'in de box van € 80', true, false], ['Speenkoord', 'in de box van € 80', true, false]]);
+    ['Shirtje', 'vanaf € 65', true, false], ['Douchehandschoen', 'vanaf € 65', true, false], ['Bijtring', 'in de box van € 80', true, false], ['Speenkoord', 'in de box van € 80', true, false]]);
+  // de douchehandschoen is een foto in plaats van een lijntekening (brief 2026-12-05-fotos-stoffen-maten)
   if (info.project.name === 'desktop') { // desktop: alle acht naast elkaar, zonder scrollen
     const rij = await page.locator('#in-de-box .producten').evaluate(u => [u.scrollWidth - u.clientWidth, new Set([...u.children].map(l => Math.round(l.getBoundingClientRect().top))).size]);
     expect(rij).toEqual([0, 1]);
@@ -144,23 +172,24 @@ test('kraamcadeauboxen: acht producten met de juiste prijsregels', async ({ page
   expect(links).toEqual(['35', '50', '65', '80'].map(f => `contact.html?onderwerp=kraamcadeaubox&formaat=${f}#formulier`));
 });
 
-// Brief 2026-11-14-walvis-uit-assortiment: acht stoffen (Walvis weg); op desktop één rij van acht binnen de rand (scrolt niet:
-// geen tabstop, besluit Carst 14 nov. 13:31 "Eén raster"); op tablet en mobiel scrollbaar en met het toetsenbord bereikbaar
-test('kraamcadeauboxen: stoffenrij met de acht namen van het raster; scrollbaar en bereikbaar waar hij niet past', async ({ page }, info) => {
+// Brief 2026-11-14-walvis-uit-assortiment: acht stoffen (Walvis weg), in hetzelfde raster als de thema's. Brief 2026-12-05-fotos-stoffen-maten
+// (besluit Carst 5 dec.): zeventien stoffen; de eerste acht zijn de thema's van 003, daarna de negen nieuwe (O2). Het raster blijft
+// gelijk (acht kolommen op desktop), dus de rij scrolt nu ook op desktop: daar knoppen en een tabstop (O1).
+const STOFFEN_NIEUW = ['Natuurlijke bloem', 'Hondje', 'Schildpad', 'Off white', 'Nude roze', 'Oud roze', 'Taupe', 'Cacao', 'Bruin'];
+test('kraamcadeauboxen: stoffenrij met de acht thema\'s en de negen nieuwe stoffen; scrollbaar en bereikbaar', async ({ page }, info) => {
   await page.goto('/kraamcadeauboxen');
   const rij = page.locator('#in-de-box .stoffen');
   await expect(rij).toHaveAttribute('role', 'region');
   await expect(rij).toHaveAttribute('aria-label', 'Stoffen');
   const raster = await page.locator('#themas .themacarrousel figcaption').allTextContents();
   const stoffen = await rij.locator('.stof-naam').allTextContents();
-  expect(stoffen).toEqual(raster);
-  expect(stoffen).toHaveLength(8);
+  expect(stoffen.slice(0, 8)).toEqual(raster);
+  expect(stoffen.slice(8).map(n => n.replace(/\u00ad/g, ''))).toEqual(STOFFEN_NIEUW);
+  expect(stoffen).toHaveLength(17);
   const maten = await rij.locator('img').evaluateAll(is => is.map(i => Math.max(i.getBoundingClientRect().width, i.getBoundingClientRect().height)));
   for (const m of maten) expect(m, 'tegel hooguit 240 px').toBeLessThanOrEqual(240);
-  if (info.project.name === 'desktop') {
-    expect(await rij.evaluate(r => r.scrollWidth <= r.clientWidth + 1), 'desktop: de acht stoffen passen op één rij').toBe(true);
-    await expect(rij).not.toHaveAttribute('tabindex', /.*/);
-  } else {
+  {
+    // op alle schermen: de rij scrolt (desktop: de 9e stof staat in de rechterrand, O1) en heeft een tabstop
     await expect(rij).toHaveAttribute('tabindex', '0');
     expect(await rij.evaluate(r => r.scrollWidth > r.clientWidth), 'de rij scrolt horizontaal').toBe(true);
     await rij.focus();
@@ -419,16 +448,12 @@ test('F4: de thema-knoppen schuiven één set; aan het begin staat "vorige" uit'
 });
 
 /* ---------- C6 (feedback Carst 11 nov.): de stoffenrij volgt het themapatroon, zonder scrollbalk ---------- */
-// Brief 2026-11-14 (besluit Carst 14 nov. 13:31 "Eén raster"): vanaf 1025 px passen de acht stoffen op één rij (geen knoppen,
-// geen tabstop); de knoppen met een muis worden daarom op 1024 px getoetst (was: 1440 px)
-test('C6: stoffenrij zonder scrollbalk, met knoppen (muis), aria-disabled en Home/End', async ({ page }, info) => {
+// Brief 2026-11-14 (besluit Carst 14 nov. 13:31 "Eén raster"): het raster van acht kolommen. Brief 2026-12-05-fotos-stoffen-maten:
+// met zeventien stoffen scrolt de rij ook op 1440 px; de knoppen met een muis worden op 1440 én 1024 px getoetst (O1)
+for (const breedte of [1440, 1024]) test(`C6: stoffenrij zonder scrollbalk, met knoppen (muis), aria-disabled en Home/End (${breedte})`, async ({ page }, info) => {
   const rij = page.locator('#stoffenrij');
-  if (info.project.name === 'desktop') {
-    await page.goto('/kraamcadeauboxen#in-de-box');
-    await expect.poll(() => rij.getAttribute('tabindex'), '1440: geen tabstop, de rij scrolt niet').toBe(null);
-    await expect(page.locator('.carrousel-knop[aria-controls="stoffenrij"]').first(), '1440: geen knoppen').toBeHidden();
-    await page.setViewportSize({ width: 1024, height: 900 });
-  }
+  if (info.project.name === 'desktop') await page.setViewportSize({ width: breedte, height: 900 });
+  else test.skip(breedte === 1024, 'touch: één keer');
   await page.goto('/kraamcadeauboxen#in-de-box');
   await expect(rij).toHaveClass(/\bcarrousel\b/);
   await expect(rij).toHaveAttribute('role', 'region');
@@ -545,5 +570,5 @@ test('afdrukken: na beforeprint staan alle foto\'s in 002 en 003 klaar (geen dat
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
   const open = await page.locator('#in-de-box img, #themas img').evaluateAll(is => is.filter(i => i.hasAttribute('data-src') || !i.getAttribute('src')).length);
   expect(open, 'foto\'s zonder src bij afdrukken').toBe(0);
-  await expect(page.locator('#in-de-box img, #themas img')).toHaveCount(23); // 7 productfoto's (speenkoord erbij, brief 2026-11-11-c2) + 8 stoffen + 8 thema's (Walvis weg, brief 2026-11-14)
+  await expect(page.locator('#in-de-box img, #themas img')).toHaveCount(33); // 8 productfoto's (speenkoord erbij, brief 2026-11-11-c2; douchehandschoen 5 dec.) + 17 stoffen + 8 thema's (Walvis weg, brief 2026-11-14; stoffen erbij, brief 2026-12-05)
 });
