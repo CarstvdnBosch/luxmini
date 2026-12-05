@@ -81,6 +81,109 @@ Vragen aan website-ontwerper:
 4. **Effen stoffen** (Nude roze, Oud roze, Bruin, Cacao, Taupe, Off white): zijn ze in een kleine tegel genoeg van elkaar te onderscheiden? Moet de uitsnede anders?
 5. **Cadeauboxfoto's** (liggend, karton "Lux mini 2020"): passen ze ergens zonder een nieuwe sectie of zin?
 
+# Ontwerprichting — 2026-12-05-fotos-stoffen-maten (website-ontwerper, rol 1)
+
+Gebaseerd op: de 46 bronfoto's (alle met -auto-orient bekeken), `public/assets/img/` (geen enkele bronfoto staat al op de site:
+de bestaande foto's zijn studio- en Instagramfoto's, de nieuwe zijn telefoonfoto's op grijs papier of op stof) en de huidige
+site op 1440, 1024, 768, 390 en 360 px (lokale server, met proefopmaak in de pagina geïnjecteerd).
+Proefbeelden: /tmp/claude-0/-home-claude/d4af4dd4-d393-563f-96ff-bcef27cbdbce/scratchpad/proef-dec/
+
+## Ontwerprichting
+
+1. **Fotokeuze per plek (weinig maar raak; de nieuwe foto's zijn telefoonfoto's op grijs, dus alleen waar ze iets toevoegen).**
+
+   | Plek | Bron | Wat gebeurt er | Uitsnede en bestand |
+   |---|---|---|---|
+   | Kraamcadeauboxen, productrij: Douchehandschoen | **16** (taupe, gezichtje, LUX-label, lusje) | vervangt de lijntekening | 3:4, `p-douchehandschoen-kleur-600.jpg` (600 × 800) + `p-douchehandschoen-kleur.jpg` (900 × 1200); in het vierkant `object-position: 50% 20%` (gezicht en duim heel; alleen de zoom onderaan mag wegvallen) |
+   | Productrij: Knuffel, Shirtje, Speenkoord | – | **blijven** | De bestaande knuffel (met "Sem") hoort bij het verhaal van de Sem-box; het okershirtje (10/14/18) en de speenkoorden liggen op een drukke print. In een tegel van 136–160 px wordt dat onrustig en is het koord een dun lijntje. Ze passen beter in Inspiratie. |
+   | Prematuurkleding 001 Maatwerk | – | **blijft** `prematuur-regenboog-setje.jpg` | Dat is de LCP-foto, warm gestyled. 29 is mooi, maar koeler. Zo blijft de LCP gelijk. |
+   | Prematuurkleding 003, plek `vb-j` (3:4) | **29** (wit shirtje met bloemenrand, mutsje, bloemenbroekje) | vervangt `prematuur-vestje-blaadjes.jpg` | 3:4, 1050 × 1400 + `-600`; hele bronbeeld (het setje vult het kader) |
+   | Prematuurkleding 003, plek `vb-c` (4:3) | **21** (wit overslagshirtje met strikje) | vervangt `prematuur-strik-label.jpg` in het raster. Die foto staat nu twee keer op de pagina (vb-c én contactfoto); hij blijft als contactfoto staan. | 4:3, 1400 × 1050 + `-600`/`-800`; uitsnede zo dat het hele shirtje (mouwen én zoom) erin staat met ≥ 4 % lucht rondom (venster van ca. 1500 × 1125 vanaf y ≈ 430 in de rechtop gezette bron) |
+   | Inspiratie · Kleding | **10** (okershirtje op giraffenstof) + **15** (wit overslagshirtje/body met bootjes) | twee foto's erbij, als één paar op mobiel | allebei 3:4 (1050 × 1400), staand naast elkaar. Niet 14 of 18 (bijna dezelfde opname als 10). |
+   | Inspiratie · Knuffels en babynest | **44** (taupe knuffel) + **38** (douchehandschoen, close-up van het gezichtje) | twee foto's erbij, als één paar | 3:4. Niet 00 (zelfde opname als 44), niet 01/05: die lijken te veel op de knuffel met naam die er al staat. 38 is een andere opname dan 16 en staat op een andere pagina. |
+   | Inspiratie · Siliconen en hangers | **24** (regenboog, egeltje-kraal) + **27** (giraf) | twee foto's erbij, als één paar, **alleen als** de grens van 3,5 scherm op 390 × 664 dat toelaat (nu 3,08; met het paar erbij ca. 3,45). Past het niet, dan laat je ze weg: de siliconenmail komt nog. | 3:4. Niet 02/43 (zelfde koord als 24) en niet 20/22/45/39/41 (dubbele opnames). Op de kralen staat alleen "LUX", geen voornaam. |
+   | Inspiratie · Kraamcadeauboxen | – | **niets** | Staat al op ca. 3,8 scherm. |
+   | Cadeaubox "Lux mini 2020" (09/13/30/40) | – | **nu niet gebruiken** (antwoord op vraag 5) | Een lege kartonnen doos zonder naam voegt naast de Sem-doos niets toe. De enige logische plek (Werkwijze, "Met zorg gemaakt") valt buiten deze brief. Kies later 40 (de rechtste); 13 is scheef en heeft rommel op de achtergrond. |
+   | Homepage | – | niets | |
+
+   Op de projectpagina's van Inspiratie komen de nieuwe foto's **achteraan** 001, als een staand paar (`--m: 1 / 2` en `2 / 3` met `--mt: 24px`, zoals de bestaande paren). Op desktop staan ze in het verspringende 12-kolomsraster op een vrije plek die het ritme volgt, bijvoorbeeld `--d: 2 / 6` en `--d: 8 / 12; --dt: 96px`. Een nieuwe foto krijgt een kort bijschrift zoals de andere. Voorstel: "Shirtje oker", "Body bootjes", "Knuffel taupe", "Douchehandschoen", "Speenkoord regenboog" en "Speenkoord giraf". Dat is nieuwe tekst, dus **LET OP voor Carst**. Bij "Body bootjes" moet Carien bevestigen wat het is: body of shirtje.
+
+2. **Stoffenrij met 17 (Kraamcadeauboxen 002).** Volgorde: eerst de acht bestaande (ongewijzigd), dan de nieuwe prints (Natuurlijke bloem · Hondje · Schildpad), dan de effen stoffen van licht naar donker (Off white · Nude roze · Oud roze · Taupe · Cacao · Bruin). Nude roze en Oud roze staan naast elkaar, zodat je het verschil ziet. Het raster blijft gelijk: desktop acht kolommen (een "set" is acht), tablet vier per beeld en mobiel zoals nu. De rij is een gewone `.carrousel`:
+   - op desktop staat de 9e stof alleen in de rechterrand naast `.wrap` (niet in de kolom);
+   - met een muis zijn er pijlknoppen; "Volgende" schuift een set op en stopt aan het eind;
+   - op touch veeg je, zonder knoppen.
+
+   Er komen geen tussenkoppen of scheidingslijnen ("Prints"/"Effen" zou nieuwe tekst zijn): de volgorde maakt de groepen. De naam staat altijd onder de foto (`.stof-naam`, Libre Caslon Text 16 px). De productrij blijft op desktop één rij zonder knoppen.
+
+3. **Formulierraster (fieldset `stofkeuze`): twee rasters in één fieldset, één radiogroep `box_thema`.** Prints en effen stoffen krijgen elk een vorm die past. Zo zijn er op geen enkele breedte lege cellen (11 prints + "Een eigen stof" = 12 tegels, 6 effen stoffen).
+   - **Raster 1, vierkante stofkaarten** (bestaande `.stof-kaart`), volgorde zoals de stoffenrij, met **"Een eigen stof" als 12e tegel, even groot als een stof**. Hij ligt dus niet meer over twee kolommen; dat wijkt af van de goedgekeurde indeling van 14 nov., zie LET OP. Kolommen:
+     - vanaf 901 px: 6 (2 rijen);
+     - 761–900 px: 4 (3 rijen);
+     - tot 760 px: 3 (4 rijen).
+   - **Direct onder raster 1: het blok "Je eigen stof"**, alleen bij een eigen stof. Het opent dan onder de tegel die je net koos.
+   - **Raster 2, effen stoffen als liggende kaarten** in het patroon van de kleurkeuze (`.kleur-kaart`): links een rond staal van **44 px** met de stoffoto (`<img alt="">`, `object-fit: cover`, rand 1 px inkt 60 %, de vink wit in het midden), rechts de naam in 16 px. Er komt geen legend of kop bij. Kolommen: 3 vanaf 761 px (2 rijen), 2 tot 760 px (3 rijen). De afstand tot raster 1 is gelijk aan het gat (12/10 px).
+   - **Daaronder "Nog niet gekozen"** over de volle breedte, standaard aan (zoals nu).
+   - Gemeten in de proef: hoogte van de fieldset 641 px (1440), 861 px (768), 962 px (390), 949 px (360); geen overloop van namen, geen horizontale scroll, elke kaart ≥ 44 px hoog. De variant met 18 gelijke tegels (3 × 6 op mobiel) kwam op 1023 px uit, en daarin zijn de effen stoffen grote bruine en roze vlakken waarin je ze slecht uit elkaar houdt.
+   - Breekbare namen: `Natuur&shy;lijke bloem` en `Schild&shy;pad`, net als de bestaande `Wilgen&shy;takjes`.
+
+4. **Effen stoffen herkenbaar.** Uitsnede: het **midden van 320 × 320** uit de bron van 465 px. Dat haalt de donkerste plooien aan de rand weg en is nooit vergroot, want de grootste weergave is ca. 160 px, dus retina ≤ 2×. In de stoffenrij staan ze als vierkante tegel met de naam eronder. In het formulier staan ze als staal met de naam ernaast. De naam is overal zichtbaar, dus kleur is nooit de enige aanwijzing. Nude roze (zalmig) en Oud roze (koeler, lila) zijn alleen naast elkaar goed te onderscheiden, daarom staan ze naast elkaar. Taupe, Cacao en Bruin zijn duidelijk verschillend. De prints krijgen dezelfde middenuitsnede van 320 px, zodat de motieven van Hondje en Natuurlijke bloem groter en beter leesbaar worden. Alle 9 bestanden: 320 × 320, JPEG 80, zonder EXIF, ca. 10–18 kB.
+
+5. **Kleurcorrectie: warm, gebroken wit, zonder de stofkleur te vervalsen.**
+   - **Productfoto's** (alle 1500 × 2000):
+     - eerst rechtzetten met `-auto-orient` en dan pas EXIF wissen. De bronnen hebben Orientation 6, en bij de dozen 3 (ondersteboven); `-strip` vóór `-auto-orient` zet ze scheef op de site;
+     - dan de witpunt op het lichtste product (wit shirtje of knuffel) op 93–95 %, zonder uitgebeten wit;
+     - grijs papier wordt warm gebroken wit: R × ~1,015, B × ~0,95.
+
+     De proef met `-level 4%,78%,1.15` en deze vermenigvuldiging staat in `proef-dec/proef-warm.jpg` en mag per foto iets lichter.
+   - **Prints:** de achtergrond mag naar de waarden van de bestaande acht stoffen (zie O8).
+   - **Effen stoffen:** geen levels of curves. Hooguit B × 0,985 (de kleur van de stof is de informatie).
+   - Bijlage `proef-dec/stof/` bevat de 9 proefbestanden met deze instellingen. De bouwer mag ze als uitgangspunt nemen, maar maakt ze zelf opnieuw vanuit de bron.
+
+6. **Mobiel.** Op 390 × 844:
+   - het stofraster is 3 kolommen met foto's van ca. 90 px en de effen stoffen staan in 2 kolommen;
+   - de stoffenrij laat 2 stoffen plus een stukje van de derde zien;
+   - de nieuwe Inspiratie-foto's staan als staand paar met een gat van 12 px, de rechter 24 px lager;
+   - Prematuur 003 houdt "twee hele foto's en drie paren" (29 en 21 nemen de plek en verhouding over van de foto die ze vervangen).
+
+## Ontwerpcriteria (toetsbaar)
+
+- **O1 Stoffenrij desktop:** op 1440 × 900 staan stof 1–8 volledig binnen `.wrap` (links op de wrap-rand). Stof 9 begint rechts van de rechterrand van `.wrap` en staat alleen in de rand. Met een muis zijn er twee `.carrousel-knop`'s; "Vorige stoffen" heeft aan het begin `aria-disabled="true"`. Na genoeg keer "Volgende" staat stof 17 met zijn rechterrand op de rechterrand van `.wrap` en is "Volgende stoffen" `aria-disabled="true"`. De rij heeft een tabstop. Op touch (768, 390) zijn er geen knoppen en veeg je.
+- **O2 Volgorde stoffenrij en formulier:** Giraf, Vos, Tulp, Wilde blaadjes, Framboos, Regenboog, Wilgentakjes, Blaadjes en bloemen, Natuurlijke bloem, Hondje, Schildpad, Off white, Nude roze, Oud roze, Taupe, Cacao, Bruin. In het formulier volgt "Een eigen stof" na Schildpad.
+- **O3 Niet vergroot:** elke stoffoto (rij, tegel, staal) heeft een weergegeven breedte ≤ de natuurlijke breedte (320) op 1440, 1024, 768, 390 en 360. Bestanden 320 × 320, ≤ 25 kB per stuk.
+- **O4 Formulierraster zonder gaten:**
+  - raster 1 heeft 6/4/3 kolommen bij ≥ 901 / 761–900 / ≤ 760 px, en elke rij is vol (12 tegels);
+  - raster 2 heeft 3/3/2 kolommen, en elke rij is vol (6 kaarten);
+  - geen `grid-column: span` meer bij "Een eigen stof";
+  - geen scrollbalk en `scrollWidth ≤ clientWidth` van de pagina op 1440, 1024, 768, 390 en 360.
+- **O5 Tikdoel en naam:** elke kaart is minstens 44 × 44 px. Elke naam is 16 px (Libre Caslon Text) en loopt niet over (`scrollWidth ≤ clientWidth`) op 360 px. "Natuurlijke bloem" en "Schildpad" breken alleen op de `&shy;` of tussen woorden.
+- **O6 Lengte formulier:** `fieldset.stofkeuze` (zonder het blok "Je eigen stof") is ≤ 1000 px hoog op 390 × 844 en ≤ 700 px op 1440 × 900.
+- **O7 Effen staal:** rond, 44 × 44 px, rand 1 px `rgba(32,32,32,.6)`. De vink in een wit rondje midden op het staal is zichtbaar bij `:checked` op alle zes stoffen, ook Off white. De naam staat rechts van het staal, ook op 360 px.
+- **O8 Kleur stoffen:**
+  - effen: de gemiddelde kleur van het eindbestand verschilt hooguit ΔE00 ≤ 2 van dezelfde middenuitsnede van de bron;
+  - prints: de achtergrond (lichtste 20 % pixels) heeft een helderheid van 84–92 % met R − B tussen 1 en 6 procentpunt, zoals de bestaande acht.
+- **O9 Kleur productfoto's:**
+  - rechtop (geen EXIF Orientation nodig, want het beeld zelf staat goed);
+  - ≤ 0,5 % pixels op 255 in een kanaal;
+  - een hoek van de achtergrond heeft R − B ≥ 4 procentpunt (warm, niet koel grijs);
+  - taupe en oker producten verschillen niet meer dan ΔE00 ≤ 6 van de bron op het product zelf.
+- **O10 Douchehandschoen in de productrij:** op 1440, 768 en 390 staan het gezichtje en de duim volledig in het vierkant. De tegel is even groot als de andere en heeft geen grijsblauw vlak meer.
+- **O11 Prematuur 003:** nog steeds acht foto's in de bestaande plekken. `vb-j` = 29 (3:4) en `vb-c` = 21 (4:3, shirtje met mouwen en zoom heel). `prematuur-strik-label.jpg` staat alleen nog als contactfoto op de pagina. 001 en zijn preload/eager blijven precies gelijk.
+- **O12 Inspiratie:** Kleding +10 en 15, Knuffels +44 en 38, Siliconen +24 en 27 (alleen als O13 dat toelaat). Op 390 een staand paar, niet bijgesneden. Geen foto twee keer op één pagina, en nergens 00, 05, 01, 14, 18, 02 of 43.
+- **O13 Lengte projectpagina's:** `#fotos` blijft binnen 3,5 schermhoogtes op 390 × 664 (zoals de bestaande toets meet). De eerste foto blijft direct zichtbaar.
+- **O14 Geen nieuwe tekst zonder LET OP:** bijschriften van nieuwe projectfoto's staan met `<!-- LET OP: wacht op akkoord Carst -->`. Alt-teksten beschrijven alleen wat je ziet (kleur, product, print, "LUX"-label). Er staat geen naam van een kind in, want op de kralen staat "LUX".
+
+## LET OP voor Carst
+1. "Een eigen stof" wordt in het formulier een gewone tegel. Hij ligt niet meer over twee kolommen: zo blijft het raster met 12 tegels op elke breedte zonder gaten. De effen stoffen staan als stalen eronder. In de preview te zien.
+2. Korte bijschriften bij de nieuwe Inspiratie-foto's (voorstel hierboven). Bij 15: is het een body of een shirtje?
+3. De dozen "Lux mini 2020" worden nu niet gebruikt (geen passende plek zonder nieuwe sectie).
+
+Verloop-regel (rij Ontwerprichting): Ontwerprichting geleverd: douchehandschoen 16 in productrij; Prematuur 003 vb-j → 29, vb-c → 21; Inspiratie +10/15, +44/38, +24/27 (binnen 3,5 scherm); stoffen 320 px middenuitsnede, volgorde prints → effen licht-donker; formulier 12 tegels (6/4/3 kol.) + 6 effen als stalen (3/3/2), O1–O14.
+
+### Besluiten hoofdsessie bij de LET OP's van de ontwerper (5 dec.)
+1. "Een eigen stof" als gewone tegel in raster 1 (niet meer over twee kolommen) mag: volgt uit het besluit van Carst om de stoffen toe te voegen; CLAUDE.md bijwerken. Carst ziet het in de preview.
+2. Bijschriften op Inspiratie: kort en alleen wat je ziet: "Shirtje oker", "Bootjesprint", "Knuffel taupe", "Douchehandschoen", "Speenkoord regenboog", "Speenkoord giraf" (LET OP voor Carst in de pull request).
+3. Kartonnen dozen nu niet gebruiken.
+
 ## Bestanden
 - `public/contact.html` (maatkeuzes, stofkaarten, commentaar)
 - `src/formulier.js` (`MATEN`, `THEMAS`)
