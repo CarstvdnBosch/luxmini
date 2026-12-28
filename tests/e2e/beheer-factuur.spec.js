@@ -551,6 +551,47 @@ test.describe('facturen: statusmelding en volgorde (ontwerpgate ronde 2)', () =>
     expect(info.project.name).toBeTruthy();
   });
 
+  test('na Opslaan in de vaste balk (390 × 664, gescrold): "Opgeslagen" in de balk, geen sprong, focus en scrollpositie blijven (ronde 3)', async ({ page }, info) => {
+    test.skip(!MOBIEL.includes(info.project.name), 'alleen op de telefoon');
+    await page.setViewportSize({ width: 390, height: 664 });
+    await open(page, '/beheer#factuur/3');
+    await page.locator('.groep-totaal').scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, 200));
+    const scrollVoor = await page.evaluate(() => window.scrollY);
+    expect(scrollVoor).toBeGreaterThan(300);
+    // wat je ziet: het totalenblok staat na het opslaan op dezelfde plek op het scherm (de melding boven in de pagina
+    // verlengt de pagina, scroll-anchoring houdt de inhoud in beeld stil)
+    const plekVoor = Math.round((await page.locator('.groep-totaal').boundingBox()).y);
+    const balk = page.locator('.vast');
+    const voor = await balk.evaluate((b) => [...b.children].map((c) => { const r = c.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width), Math.round(r.height)]; }));
+    const knop = balk.getByRole('button', { name: 'Opslaan' });
+    await knop.click();
+    const melding = balk.locator('.balk-melding');
+    await expect(melding).toBeVisible();
+    await expect(melding).toHaveText('Opgeslagen');
+    await expect(melding).toHaveAttribute('aria-hidden', 'true'); // voorlezen gaat via #factuur-status, niet dubbel
+    await expect(page.locator('#factuur-status')).toHaveText('Concept opgeslagen.');
+    await expect(page.locator('#factuur-status'), 'de melding onder de kop blijft').toBeAttached();
+    const stijl = await melding.evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).color]);
+    expect(stijl).toEqual(['16px', 'rgb(32, 32, 32)']);
+    const b = await melding.boundingBox();
+    expect(b.y).toBeGreaterThanOrEqual(0);
+    expect(b.y + b.height, 'in beeld').toBeLessThanOrEqual(664);
+    await expect(balk.locator('.tot-kort')).toBeHidden();
+    const na = await balk.evaluate((bk) => [...bk.children].map((c) => { const r = c.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width), Math.round(r.height)]; }));
+    expect(na, 'geen layoutsprong in de balk').toEqual(voor);
+    await expect(knop, 'focus blijft').toBeFocused();
+    expect(Math.abs(Math.round((await page.locator('.groep-totaal').boundingBox()).y) - plekVoor), 'scrollpositie blijft (inhoud staat stil)').toBeLessThanOrEqual(2);
+    // na ca. 3 s weer het totaal
+    await expect(melding).toBeHidden({ timeout: 4500 });
+    await expect(balk.locator('.tot-kort')).toHaveText('€ 50,00');
+    // tot de volgende invoer: verdwijnt meteen bij typen
+    await knop.click();
+    await expect(melding).toBeVisible();
+    await page.locator('.regel textarea').first().fill('Andere omschrijving');
+    await expect(melding).toBeHidden();
+  });
+
   test('foutsamenvatting plakt niet tegen de kop', async ({ page }) => {
     await open(page, '/beheer#factuur/nieuw');
     await page.getByRole('button', { name: 'Opslaan' }).click();
@@ -753,6 +794,9 @@ test.describe('facturen: printweergave op het scherm (O18)', () => {
     expect(new Set(m.kolommen).size, 'onder elkaar').toBe(1);
     expect(m.kol, 'aantal, prijs en btw staan onder de omschrijving').toBe(0);
     expect(m.detail).toBe('1 × € 65,00 (excl. € 53,72) · 21 %');
+    // skiplink "Naar de factuur" (zichtbaar bij focus) is 44 px hoog
+    await page.locator('a.skip').focus();
+    expect((await page.locator('a.skip').boundingBox()).height).toBeGreaterThanOrEqual(44);
     // "← Terug naar de factuur" is een tikdoel van 44 px
     const terug = await page.getByRole('link', { name: '← Terug naar de factuur' }).boundingBox();
     expect(terug.height).toBeGreaterThanOrEqual(44);

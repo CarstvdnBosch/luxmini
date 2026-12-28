@@ -655,9 +655,17 @@ async function toonBewerken(versie, data) {
   const weghalenKnop = h('button', { class: 'knop-tekst', type: 'button', text: 'Concept weghalen' });
   const onder = h('div', { class: 'onderaan' }, definitiefMelding, h('div', { class: 'acties' }, definitiefKnop, st.id ? weghalenKnop : null));
   const balkTotaal = h('span', { class: 'tot-kort' });
+  // korte bevestiging in de vaste balk (ontwerpgate ronde 3): zelfde vak als het totaal, dus geen sprong;
+  // aria-hidden, want #factuur-status leest de melding al voor
+  const balkMelding = h('span', { class: 'balk-melding', 'aria-hidden': 'true', text: 'Opgeslagen' });
+  let balkTimer = null;
+  const verbergBalkMelding = () => { clearTimeout(balkTimer); vastBlok.classList.remove('opgeslagen'); };
+  const toonBalkMelding = () => { clearTimeout(balkTimer); vastBlok.classList.add('opgeslagen'); balkTimer = setTimeout(verbergBalkMelding, 3000); };
   const bekijken = h('button', { class: 'knop', type: 'button', text: 'Bekijken' });
   const opslaan = h('button', { class: 'knop knop-hoofd', type: 'submit', text: 'Opslaan' });
-  const vast = h('div', { class: 'vast' }, h('span', { class: 'tot-kort-blok' }, h('span', { class: 'sr-only', text: 'Totaal ' }), balkTotaal), bekijken, opslaan);
+  const vastBlok = h('span', { class: 'tot-kort-blok' }, h('span', { class: 'tot-kort-tekst' }, h('span', { class: 'sr-only', text: 'Totaal ' }), balkTotaal), balkMelding);
+  const vast = h('div', { class: 'vast' }, vastBlok, bekijken, opslaan);
+  form.addEventListener('input', verbergBalkMelding);
 
   form.append(foutBoven, klantFs, regelsFs, totaalSectie, datums, meer, onder, vast);
 
@@ -753,7 +761,7 @@ async function toonBewerken(versie, data) {
         kop.firstChild.textContent = 'Factuur (concept)';
         if (!weghalenKnop.isConnected) onder.querySelector('.acties').append(weghalenKnop);
       }
-      if (!stil) meld('Concept opgeslagen.');
+      if (!stil) { meld('Concept opgeslagen.'); toonBalkMelding(); }
       return true;
     } finally { bezig = false; }
   }

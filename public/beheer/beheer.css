@@ -246,7 +246,12 @@ details.inklap summary { display: flex; align-items: center; min-height: 48px; f
   position: sticky; bottom: var(--toetsenbord, 0px); z-index: 3; display: flex; gap: 12px; align-items: center;
   margin: 24px calc(var(--rand) * -1) 0; padding: 12px var(--rand); background: var(--wit); border-top: 1px solid var(--grijsblauw);
 }
-.tot-kort-blok { margin-right: auto; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 18px; white-space: nowrap; }
+.tot-kort-blok { margin-right: auto; display: grid; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 18px; white-space: nowrap; }
+/* totaal en "Opgeslagen" in dezelfde cel: de breedte is die van de langste, dus de balk springt niet */
+.tot-kort-tekst, .balk-melding { grid-area: 1 / 1; align-self: center; }
+.balk-melding { visibility: hidden; font-size: 16px; font-weight: 600; color: var(--inkt); }
+.tot-kort-blok.opgeslagen .tot-kort-tekst { visibility: hidden; }
+.tot-kort-blok.opgeslagen .balk-melding { visibility: visible; }
 .vast .knop { padding: 0 16px; }
 
 /* ---------- Bevestigen ---------- */
