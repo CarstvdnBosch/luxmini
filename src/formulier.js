@@ -50,6 +50,14 @@ export const EXTRA_VELDEN = {
   ],
 };
 export const FORMATEN = ['35', '50', '65', '80'];
+// Inhoud per formaat (inhoudsregels in CLAUDE.md; € 80 sinds wens Carien 11 nov.). Gebruikt door "Snel invullen" in beheer
+// (brief 2026-12-28-beheer-factuur, criterium 24), zodat formaten en inhoud maar op één plek staan.
+export const FORMAAT_INHOUD = {
+  35: ['knuffel', 'swaddle', 'broekje'],
+  50: ['knuffel', 'swaddle', 'broekje', 'sjaaltje'],
+  65: ['knuffel', 'swaddle', 'broekje', 'sjaaltje', 'shirtje', 'douchehandschoen'],
+  80: ['knuffel', 'swaddle', 'broekje', 'sjaaltje', 'shirtje', 'douchehandschoen', 'bijtring of speenkoord'],
+};
 // "Geboortedatum volgt nog" (issue #69, brief 2026-11-14-geboortedatum-volgt; teksten goedgekeurd door Carst 14 nov.):
 // alleen precies de waarde "ja" van het vakje van het gekozen onderwerp geeft deze vaste regel; nooit tekst uit het veld zelf.
 export const DATUM_VOLGT = ['box_datum_volgt', 'prem_datum_volgt', 'nest_datum_volgt', 'op_maat_datum_volgt'];

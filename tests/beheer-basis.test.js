@@ -142,6 +142,8 @@ test('R1: geen echte e-mailadressen in de beheerbestanden en tests (alleen voorb
     ...bestandenIn('src/beheer').map((f) => 'src/beheer/' + f),
     ...bestandenIn('public/beheer').map((f) => 'public/beheer/' + f),
     'tests/beheer-toegang.test.js', 'tests/beheer-worker.test.js', 'tests/hulp/jwt.js', 'scripts/serveer.mjs', 'migrations/0001_beheer.sql',
+    // facturen (brief 2026-12-28-beheer-factuur, criterium 18)
+    'migrations/0002_facturen.sql', 'scripts/beheer-testopslag.mjs', 'tests/beheer-factuur.test.js', 'tests/e2e/beheer-factuur.spec.js',
   ];
   for (const f of bestanden) {
     for (const m of lees(f).matchAll(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g)) {

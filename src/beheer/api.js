@@ -7,6 +7,7 @@
 //   assets            → { fetch(request) } voor de statische bestanden in public/beheer/
 // Zo blijft deze code gelijk, waar hij ook draait.
 import { eigenOrigin } from './toegang.js';
+import { facturenRoute, printRoute } from './facturen-api.js';
 
 export const BEVEILIGING = {
   'Cache-Control': 'no-store',
@@ -84,9 +85,11 @@ export async function behandelBeheer(request, { wieIsHet, opslag, assets }) {
         if (!opslag) return json({ fout: 'Opslag nog niet ingesteld' }, 503);
         return json({ boekjaren: await opslag.boekjaren() });
       }
+      const factuurAntwoord = await facturenRoute(request, route, { wie, opslag, json });
+      if (factuurAntwoord) return factuurAntwoord;
       return json({ fout: 'Niet gevonden' }, 404);
     } catch {
-      logFout('serverfout', route);
+      logFout('serverfout', route.replace(/\/\d+/g, '/:id'));
       return json({ fout: 'Er ging iets mis. Probeer het opnieuw.' }, 500);
     }
   }
@@ -94,6 +97,16 @@ export async function behandelBeheer(request, { wieIsHet, opslag, assets }) {
   // Statische beheerschermen (alleen lezen; schrijven gaat via /api/beheer/*)
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return metBeveiliging(new Response('Methode niet toegestaan', { status: 405, headers: { Allow: 'GET, HEAD' } }));
+  }
+  // Printweergave van een factuur (brief 2026-12-28-beheer-factuur, criterium 20): HTML uit de Worker, zonder inline script.
+  if (/^\/beheer\/print(\/|$)/.test(pad)) {
+    try {
+      const { status, html } = await printRoute(pad, { opslag });
+      return metBeveiliging(new Response(request.method === 'HEAD' ? null : html, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
+    } catch {
+      logFout('serverfout', '/beheer/print');
+      return metBeveiliging(new Response('Er ging iets mis. Probeer het opnieuw.', { status: 500, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));
+    }
   }
   return metBeveiliging(await assets.fetch(request));
 }
