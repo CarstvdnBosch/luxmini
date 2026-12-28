@@ -466,7 +466,7 @@ async function toonBewerken(versie, data) {
         h('p', { class: 'vast-uitleg', text: 'De klant van een creditfactuur ligt vast.' })));
     } else if (st.klantModus === 'kaart' && st.klant) {
       const k = st.klant;
-      const wijzig = h('button', { class: 'knop-tekst', type: 'button', text: 'Wijzig', 'aria-label': `Gegevens van ${k.naam} wijzigen` });
+      const wijzig = h('button', { class: 'knop-tekst', type: 'button', text: 'Wijzig', 'aria-label': `Wijzig gegevens van ${k.naam}` });
       const ander = h('button', { class: 'knop-tekst', type: 'button', text: 'Andere klant' });
       wijzig.addEventListener('click', () => { st.klantModus = 'wijzig'; tekenKlant('k-naam'); });
       ander.addEventListener('click', () => { st.klant = null; st.klantModus = 'zoeken'; tekenKlant('k-zoek'); });
@@ -562,7 +562,7 @@ async function toonBewerken(versie, data) {
         segmenten.append(h('span', { class: 'seg' }, radio, h('label', { for: id, text: `${t} %` })));
       }
       tarief.append(segmenten);
-      const weg = h('button', { class: 'knop-tekst', type: 'button', text: 'Regel weghalen', 'aria-label': `Regel ${n + 1} weghalen` });
+      const weg = h('button', { class: 'knop-tekst', type: 'button', text: 'Regel weghalen', 'aria-label': `Regel weghalen: regel ${n + 1}` });
       weg.addEventListener('click', () => {
         st.regels.splice(n, 1);
         tekenRegels(); bijwerken();
@@ -592,8 +592,10 @@ async function toonBewerken(versie, data) {
     formaten);
   const boxKnop = h('button', { class: 'knop', type: 'button', text: '+ Kraamcadeaubox', 'aria-expanded': 'false', 'aria-controls': snelId });
   for (const fm of snel.formaten) {
-    const knop = h('button', { type: 'button', class: 'formaat', 'aria-label': `€ ${fm.formaat}: ${fm.inhoud.join(', ')}. Regel toevoegen` },
-      h('b', { text: `€ ${fm.formaat}` }), h('span', { class: 'f-aantal', text: `${fm.inhoud.length} producten` }), h('span', { class: 'f-inhoud', text: fm.inhoud.join(', ') }));
+    // geen aria-label: de naam is de zichtbare tekst, aangevuld met de inhoud (op de telefoon alleen voor schermlezers)
+    const knop = h('button', { type: 'button', class: 'formaat' },
+      h('b', { text: `€ ${fm.formaat}` }), h('span', { class: 'f-aantal', text: ` ${fm.inhoud.length} producten` }),
+      h('span', { class: 'f-inhoud', text: ` ${fm.inhoud.join(', ')}` }), h('span', { class: 'sr-only', text: ' · regel toevoegen' }));
     knop.addEventListener('click', () => {
       const delen = [`Kraamcadeaubox € ${fm.formaat} (${fm.inhoud.join(', ')})`];
       if (themaKeuze.value) delen.push(`thema ${themaKeuze.value}`);
@@ -666,6 +668,20 @@ async function toonBewerken(versie, data) {
   const vastBlok = h('span', { class: 'tot-kort-blok' }, h('span', { class: 'tot-kort-tekst' }, h('span', { class: 'sr-only', text: 'Totaal ' }), balkTotaal), balkMelding);
   const vast = h('div', { class: 'vast' }, vastBlok, bekijken, opslaan);
   form.addEventListener('input', verbergBalkMelding);
+  // Een veld met focus nooit onder de vaste balk (O9). scroll-margin-bottom doet dat in Chromium; WebKit (Safari op de
+  // iPhone) houdt er bij focus geen rekening mee, dus hier zelf na de focus nameten en zo nodig omhoog scrollen.
+  form.addEventListener('focusin', (e) => {
+    const veldEl = e.target;
+    if (!veldEl.matches('input, textarea, select') || veldEl.closest('.vast')) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (document.activeElement !== veldEl || !vast.isConnected) return;
+      const balkBoven = vast.getBoundingClientRect().top;
+      const r = veldEl.getBoundingClientRect();
+      const fout = veldEl.nextElementSibling && veldEl.nextElementSibling.classList.contains('fout') ? veldEl.nextElementSibling.getBoundingClientRect().bottom : r.bottom;
+      const onder = Math.max(r.bottom, fout) + 16;
+      if (onder > balkBoven) window.scrollBy({ top: Math.min(onder - balkBoven, Math.max(0, r.top - 16)), behavior: 'instant' });
+    }));
+  });
 
   form.append(foutBoven, klantFs, regelsFs, totaalSectie, datums, meer, onder, vast);
 

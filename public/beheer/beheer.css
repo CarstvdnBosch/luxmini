@@ -223,7 +223,8 @@ label.veld, legend.veld { display: block; font: 600 16px/1.3 var(--sans); margin
   font: 16px/1.3 var(--sans); text-align: left; color: var(--inkt); background: var(--wit); border: 1px solid var(--inkt); cursor: pointer;
 }
 .formaat b { font-size: 18px; }
-.formaat .f-inhoud { display: none; }
+.formaat .f-inhoud { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* op de telefoon alleen voor schermlezers */
+.formaat { position: relative; }
 .formaat:hover { box-shadow: inset 0 0 0 1px var(--inkt); }
 
 .groep-totaal { margin: 0 0 24px; }
@@ -287,7 +288,7 @@ dl.gegevens dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
   .factuur-form { display: grid; grid-template-columns: minmax(0, 720px) minmax(260px, 1fr); column-gap: 48px; max-width: none; align-items: start; }
   .factuur-form > * { grid-column: 1; }
   .factuur-form > .groep-totaal { grid-column: 2; grid-row: 2 / span 3; position: sticky; top: 16px; }
-  .formaat .f-inhoud { display: block; font-size: 16px; }
+  .formaat .f-inhoud { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; display: block; font-size: 16px; }
   .formaten { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .formaat { justify-content: flex-start; }
 }

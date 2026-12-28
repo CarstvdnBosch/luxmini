@@ -42,7 +42,7 @@ a { color: inherit; }
 .blad.fout { min-height: 0; font-size: 16px; }
 .blad.fout h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 0 12px; }
 
-.fkop { display: flex; justify-content: space-between; align-items: flex-start; gap: 8mm; padding-bottom: 5mm; border-bottom: 0.75pt solid var(--terracotta); }
+.fkop { display: flex; justify-content: space-between; align-items: flex-start; gap: 8mm; padding-bottom: 4mm; border-bottom: 0.75pt solid var(--terracotta); }
 .fkop img { width: 32mm; max-width: 32mm; height: auto; display: block; }
 .fkop .soort { text-align: right; }
 .fkop h1 { font-family: var(--display); font-weight: 400; font-size: 26pt; line-height: 1; margin: 0 0 2mm; letter-spacing: .01em; }
@@ -50,20 +50,20 @@ a { color: inherit; }
 .credit-ref { margin: 1mm 0 0; font-size: 10pt; }
 .concept { border: 1.5pt solid var(--inkt); padding: 2mm 4mm; font-weight: 700; font-size: 11pt; margin: 5mm 0 0; text-align: center; letter-spacing: .04em; }
 
-.partijen { display: grid; grid-template-columns: 1fr 1fr .9fr; gap: 8mm; margin-top: 5mm; }
+.partijen { display: grid; grid-template-columns: 1fr 1fr .9fr; gap: 8mm; margin-top: 4mm; }
 .partijen h2, .blok h2, .kopje { font-size: 8pt; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; margin: 0 0 1.5mm; }
 .partijen h2.sub { margin-top: 3mm; }
 .partijen p { margin: 0; overflow-wrap: anywhere; }
 dl.feiten { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: .6mm 4mm; }
 dl.feiten dd { margin: 0; text-align: right; font-weight: 600; white-space: nowrap; }
 
-.titel { margin: 5mm 0 2mm; font-family: var(--display); font-weight: 400; font-size: 14pt; overflow-wrap: anywhere; }
+.titel { margin: 4mm 0 2mm; font-family: var(--display); font-weight: 400; font-size: 14pt; overflow-wrap: anywhere; }
 .partijen + .regels { margin-top: 8mm; }
 
 table { width: 100%; border-collapse: collapse; }
 .regels thead { display: table-header-group; }
 .regels thead th { font-size: 8pt; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; text-align: left; padding: 0 0 2mm; border-bottom: 0.75pt solid var(--inkt); }
-.regels tbody td { padding: 1.2mm 0; border-bottom: 0.5pt solid var(--lijn); vertical-align: top; }
+.regels tbody td { padding: 1mm 0; border-bottom: 0.5pt solid var(--lijn); vertical-align: top; }
 .regels tr { break-inside: avoid; page-break-inside: avoid; }
 .regels td.oms { overflow-wrap: anywhere; white-space: pre-line; }
 .regels th.n, .regels td.n { text-align: right; white-space: nowrap; padding-left: 2.5mm; }
@@ -71,7 +71,7 @@ table { width: 100%; border-collapse: collapse; }
 .regels th.n:last-child, .regels td.n:last-child { padding-left: 3.5mm; } /* 1 mm extra tussen btw en totaal */
 .regel-detail { display: none; }
 
-.slot { display: grid; grid-template-columns: 1fr 80mm; gap: 10mm; margin-top: 4mm; break-inside: avoid; page-break-inside: avoid; align-items: start; }
+.slot { display: grid; grid-template-columns: 1fr 80mm; gap: 10mm; margin-top: 3mm; break-inside: avoid; page-break-inside: avoid; align-items: start; }
 .slot.zonder-betalen { grid-template-columns: 1fr; justify-items: end; }
 .slot.zonder-betalen .tot-kolom { width: 80mm; }
 .totalen th, .totalen td { padding: 1mm 0; font-weight: 400; text-align: left; border: 0; }
@@ -87,11 +87,11 @@ table { width: 100%; border-collapse: collapse; }
 .blok dt { white-space: nowrap; }
 .blok dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
 .blok dt.link-kop { grid-column: 1 / -1; }
-.blok dd.link { grid-column: 1 / -1; font-weight: 400; word-break: break-all; margin-top: -.4mm; }
+.blok dd.link { grid-column: 1 / -1; font-weight: 400; word-break: break-all; margin-top: -.4mm; line-height: 1.25; }
 .leeg { font-weight: 400; font-style: italic; }
 .betaalzin { margin-top: 3mm !important; }
-.onder { margin-top: 4mm; max-width: 120mm; break-inside: avoid; page-break-inside: avoid; }
-.opm { white-space: pre-line; overflow-wrap: anywhere; }
+.onder { margin-top: 3mm; max-width: 120mm; break-inside: avoid; page-break-inside: avoid; }
+.opm { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.25; }
 
 /* ---------- Op een telefoon: het blad volgt het scherm (O18) ---------- */
 @media screen and (max-width: 760px) {
@@ -115,6 +115,7 @@ table { width: 100%; border-collapse: collapse; }
   .totalen tr.som th, .totalen tr.som td, .totalen tr.open th, .totalen tr.open td, .reden { font-size: 16px; }
   .totalen th, .totalen td { padding: 4px 0; }
   .onder { max-width: none; margin-top: 24px; }
+  .opm, .blok dd.link { line-height: 1.5; }
 }
 
 /* ---------- Papier ---------- */

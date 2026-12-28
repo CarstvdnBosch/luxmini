@@ -592,6 +592,26 @@ test.describe('facturen: statusmelding en volgorde (ontwerpgate ronde 2)', () =>
     await expect(melding).toBeHidden();
   });
 
+  test('WCAG 2.5.3: de toegankelijke naam begint met de zichtbare tekst (ook met aria-label) op alle factuurschermen (ronde 4)', async ({ page }) => {
+    const controleer = async (wat) => {
+      const fout = await page.evaluate(() => {
+        const norm = (t) => (t || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        return [...document.querySelectorAll('button, a[href], [role=button], [role=tab]')].filter((e) => e.getBoundingClientRect().width > 0 && e.hasAttribute('aria-label'))
+          .map((e) => [norm(e.innerText), norm(e.getAttribute('aria-label'))]).filter(([zichtbaar, naam]) => zichtbaar && !naam.startsWith(zichtbaar))
+          .map(([z, n]) => `"${z}" ≠ "${n}"`);
+      });
+      expect(fout, wat).toEqual([]);
+    };
+    await open(page, '/beheer#factuur/3');
+    await page.getByRole('button', { name: '+ Kraamcadeaubox' }).click();
+    await controleer('concept met snelpaneel');
+    await expect(page.getByRole('button', { name: /^Wijzig gegevens van Testklant de Vries$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Regel weghalen: regel 1' })).toBeVisible();
+    const naam = await page.locator('.formaat').first().evaluate((e) => e.textContent.replace(/\s+/g, ' ').trim());
+    expect(naam).toMatch(/^€ 35 3 producten knuffel, swaddle, broekje · regel toevoegen$/);
+    for (const adres of ['#facturen', '#factuur/2', '#facturen/instellingen']) { await page.goto('/beheer' + adres); await wachtOpRust(page); await controleer(adres); }
+  });
+
   test('foutsamenvatting plakt niet tegen de kop', async ({ page }) => {
     await open(page, '/beheer#factuur/nieuw');
     await page.getByRole('button', { name: 'Opslaan' }).click();
