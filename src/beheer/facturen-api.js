@@ -4,7 +4,7 @@
 import { berekenTotalen, geldigeDatum, plusDagen } from '../../public/beheer/reken.js';
 import {
   controleerKlant, controleerInstellingen, controleerConcept, controleerDefinitief, controleerBetaling,
-  instellingenCompleet, statusVan, kopieKlant, kopieBedrijf, printHtml, snelInvullen, esc,
+  instellingenCompleet, statusVan, kopieKlant, kopieBedrijf, printHtml, snelInvullen, esc, controleerCreditBedrag, paginaCss,
 } from './factuur.js';
 
 const MAX_BODY = 256 * 1024;
@@ -34,9 +34,18 @@ const idUit = (deel) => (/^[0-9]{1,12}$/.test(deel || '') ? Number(deel) : null)
 const versieUit = (v) => (Number.isSafeInteger(Number(v)) && Number(v) > 0 ? Number(v) : null);
 
 /** Factuur met klant, bedrijf, totalen en status voor het scherm. */
+/** De klant van een creditfactuur ligt vast: de vaste kopie van de oorspronkelijke factuur. */
+async function klantVan(opslag, f) {
+  if (f.status === 'definitief' && f.klant_kopie) return { ...f.klant_kopie, id: f.klant_id };
+  if (f.soort === 'credit' && f.credit_bij_id) {
+    const o = await opslag.factuur(f.credit_bij_id);
+    if (o && o.klant_kopie) return { ...o.klant_kopie, id: o.klant_id, vast: true };
+  }
+  return f.klant_id ? opslag.klant(f.klant_id) : null;
+}
+
 async function volledig(opslag, f, vandaag) {
-  const live = f.klant_id ? await opslag.klant(f.klant_id) : null;
-  const klant = f.status === 'definitief' && f.klant_kopie ? { ...f.klant_kopie, id: f.klant_id } : live;
+  const klant = await klantVan(opslag, f);
   const totalen = berekenTotalen(f.regels, f.al_betaald_cent);
   let credit_bij_datum = '';
   if (f.credit_bij_id) { const o = await opslag.factuur(f.credit_bij_id); credit_bij_datum = o ? o.uitgiftedatum : ''; }
@@ -146,6 +155,12 @@ export async function facturenRoute(request, route, { wie, opslag, json }) {
       const versie = versieUit(body.data.versie);
       if (versie !== f.versie) return json({ fout: MELDING.versie }, 409);
       const { factuur, fouten } = controleerConcept(body.data, { soort: f.soort });
+      if (f.soort === 'credit') {
+        // klant ligt vast en het creditbedrag is per tarief nooit groter dan op de oorspronkelijke factuur
+        if (factuur.klant_id !== f.klant_id) fouten.klant = 'De klant van een creditfactuur ligt vast: dezelfde klant als op de oorspronkelijke factuur.';
+        const o = await opslag.factuur(f.credit_bij_id);
+        if (o && !Object.keys(fouten).some((k) => k.startsWith('regels.'))) Object.assign(fouten, controleerCreditBedrag(factuur.regels, o));
+      }
       if (!fouten.klant && !(await opslag.klant(factuur.klant_id))) fouten.klant = 'Deze klant bestaat niet meer. Kies een andere klant.';
       if (Object.keys(fouten).length) return json({ fout: MELDING.velden, velden: fouten }, 422);
       const uit = await opslag.wijzigFactuur(id, factuur, versie, wie.email);
@@ -169,9 +184,14 @@ export async function facturenRoute(request, route, { wie, opslag, json }) {
     const body = await leesBody(request);
     if (body.fout) return json({ fout: body.fout }, 400);
     if (versieUit(body.data.versie) !== f.versie) return json({ fout: MELDING.versie }, 409);
-    const klant = f.klant_id ? await opslag.klant(f.klant_id) : null;
+    const klant = await klantVan(opslag, f);
     const instellingen = await opslag.instellingen();
     const { fouten, instellingenOntbreken } = controleerDefinitief(f, klant, instellingen);
+    if (f.soort === 'credit') {
+      const o = await opslag.factuur(f.credit_bij_id);
+      if (!o) fouten.totaal = 'De oorspronkelijke factuur is niet gevonden.';
+      else Object.assign(fouten, controleerCreditBedrag(f.regels, o));
+    }
     if (Object.keys(fouten).length) {
       return json({ fout: instellingenOntbreken ? fouten.instellingen : 'Nog niet definitief. Kijk de gemarkeerde velden na.', velden: fouten, instellingen_ontbreken: instellingenOntbreken }, 422);
     }
@@ -214,15 +234,21 @@ export async function facturenRoute(request, route, { wie, opslag, json }) {
 
 const foutPagina = (titel, tekst) => `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${esc(titel)} · LUX mini</title><link rel="stylesheet" href="/beheer/factuur.css"></head><body><main class="blad fout" id="blad"><h1>${esc(titel)}</h1><p>${esc(tekst)}</p><p><a class="terug" href="/beheer#facturen">← Facturen</a></p></main></body></html>`;
 
-/** GET /beheer/print/<id>: de printweergave (A4). Geeft { status, html }. */
+/** GET /beheer/print/<id>: de printweergave (A4); /beheer/print/<id>/pagina.css: de paginavoet. Geeft { status, html, type }. */
 export async function printRoute(pad, { opslag }) {
+  const css = /^\/beheer\/print\/([0-9]{1,12})\/pagina\.css$/.exec(pad);
+  if (css) {
+    if (!opslag) return { status: 503, html: '/* Opslag nog niet ingesteld */', type: 'text/css; charset=utf-8' };
+    const fc = await opslag.factuur(Number(css[1]));
+    return fc ? { status: 200, html: paginaCss(fc), type: 'text/css; charset=utf-8' } : { status: 404, html: '/* niet gevonden */', type: 'text/css; charset=utf-8' };
+  }
   const m = /^\/beheer\/print\/([0-9]{1,12})\/?$/.exec(pad);
   if (!opslag) return { status: 503, html: foutPagina('Opslag nog niet ingesteld', 'De facturen zijn nog niet beschikbaar: de opslag is nog niet ingesteld.') };
   if (!m) return { status: 404, html: foutPagina('Niet gevonden', 'Deze factuur bestaat niet.') };
   const f = await opslag.factuur(Number(m[1]));
   if (!f) return { status: 404, html: foutPagina('Niet gevonden', 'Deze factuur bestaat niet.') };
   const definitief = f.status === 'definitief';
-  const klant = definitief ? f.klant_kopie : f.klant_id ? await opslag.klant(f.klant_id) : null;
+  const klant = await klantVan(opslag, f);
   const bedrijf = definitief ? f.bedrijf_kopie : await opslag.instellingen();
   if (f.credit_bij_id) { const o = await opslag.factuur(f.credit_bij_id); f.credit_bij_datum = o ? o.uitgiftedatum : ''; }
   if (!definitief && !f.vervaldatum && f.soort !== 'credit' && geldigeDatum(f.uitgiftedatum)) f.vervaldatum = plusDagen(f.uitgiftedatum, bedrijf.betaaltermijn_dagen || 30);

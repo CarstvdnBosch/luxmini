@@ -55,7 +55,9 @@ Facturen is de eerste tab van beheer. Carien maakt daar een factuur, bewaart hem
 4. **Opslaan** bewaart een concept. Een concept heeft nog geen nummer en kun je wijzigen of weghalen.
 5. **Definitief maken** (na bevestiging): de factuur krijgt het volgende nummer van het jaar van de factuurdatum (`2027-001`, `2027-002` …) en kan daarna niet meer worden gewijzigd of weggehaald (bewaarplicht 7 jaar).
 6. **Opslaan als PDF** opent de printweergave (A4). Op een computer of Android kies je bij Printer "Opslaan als PDF"; op een iPhone: Deel → Afdrukken → Deel → Bewaar in Bestanden. De voorgestelde bestandsnaam is "Factuur 2027-001 LUX mini".
-7. Later: **Betaling vastleggen** (bedrag en datum), of **Creditfactuur maken**: een concept met dezelfde regels in min, met "Creditfactuur bij factuur 2027-…". Na definitief krijgt de creditfactuur een eigen nummer uit dezelfde reeks.
+7. Later: **Betaling vastleggen** (bedrag en datum), of **Creditfactuur maken**: een concept met dezelfde regels in min, met "Creditfactuur bij factuur 2027-…". Na definitief krijgt de creditfactuur een eigen nummer uit dezelfde reeks. De klant van een creditfactuur ligt vast (die van de oorspronkelijke factuur) en per btw-tarief crediteer je nooit meer dan er op de factuur stond.
+
+Op de factuur staat per regel ook de prijs per stuk exclusief btw (ter informatie, per stuk afgerond); de totalen per tarief blijven leidend. Vanaf pagina 2 staat onderaan "Factuur 2027-… · pagina 2 van 3". Na Opslaan, Definitief, Betaling of Instellingen verschijnt onder de kop een grijsblauwe melding, die blijft staan tot je weer iets wijzigt of naar een ander scherm gaat.
 
 **Rekenen:** de btw wordt per tarief over het totaal van de regels berekend: btw = totaal incl. × tarief / (100 + tarief), afgerond op hele centen (een halve cent naar boven). Zo blijft € 35,00 altijd € 35,00 (btw € 6,07). Op de factuur staat per tarief het bedrag excl. btw en de btw.
 
@@ -77,6 +79,7 @@ Facturen is de eerste tab van beheer. Carien maakt daar een factuur, bewaart hem
 | `GET · PUT /api/beheer/instellingen` | bedrijf, btw-id, IBAN, tenaamstelling, betaaltermijn |
 | `GET /api/beheer/snelinvullen` | formaten, thema's en maten uit `src/formulier.js` |
 | `GET /beheer/print/<id>` | printweergave (HTML, A4) |
+| `GET /beheer/print/<id>/pagina.css` | paginavoet vanaf pagina 2 (alleen bij afdrukken) |
 
 Zonder `BEHEER_DB` geven al deze routes **503** "Opslag nog niet ingesteld" en toont het scherm "De facturen zijn nog niet beschikbaar: de opslag is nog niet ingesteld."
 

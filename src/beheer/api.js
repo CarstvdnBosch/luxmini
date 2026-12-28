@@ -101,8 +101,8 @@ export async function behandelBeheer(request, { wieIsHet, opslag, assets }) {
   // Printweergave van een factuur (brief 2026-12-28-beheer-factuur, criterium 20): HTML uit de Worker, zonder inline script.
   if (/^\/beheer\/print(\/|$)/.test(pad)) {
     try {
-      const { status, html } = await printRoute(pad, { opslag });
-      return metBeveiliging(new Response(request.method === 'HEAD' ? null : html, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
+      const { status, html, type } = await printRoute(pad, { opslag });
+      return metBeveiliging(new Response(request.method === 'HEAD' ? null : html, { status, headers: { 'Content-Type': type || 'text/html; charset=utf-8' } }));
     } catch {
       logFout('serverfout', '/beheer/print');
       return metBeveiliging(new Response('Er ging iets mis. Probeer het opnieuw.', { status: 500, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));

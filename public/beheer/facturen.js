@@ -27,11 +27,17 @@ const leeg = (el) => { while (el.firstChild) el.removeChild(el.firstChild); };
 let teller = 0;
 const nieuwId = (voor) => `${voor}-${++teller}`;
 
-function meld(tekst) {
+// Zichtbare statusmelding direct onder de paginakop (ontwerpgate ronde 2): blijft staan tot de volgende wijziging
+// of tot je naar een ander scherm gaat; role="status" leest hem voor.
+let meldingMeenemen = false;
+/** meenemen: de melding blijft staan op het volgende scherm (bijv. "Concept weggehaald" op de lijst). */
+function meld(tekst, meenemen = false) {
   if (!statusRegel) return;
+  meldingMeenemen = meenemen;
   statusRegel.textContent = '';
   setTimeout(() => { statusRegel.textContent = tekst; }, 30);
 }
+function wisMelding() { if (statusRegel && statusRegel.textContent) statusRegel.textContent = ''; }
 
 async function api(pad, { methode = 'GET', body } = {}) {
   const opties = { method: methode, credentials: 'same-origin', headers: { Accept: 'application/json' } };
@@ -150,6 +156,7 @@ async function start() {
   if (r.ok) ik = r.data;
   magSchrijven = ik.rol === 'schrijven';
   window.addEventListener('hashchange', route);
+  app.addEventListener('input', wisMelding);
   route();
 }
 
@@ -168,6 +175,8 @@ async function route() {
   const a = adres();
   if (!a) return;
   const versie = ++schermVersie;
+  if (!meldingMeenemen) wisMelding();
+  meldingMeenemen = false;
   // Focus naar de kop van het nieuwe scherm, behalve bij het laden en als je met de tabrij wisselt (dan blijft de focus op de tab)
   const vanTab = document.activeElement && document.activeElement.getAttribute('role') === 'tab';
   const focus = !eersteKeer && !vanTab;
@@ -185,6 +194,9 @@ function scherm(versie, ...inhoud) {
   leeg(app);
   app.className = 'facturen';
   app.append(...inhoud.flat(Infinity).filter((x) => x != null && x !== false));
+  // de statusmelding direct onder de paginakop (of onder de kopregel met "+ Nieuwe factuur")
+  const kop = app.querySelector(':scope > .balkje') || app.querySelector(':scope > .paneel-kop');
+  if (statusRegel && kop) kop.after(statusRegel);
   return true;
 }
 
@@ -445,7 +457,14 @@ async function toonBewerken(versie, data) {
   let klantZoekTekst = '';
   function tekenKlant(focusNa) {
     leeg(klantVak);
-    if (st.klantModus === 'kaart' && st.klant) {
+    if (st.klantModus === 'kaart' && st.klant && credit) {
+      // creditfactuur: de klant ligt vast (zelfde klant als op de oorspronkelijke factuur)
+      const k = st.klant;
+      const adresRegels = [k.straat, [k.postcode, k.plaats].filter(Boolean).join('  '), k.land && k.land !== 'Nederland' ? k.land : ''].filter(Boolean);
+      klantVak.append(h('div', { class: 'kaart klantkaart' },
+        h('p', {}, h('strong', { text: k.naam }), ...adresRegels.flatMap((t) => [h('br'), t])),
+        h('p', { class: 'vast-uitleg', text: 'De klant van een creditfactuur ligt vast.' })));
+    } else if (st.klantModus === 'kaart' && st.klant) {
       const k = st.klant;
       const wijzig = h('button', { class: 'knop-tekst', type: 'button', text: 'Wijzig', 'aria-label': `Gegevens van ${k.naam} wijzigen` });
       const ander = h('button', { class: 'knop-tekst', type: 'button', text: 'Andere klant' });
@@ -510,6 +529,7 @@ async function toonBewerken(versie, data) {
       klantVak.append(blok);
     }
     if (focusNa === 'klantkaart') { const k = klantVak.querySelector('.klantkaart button'); if (k) k.focus(); }
+    else if (focusNa && credit) { /* niets te focussen */ }
     else if (focusNa) { const el = klantVak.querySelector('#' + focusNa); if (el) el.focus(); }
   }
   function klantUitVelden() {
@@ -526,7 +546,7 @@ async function toonBewerken(versie, data) {
   if (credit && f.credit_bij_nummer) regelsFs.prepend(h('p', { class: 'credit-regel', text: `Creditfactuur bij factuur ${f.credit_bij_nummer}` }));
   function tekenRegels() {
     leeg(regelLijst);
-    if (!st.regels.length) regelLijst.append(h('p', { class: 'hulp', text: 'Nog geen regels. Voeg een kraamcadeaubox, een vrije regel of een korting toe.' }));
+    if (!st.regels.length) regelLijst.append(h('p', { class: 'hulp geen-regels', text: 'Nog geen regels. Voeg een kraamcadeaubox, een vrije regel of een korting toe.', hidden: !snelPaneel.hidden }));
     st.regels.forEach((r, n) => {
       const p = `r${r.sleutel}`;
       const omsVeld = veld({ id: p + '-omschrijving', label: 'Omschrijving', waarde: r.omschrijving, textarea: true, attrs: { maxlength: '300' }, oninput: (e) => { r.omschrijving = e.target.value; } });
@@ -590,6 +610,8 @@ async function toonBewerken(versie, data) {
   boxKnop.addEventListener('click', () => {
     snelPaneel.hidden = !snelPaneel.hidden;
     boxKnop.setAttribute('aria-expanded', String(!snelPaneel.hidden));
+    const zin = regelLijst.querySelector('.geen-regels');
+    if (zin) zin.hidden = !snelPaneel.hidden;
     if (!snelPaneel.hidden) themaKeuze.focus();
   });
   const vrijKnop = h('button', { class: 'knop', type: 'button', text: '+ Vrije regel' });
@@ -672,8 +694,9 @@ async function toonBewerken(versie, data) {
 
   // ----- Fouten op de goede plek -----
   function vindVeld(sleutel) {
-    if (sleutel === 'klant') return form.querySelector('#k-zoek') || form.querySelector('#k-naam') || klantFs;
+    if (sleutel === 'klant') return form.querySelector('#k-zoek') || form.querySelector('#k-naam') || klantVak;
     if (sleutel.startsWith('klant.')) {
+      if (credit) return klantFs;
       if (st.klantModus === 'kaart') { st.klantModus = 'wijzig'; tekenKlant(); }
       return form.querySelector('#k-' + sleutel.slice(6));
     }
@@ -779,7 +802,7 @@ async function toonBewerken(versie, data) {
     if (!ja) return;
     const r = await api('facturen/' + st.id, { methode: 'DELETE' });
     if (!r.ok) { fouten({}, r.data.fout); return; }
-    meld('Concept weggehaald.');
+    meld('Concept weggehaald.', true);
     location.hash = '#facturen';
   });
 
@@ -818,42 +841,14 @@ async function toonDefinitief(versie, data) {
   delen.push(h('div', { class: 'acties' }, h('a', { class: 'knop knop-hoofd', href: `/beheer/print/${f.id}`, text: 'Opslaan als PDF' })));
   if (f.status !== 'definitief') delen.push(h('p', { class: 'melding', text: 'Concept, geen geldige factuur.' }));
 
-  // Klant en datums
-  const adres = [k.straat, [k.postcode, k.plaats].filter(Boolean).join('  '), k.land && k.land !== 'Nederland' ? k.land : '', k.email, k.telefoon].filter(Boolean);
-  const verzend = k.verzend_straat || k.verzend_postcode || k.verzend_plaats ? [k.verzend_straat, [k.verzend_postcode, k.verzend_plaats].filter(Boolean).join('  ')].filter(Boolean) : null;
-  delen.push(h('section', { class: 'groep', 'aria-labelledby': 'g-klant' }, h('h3', { class: 'groep-kop', id: 'g-klant', text: 'Klant' }),
-    h('div', { class: 'kaart klantkaart' }, h('p', {}, h('strong', { text: k.naam || '' }), ...adres.flatMap((x) => [h('br'), x]),
-      ...(verzend ? [h('br'), h('br'), h('span', { class: 'klein-kop', text: 'Verzendadres' }), ...verzend.flatMap((x) => [h('br'), x])] : []))),
-    h('dl', { class: 'gegevens' },
-      h('dt', { text: 'Factuurdatum' }), h('dd', { text: toonDatum(f.uitgiftedatum) || '–' }),
-      credit ? null : [h('dt', { text: 'Vervaldatum' }), h('dd', { text: toonDatum(f.vervaldatum) || '–' })],
-      f.leverdatum && f.leverdatum !== f.uitgiftedatum ? [h('dt', { text: 'Leverdatum' }), h('dd', { text: toonDatum(f.leverdatum) })] : null,
-      f.titel ? [h('dt', { text: 'Titel' }), h('dd', { text: f.titel })] : null)));
-
-  // Regels als kaarten (ook op desktop, één kolom)
-  delen.push(h('section', { class: 'groep', 'aria-labelledby': 'g-regels' }, h('h3', { class: 'groep-kop', id: 'g-regels', text: 'Regels' }),
-    h('ul', { class: 'lees-regels' }, f.regels.map((r, n) => h('li', {},
-      h('span', { class: 'lr-oms', text: r.omschrijving }), h('span', { class: 'lr-tot', text: toonBedrag(t.regels[n]) }),
-      h('span', { class: 'lr-detail', text: `${r.aantal} × ${toonBedrag(r.prijs_cent)} · ${r.tarief} %` }))))));
-
-  // Totalen
-  const tb = h('tbody');
-  const rij = (th, td, klasse) => tb.append(h('tr', { class: klasse }, h('th', { scope: 'row', text: th }), h('td', { text: td })));
-  for (const p of t.perTarief) { rij(`Excl. btw ${p.tarief} %`, toonBedrag(p.excl)); rij(`Btw ${p.tarief} %`, toonBedrag(p.btw)); }
-  rij(credit ? 'Totaal creditfactuur' : 'Totaal incl. btw', toonBedrag(t.totaal), 'som');
-  if (!credit) { rij('Al betaald', toonBedrag(t.alBetaald)); rij('Nog te betalen', toonBedrag(t.openstaand), 'open'); }
-  delen.push(h('section', { class: 'groep', 'aria-labelledby': 'g-tot' }, h('h3', { class: 'groep-kop', id: 'g-tot', text: 'Totaal' }),
-    h('table', { class: 'tot' }, h('caption', { class: 'sr-only', text: 'Totalen' }), tb),
-    f.reden_nul && t.perTarief.some((p) => p.tarief === 0) ? h('p', {}, h('strong', { text: 'Reden 0 % btw: ' }), f.reden_nul) : null));
-  if (f.opmerkingen) delen.push(h('section', { class: 'groep', 'aria-labelledby': 'g-opm' }, h('h3', { class: 'groep-kop', id: 'g-opm', text: 'Opmerkingen' }), h('p', { class: 'opm', text: f.opmerkingen })));
-
   // Betaling (alleen een gewone, definitieve factuur)
   if (f.status === 'definitief' && !credit) {
     const blok = h('section', { class: 'groep betaling', 'aria-labelledby': 'g-bet' }, h('h3', { class: 'groep-kop', id: 'g-bet', text: 'Betaling' }));
+    const heel = (x) => h('span', { class: 'nowrap', text: x });
     const stand = t.openstaand > 0
-      ? `${f.weergave === 'vervallen' ? 'Open · vervallen' : 'Open'} · nog te betalen ${toonBedrag(t.openstaand)} · vervalt ${toonDatum(f.vervaldatum)}`
-      : `Betaald${f.betaald_op ? ` op ${toonDatum(f.betaald_op)}` : ''}`;
-    blok.append(h('p', { class: 'stand', text: stand }));
+      ? h('p', { class: 'stand' }, `${f.weergave === 'vervallen' ? 'Open · vervallen' : 'Open'} · nog te betalen `, heel(toonBedrag(t.openstaand)), ' · vervalt ', heel(toonDatum(f.vervaldatum)))
+      : h('p', { class: 'stand' }, 'Betaald', f.betaald_op ? [' op ', heel(toonDatum(f.betaald_op))] : null);
+    blok.append(stand);
     if (t.alBetaald > 0 && t.openstaand > 0) blok.append(h('p', { text: `Al betaald: ${toonBedrag(t.alBetaald)}${f.betaald_op ? ` (laatst op ${toonDatum(f.betaald_op)})` : ''}` }));
     if (f.betaling_door) blok.append(h('p', { class: 'klein', text: `Vastgelegd door ${f.betaling_door} op ${datumTijd(f.betaling_vastgelegd_op)}.` }));
     if (magSchrijven && t.openstaand > 0) {
@@ -896,6 +891,35 @@ async function toonDefinitief(versie, data) {
     delen.push(blok);
   }
 
+  // Klant en datums
+  const adres = [k.straat, [k.postcode, k.plaats].filter(Boolean).join('  '), k.land && k.land !== 'Nederland' ? k.land : '', k.email, k.telefoon].filter(Boolean);
+  const verzend = k.verzend_straat || k.verzend_postcode || k.verzend_plaats ? [k.verzend_straat, [k.verzend_postcode, k.verzend_plaats].filter(Boolean).join('  ')].filter(Boolean) : null;
+  delen.push(h('section', { class: 'groep', 'aria-labelledby': 'g-klant' }, h('h3', { class: 'groep-kop', id: 'g-klant', text: 'Klant' }),
+    h('div', { class: 'kaart klantkaart' }, h('p', {}, h('strong', { text: k.naam || '' }), ...adres.flatMap((x) => [h('br'), x]),
+      ...(verzend ? [h('br'), h('br'), h('span', { class: 'klein-kop', text: 'Verzendadres' }), ...verzend.flatMap((x) => [h('br'), x])] : []))),
+    h('dl', { class: 'gegevens' },
+      h('dt', { text: 'Factuurdatum' }), h('dd', { text: toonDatum(f.uitgiftedatum) || '–' }),
+      credit ? null : [h('dt', { text: 'Vervaldatum' }), h('dd', { text: toonDatum(f.vervaldatum) || '–' })],
+      f.leverdatum && f.leverdatum !== f.uitgiftedatum ? [h('dt', { text: 'Leverdatum' }), h('dd', { text: toonDatum(f.leverdatum) })] : null,
+      f.titel ? [h('dt', { text: 'Titel' }), h('dd', { text: f.titel })] : null)));
+
+  // Regels als kaarten (ook op desktop, één kolom)
+  delen.push(h('section', { class: 'groep', 'aria-labelledby': 'g-regels' }, h('h3', { class: 'groep-kop', id: 'g-regels', text: 'Regels' }),
+    h('ul', { class: 'lees-regels' }, f.regels.map((r, n) => h('li', {},
+      h('span', { class: 'lr-oms', text: r.omschrijving }), h('span', { class: 'lr-tot', text: toonBedrag(t.regels[n]) }),
+      h('span', { class: 'lr-detail', text: `${r.aantal} × ${toonBedrag(r.prijs_cent)} · ${r.tarief} %` }))))));
+
+  // Totalen
+  const tb = h('tbody');
+  const rij = (th, td, klasse) => tb.append(h('tr', { class: klasse }, h('th', { scope: 'row', text: th }), h('td', { text: td })));
+  for (const p of t.perTarief) { rij(`Excl. btw ${p.tarief} %`, toonBedrag(p.excl)); rij(`Btw ${p.tarief} %`, toonBedrag(p.btw)); }
+  rij(credit ? 'Totaal creditfactuur' : 'Totaal incl. btw', toonBedrag(t.totaal), 'som');
+  if (!credit) { rij('Al betaald', toonBedrag(t.alBetaald)); rij('Nog te betalen', toonBedrag(t.openstaand), 'open'); }
+  delen.push(h('section', { class: 'groep', 'aria-labelledby': 'g-tot' }, h('h3', { class: 'groep-kop', id: 'g-tot', text: 'Totaal' }),
+    h('table', { class: 'tot' }, h('caption', { class: 'sr-only', text: 'Totalen' }), tb),
+    f.reden_nul && t.perTarief.some((p) => p.tarief === 0) ? h('p', {}, h('strong', { text: 'Reden 0 % btw: ' }), f.reden_nul) : null));
+  if (f.opmerkingen) delen.push(h('section', { class: 'groep', 'aria-labelledby': 'g-opm' }, h('h3', { class: 'groep-kop', id: 'g-opm', text: 'Opmerkingen' }), h('p', { class: 'opm', text: f.opmerkingen })));
+
   // Creditfactuur (apart onderaan; O11)
   if (f.status === 'definitief' && !credit) {
     if (f.credit_id) delen.push(h('p', { class: 'credit-regel' }, 'Bij deze factuur hoort een ', h('a', { href: `#factuur/${f.credit_id}`, text: 'creditfactuur' }), '.'));
@@ -910,8 +934,8 @@ async function toonDefinitief(versie, data) {
         if (!ja) return;
         const r = await api(`facturen/${f.id}/credit`, { methode: 'POST', body: {} });
         if (!r.ok) { meld(r.data.fout || 'De creditfactuur kon niet worden gemaakt.'); return; }
+        meld('Creditfactuur gemaakt als concept. Kijk hem na en maak hem definitief.', true);
         location.hash = '#factuur/' + r.data.factuur.id;
-        meld('Creditfactuur gemaakt als concept. Kijk hem na en maak hem definitief.');
       });
       delen.push(h('div', { class: 'apart' }, knop));
     }

@@ -2,7 +2,7 @@
 // Rekenen (btw per tarief, bedragen, datums) staat in public/beheer/reken.js: dezelfde code als in het beheerscherm.
 // Alle tekst van gebruikers wordt in de printweergave geëscaped (criterium 14). Geen mail, geen fetch naar buiten (criterium 30).
 import {
-  TARIEVEN, naarCenten, toonBedrag, berekenTotalen, toonDatum, toonDatumLang, geldigeDatum, toonIban,
+  TARIEVEN, naarCenten, toonBedrag, berekenTotalen, toonDatum, toonDatumLang, geldigeDatum, toonIban, btwUitIncl,
 } from '../../public/beheer/reken.js';
 import { FORMATEN, FORMAAT_INHOUD, THEMAS, EIGEN_STOF, MATEN } from '../formulier.js';
 
@@ -232,6 +232,21 @@ export function controleerDefinitief(factuur, klant, instellingen) {
   return { fouten, instellingenOntbreken };
 }
 
+/**
+ * Creditfactuur (criterium 10, ronde 2): per tarief nooit meer crediteren dan op de oorspronkelijke factuur stond,
+ * en per tarief nooit een plusbedrag. Geeft { totaal: melding } of {}.
+ */
+export function controleerCreditBedrag(regels, origineel) {
+  const c = berekenTotalen(regels).perTarief;
+  const o = berekenTotalen(origineel.regels).perTarief;
+  for (const p of c) {
+    const max = (o.find((x) => x.tarief === p.tarief) || { incl: 0 }).incl;
+    if (p.incl > 0) return { totaal: `Met ${p.tarief} % btw staat er een plusbedrag op de creditfactuur (${toonBedrag(p.incl)}). Een creditfactuur heeft alleen minbedragen.` };
+    if (-p.incl > max) return { totaal: `Met ${p.tarief} % btw crediteer je ${toonBedrag(-p.incl)}, meer dan de ${toonBedrag(max)} op factuur ${origineel.nummer}. Maak het bedrag kleiner.` };
+  }
+  return {};
+}
+
 /** Betaling vastleggen: al betaald (totaal tot nu toe) en de datum. */
 export function controleerBetaling(invoer, totaal) {
   const fouten = {};
@@ -265,6 +280,24 @@ const regels = (...delen) => delen.filter((d) => d != null && String(d).trim() !
 const adresRegel = (postcode, plaats) => [postcode, plaats].filter(Boolean).join('\u00a0\u00a0');
 const buitenland = (land) => (land && land.toLowerCase() !== 'nederland' ? land : '');
 
+/**
+ * Eenheidsprijs exclusief btw (W10), alleen ter informatie: prijs incl. min de btw van één stuk, op centen
+ * (zelfde afronding als btwUitIncl). De totalen per tarief blijven leidend (criterium 6).
+ */
+export function prijsExcl(prijsCent, tarief) { return prijsCent - btwUitIncl(prijsCent, tarief); }
+
+/**
+ * Kopregel onderaan pagina 2 en verder (@page-margevak; Chromium-print): "Factuur 2027-003 · pagina 2 van 3".
+ * Eigen stylesheet per factuur, omdat de CSP geen inline stijl toestaat.
+ */
+export function paginaCss(f) {
+  const naam = f.status !== 'definitief' ? (f.soort === 'credit' ? 'Concept creditfactuur' : 'Concept factuur') : `${f.soort === 'credit' ? 'Creditfactuur' : 'Factuur'} ${f.nummer}`;
+  const tekst = String(naam).replace(/[^0-9A-Za-z \-]/g, '');
+  return `@page { @bottom-right { content: "${tekst} \\00B7  pagina " counter(page) " van " counter(pages); font-family: 'Source Sans 3', sans-serif; font-size: 8pt; color: #202020; vertical-align: top; padding-top: 4mm; } }
+@page :first { @bottom-right { content: none; } }
+`;
+}
+
 /** Document-titel: "Factuur 2027-001 LUX mini" (de browser stelt die naam voor als bestandsnaam). */
 export function documentTitel(f) {
   if (f.status !== 'definitief') return f.soort === 'credit' ? 'Concept creditfactuur LUX mini' : 'Concept factuur LUX mini';
@@ -288,8 +321,9 @@ export function printHtml(f, klant, bedrijf) {
 
   const regelRijen = f.regels.map((r, n) => {
     const totaal = t.regels[n];
-    return `<tr><td class="oms">${esc(r.omschrijving)}<span class="regel-detail">${esc(`${r.aantal} × ${toonBedrag(r.prijs_cent)} · ${r.tarief} %`)}</span></td>`
-      + `<td class="n kol">${esc(r.aantal)}</td><td class="n kol">${esc(toonBedrag(r.prijs_cent))}</td><td class="n kol">${esc(r.tarief)} %</td><td class="n">${esc(toonBedrag(totaal))}</td></tr>`;
+    const excl = prijsExcl(r.prijs_cent, r.tarief);
+    return `<tr><td class="oms">${esc(r.omschrijving)}<span class="regel-detail">${esc(`${r.aantal} × ${toonBedrag(r.prijs_cent)} (excl. ${toonBedrag(excl)}) · ${r.tarief} %`)}</span></td>`
+      + `<td class="n kol">${esc(r.aantal)}</td><td class="n kol">${esc(toonBedrag(excl))}</td><td class="n kol">${esc(toonBedrag(r.prijs_cent))}</td><td class="n kol">${esc(r.tarief)} %</td><td class="n">${esc(toonBedrag(totaal))}</td></tr>`;
   }).join('');
 
   const totaalRijen = [];
@@ -329,6 +363,7 @@ export function printHtml(f, klant, bedrijf) {
   <title>${esc(documentTitel(f))}</title>
   <link rel="icon" href="/assets/img/logo-luxmini.png">
   <link rel="stylesheet" href="/beheer/factuur.css">
+  <link rel="stylesheet" href="/beheer/print/${esc(f.id)}/pagina.css" media="print">
   <script src="/beheer/print.js" defer></script>
 </head>
 <body>
@@ -343,7 +378,7 @@ export function printHtml(f, klant, bedrijf) {
   </div>
   <main class="blad" id="blad" tabindex="-1">
     <header class="fkop">
-      <img src="/assets/img/logo-luxmini-donker.png" alt="LUX mini" width="248" height="93">
+      <img src="/beheer/logo-luxmini-donker-print.png" alt="LUX mini" width="412" height="143">
       <div class="soort">
         <h1>${soort}</h1>
         ${nummer ? `<p class="nr">${esc(nummer)}</p>` : ''}
@@ -356,15 +391,15 @@ export function printHtml(f, klant, bedrijf) {
       <div><h2>Aan</h2><p>${regels(k.naam, k.straat, adresRegel(k.postcode, k.plaats), buitenland(k.land), k.email, k.telefoon)}</p>
         ${verzendAnders ? `<h2 class="sub">Verzendadres</h2><p>${regels(k.verzend_straat, adresRegel(k.verzend_postcode, k.verzend_plaats), buitenland(k.verzend_land))}</p>` : ''}</div>
       <div><h2>Gegevens</h2><dl class="feiten">
-        <dt>Factuurdatum</dt><dd>${esc(toonDatum(f.uitgiftedatum)) || '–'}</dd>
-        ${!credit ? `<dt>Vervaldatum</dt><dd>${esc(toonDatum(f.vervaldatum)) || '–'}</dd>` : ''}
-        ${leverAnders ? `<dt>Leverdatum</dt><dd>${esc(toonDatum(f.leverdatum))}</dd>` : ''}
+        <dt>Factuurdatum</dt><dd class="datum">${esc(toonDatum(f.uitgiftedatum)) || '–'}</dd>
+        ${!credit ? `<dt>Vervaldatum</dt><dd class="datum">${esc(toonDatum(f.vervaldatum)) || '–'}</dd>` : ''}
+        ${leverAnders ? `<dt>Leverdatum</dt><dd class="datum">${esc(toonDatum(f.leverdatum))}</dd>` : ''}
       </dl></div>
     </section>
     ${f.titel ? `<p class="titel">${esc(f.titel)}</p>` : ''}
     <table class="regels">
       <caption class="sr-only">Regels van de ${soort.toLowerCase()}</caption>
-      <thead><tr><th scope="col">Omschrijving</th><th scope="col" class="n kol">Aantal</th><th scope="col" class="n kol">Prijs incl. btw</th><th scope="col" class="n kol">Btw</th><th scope="col" class="n">Totaal</th></tr></thead>
+      <thead><tr><th scope="col">Omschrijving</th><th scope="col" class="n kol">Aantal</th><th scope="col" class="n kol">Prijs excl. btw</th><th scope="col" class="n kol">Prijs incl. btw</th><th scope="col" class="n kol">Btw</th><th scope="col" class="n">Totaal</th></tr></thead>
       <tbody>${regelRijen}</tbody>
     </table>
     <div class="slot${credit ? ' zonder-betalen' : ''}">

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { naarCenten, toonBedrag, btwUitIncl, berekenTotalen, factuurnummer, toonIban, plusDagen, geldigeDatum } from '../public/beheer/reken.js';
-import { geldigIban, geldigBtwId, iban97, printHtml, controleerInstellingen, controleerKlant, snelInvullen, documentTitel, esc } from '../src/beheer/factuur.js';
+import { geldigIban, geldigBtwId, iban97, printHtml, controleerInstellingen, controleerKlant, snelInvullen, documentTitel, esc, prijsExcl, paginaCss } from '../src/beheer/factuur.js';
 import { behandelBeheer } from '../src/beheer/api.js';
 import { maakD1Opslag } from '../src/beheer/opslag.js';
 import { maakTestOpslag, TEST_INSTELLINGEN } from '../scripts/beheer-testopslag.mjs';
@@ -240,8 +240,8 @@ test('printweergave: inhoud en volgorde (criteria 21–23, O15–O17)', () => {
   const k = { naam: 'Testklant Jansen', straat: 'Teststraat 1', postcode: '1234 AB', plaats: 'Voorbeelddorp', land: 'Nederland', verzend_straat: 'Andere 2', verzend_postcode: '2345 BC', verzend_plaats: 'Elders' };
   const html = printHtml(f, k, TEST_INSTELLINGEN);
   assert.match(html, /<title>Factuur 2027-003 LUX mini<\/title>/);
-  const volgorde = ['logo-luxmini-donker.png', '<h1>Factuur</h1>', '2027-003', '<h2>Van</h2>', 'KvK 78234654', 'Btw-id NL000000000B00', '<h2>Aan</h2>', 'Testklant Jansen', 'Verzendadres',
-    'Factuurdatum', '04-01-2027', 'Vervaldatum', '03-02-2027', 'Leverdatum', '11-01-2027', 'class="titel">Kraamcadeau', 'Omschrijving', 'Box',
+  const volgorde = ['logo-luxmini-donker-print.png', '<h1>Factuur</h1>', '2027-003', '<h2>Van</h2>', 'KvK 78234654', 'Btw-id NL000000000B00', '<h2>Aan</h2>', 'Testklant Jansen', 'Verzendadres',
+    'Factuurdatum', '04-01-2027', 'Vervaldatum', '03-02-2027', 'Leverdatum', '11-01-2027', 'class="titel">Kraamcadeau', 'Omschrijving', 'Prijs excl. btw', 'Prijs incl. btw', 'Box', '€ 28,93', '€ 35,00',
     'Betalen', 'NL00 TEST 0000 0000 00', 'Test Tenaamstelling', '<dt>Omschrijving</dt><dd>2027-003', 'https://betalen.voorbeeld.test/123', 'Graag betalen binnen 30 dagen o.v.v. het factuurnummer.',
     'Bedrag excl. btw 21 %', 'Btw 21 %', 'Totaal incl. btw', 'Al betaald', 'Nog te betalen', 'Reden 0 % btw', 'Testreden', 'Opmerkingen', 'Testopmerking'];
   let plek = -1;
@@ -267,6 +267,46 @@ test('printweergave: inhoud en volgorde (criteria 21–23, O15–O17)', () => {
   assert.match(credit, /Bij factuur 2027-003 van 4 januari 2027/);
   assert.match(credit, /Totaal creditfactuur<\/th><td>\u2212 € 45,00/);
   assert.doesNotMatch(credit, /Betalen|IBAN|Graag betalen|Vervaldatum/);
+});
+
+// =====================================================================
+// W10 (ronde 2): eenheidsprijs exclusief btw per regel; paginavoet vanaf pagina 2; printlogo
+// =====================================================================
+test('W10: prijs per stuk excl. btw per regel, afgerond zoals de btw; de totalen per tarief blijven leidend', () => {
+  assert.equal(prijsExcl(3500, 21), 2893);
+  assert.equal(prijsExcl(1090, 9), 1000);
+  assert.equal(prijsExcl(995, 21), 822);
+  assert.equal(prijsExcl(-500, 21), -413);
+  assert.equal(prijsExcl(1250, 0), 1250);
+  // per stuk afgerond kan afwijken van het totaal per tarief: de totalen volgen criterium 6
+  const t = berekenTotalen([{ aantal: 2, prijs_cent: 100, tarief: 21 }]);
+  assert.equal(2 * prijsExcl(100, 21), 166);
+  assert.equal(t.excl, 165, 'totaal excl. per tarief blijft leidend');
+  const html = printHtml({ id: 1, status: 'definitief', soort: 'factuur', nummer: '2027-001', uitgiftedatum: '2027-01-04', vervaldatum: '2027-02-03', leverdatum: '', titel: '', opmerkingen: '', reden_nul: '', betaallink: '', al_betaald_cent: 0,
+    regels: [{ omschrijving: 'Box', aantal: 2, prijs_cent: 995, tarief: 21 }] }, { naam: 'Testklant' }, TEST_INSTELLINGEN);
+  assert.match(html, /<th scope="col" class="n kol">Prijs excl\. btw<\/th><th scope="col" class="n kol">Prijs incl\. btw<\/th>/);
+  assert.match(html, /<td class="n kol">€ 8,22<\/td><td class="n kol">€ 9,95<\/td>/);
+  assert.match(html, /2 × € 9,95 \(excl\. € 8,22\) · 21 %/);
+  assert.match(html, /src="\/beheer\/logo-luxmini-donker-print\.png"/);
+  assert.match(html, /<link rel="stylesheet" href="\/beheer\/print\/1\/pagina\.css" media="print">/);
+});
+
+test('paginavoet vanaf pagina 2: "Factuur 2027-003 · pagina X van Y" in het @page-margevak', () => {
+  const css = paginaCss({ status: 'definitief', soort: 'factuur', nummer: '2027-003' });
+  assert.match(css, /@page \{ @bottom-right \{ content: "Factuur 2027-003 \\00B7  pagina " counter\(page\) " van " counter\(pages\)/);
+  assert.match(css, /@page :first \{ @bottom-right \{ content: none; \} \}/);
+  assert.match(paginaCss({ status: 'concept', soort: 'factuur' }), /"Concept factuur /);
+  assert.match(paginaCss({ status: 'definitief', soort: 'credit', nummer: '2027-004' }), /"Creditfactuur 2027-004 /);
+  assert.doesNotMatch(paginaCss({ status: 'definitief', soort: 'factuur', nummer: '2027-1"}*{x' }), /"\}\*\{/, 'geen CSS-injectie');
+});
+
+test('printlogo: eigen bestand alleen voor de printweergave, minstens 300 dpi op 32 mm', () => {
+  const png = readFileSync(new URL('../public/beheer/logo-luxmini-donker-print.png', import.meta.url));
+  assert.equal(png.toString('latin1', 1, 4), 'PNG');
+  const breedte = png.readUInt32BE(16);
+  assert.ok(breedte >= Math.ceil(32 / 25.4 * 300), `breed genoeg voor 300 dpi (${breedte} px)`);
+  assert.doesNotMatch(png.toString('latin1'), /eXIf|Exif/, 'zonder EXIF');
+  assert.doesNotMatch(lees('public/beheer/facturen.js') + lees('public/beheer/index.html'), /logo-luxmini-donker-print/, 'niet op het scherm van beheer');
 });
 
 // =====================================================================
@@ -446,6 +486,60 @@ for (const [naam, maak, skip] of OPSLAGEN) {
       assert.doesNotMatch(print, /IBAN|Graag betalen/);
       const lijst = await jsonVan(await vraag(opslag, '/api/beheer/facturen'));
       assert.equal(lijst.data.facturen.find((f) => f.id === credit.id).weergave, 'credit');
+    });
+
+    test('creditconcept: klant ligt vast en per tarief nooit meer crediteren dan op de factuur (ronde 2)', async () => {
+      const { opslag } = await maak();
+      if (naam.startsWith('geheugen')) await opslag.bewaarInstellingen({ ...TEST_INSTELLINGEN }, 'x');
+      const k = await nieuweKlant(opslag);
+      const ander = await nieuweKlant(opslag, { naam: 'Andere testklant' });
+      const c = await nieuwConcept(opslag, k, { regels: [{ omschrijving: 'Box', aantal: '1', prijs: '35', tarief: 21 }, { omschrijving: 'Iets', aantal: '1', prijs: '10,90', tarief: 9 }] });
+      const def = await jsonVan(await vraag(opslag, `/api/beheer/facturen/${c.id}/definitief`, { methode: 'POST', body: { versie: c.versie } }));
+      const credit = (await jsonVan(await vraag(opslag, `/api/beheer/facturen/${c.id}/credit`, { methode: 'POST', body: {} }))).data.factuur;
+      const body = (regels, klant_id = k) => ({ klant_id, uitgiftedatum: '2027-01-05', versie: credit.versie, regels });
+      const zet = async (b) => jsonVan(await vraag(opslag, `/api/beheer/facturen/${credit.id}`, { methode: 'PUT', body: b }));
+      // andere klant: 422
+      let r = await zet(body([{ omschrijving: 'Box', aantal: '1', prijs: '-35', tarief: 21 }], ander));
+      assert.equal(r.status, 422);
+      assert.match(r.data.velden.klant, /ligt vast/);
+      // meer dan het origineel met 21 %: 422
+      r = await zet(body([{ omschrijving: 'Box', aantal: '2', prijs: '-35', tarief: 21 }]));
+      assert.equal(r.status, 422);
+      assert.match(r.data.velden.totaal, /21 %.*meer dan de € 35,00/);
+      // een tarief dat niet op de factuur stond: 422
+      r = await zet(body([{ omschrijving: 'Box', aantal: '1', prijs: '-1', tarief: 0 }]));
+      assert.equal(r.status, 422);
+      // een plusbedrag per tarief: 422
+      r = await zet(body([{ omschrijving: 'Box', aantal: '1', prijs: '5', tarief: 21 }]));
+      assert.equal(r.status, 422);
+      assert.match(r.data.velden.totaal, /plusbedrag/);
+      // deel crediteren mag
+      r = await zet(body([{ omschrijving: 'Box', aantal: '1', prijs: '-20', tarief: 21 }]));
+      assert.equal(r.status, 200, JSON.stringify(r.data));
+      // de klantgegevens wijzigen verandert de creditfactuur niet: hij krijgt de kopie van het origineel
+      await vraag(opslag, `/api/beheer/klanten/${k}`, { methode: 'PUT', body: { naam: 'Nieuwe naam', straat: 'Ander 9', postcode: '9999 ZZ', plaats: 'Elders' } });
+      assert.equal(r.data.factuur.klant.naam, 'Testklant Nummer');
+      const d = await jsonVan(await vraag(opslag, `/api/beheer/facturen/${credit.id}/definitief`, { methode: 'POST', body: { versie: r.data.factuur.versie } }));
+      assert.equal(d.status, 200, JSON.stringify(d.data));
+      assert.equal(d.data.factuur.klant.naam, 'Testklant Nummer');
+      assert.equal(d.data.factuur.klant.straat, 'Teststraat 1');
+      assert.ok(def.data.nummer);
+    });
+
+    test('creditfactuur definitief maken controleert het bedrag ook (als de opslag al te veel bevat)', async () => {
+      const { opslag } = await maak();
+      if (naam.startsWith('geheugen')) await opslag.bewaarInstellingen({ ...TEST_INSTELLINGEN }, 'x');
+      const k = await nieuweKlant(opslag);
+      const c = await nieuwConcept(opslag, k);
+      await vraag(opslag, `/api/beheer/facturen/${c.id}/definitief`, { methode: 'POST', body: { versie: c.versie } });
+      const credit = (await jsonVan(await vraag(opslag, `/api/beheer/facturen/${c.id}/credit`, { methode: 'POST', body: {} }))).data.factuur;
+      // buiten de API om te veel regels in de opslag (alsof een oude versie dat toeliet)
+      const f = await opslag.factuur(credit.id);
+      await opslag.wijzigFactuur(credit.id, { ...f, regels: [...f.regels, { omschrijving: 'Extra', aantal: 1, prijs_cent: -100, tarief: 21 }] }, f.versie, 'x');
+      const nu = await opslag.factuur(credit.id);
+      const d = await jsonVan(await vraag(opslag, `/api/beheer/facturen/${credit.id}/definitief`, { methode: 'POST', body: { versie: nu.versie } }));
+      assert.equal(d.status, 422);
+      assert.ok(d.data.velden.totaal);
     });
   });
 }

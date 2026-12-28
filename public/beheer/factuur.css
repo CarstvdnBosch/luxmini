@@ -30,7 +30,7 @@ a { color: inherit; }
 /* ---------- Boven het blad (alleen op het scherm) ---------- */
 .scherm.boven { max-width: 210mm; margin: 0 auto; padding: 16px 16px 0; font-size: 16px; }
 .scherm-rij { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.terug { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; font-size: 16px; text-underline-offset: 4px; }
+.terug { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; box-sizing: border-box; font-weight: 600; font-size: 16px; text-underline-offset: 4px; }
 .knop-hoofd {
   display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 20px;
   font: 600 16px var(--sans); color: var(--inkt); background: var(--terracotta); border: 1px solid var(--terracotta); cursor: pointer;
@@ -50,26 +50,27 @@ a { color: inherit; }
 .credit-ref { margin: 1mm 0 0; font-size: 10pt; }
 .concept { border: 1.5pt solid var(--inkt); padding: 2mm 4mm; font-weight: 700; font-size: 11pt; margin: 5mm 0 0; text-align: center; letter-spacing: .04em; }
 
-.partijen { display: grid; grid-template-columns: 1fr 1fr .9fr; gap: 8mm; margin-top: 6mm; }
+.partijen { display: grid; grid-template-columns: 1fr 1fr .9fr; gap: 8mm; margin-top: 5mm; }
 .partijen h2, .blok h2, .kopje { font-size: 8pt; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; margin: 0 0 1.5mm; }
 .partijen h2.sub { margin-top: 3mm; }
 .partijen p { margin: 0; overflow-wrap: anywhere; }
 dl.feiten { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: .6mm 4mm; }
-dl.feiten dd { margin: 0; text-align: right; font-weight: 600; }
+dl.feiten dd { margin: 0; text-align: right; font-weight: 600; white-space: nowrap; }
 
-.titel { margin: 6mm 0 2.5mm; font-family: var(--display); font-weight: 400; font-size: 14pt; overflow-wrap: anywhere; }
+.titel { margin: 5mm 0 2mm; font-family: var(--display); font-weight: 400; font-size: 14pt; overflow-wrap: anywhere; }
 .partijen + .regels { margin-top: 8mm; }
 
 table { width: 100%; border-collapse: collapse; }
 .regels thead { display: table-header-group; }
 .regels thead th { font-size: 8pt; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; text-align: left; padding: 0 0 2mm; border-bottom: 0.75pt solid var(--inkt); }
-.regels tbody td { padding: 1.5mm 0; border-bottom: 0.5pt solid var(--lijn); vertical-align: top; }
+.regels tbody td { padding: 1.2mm 0; border-bottom: 0.5pt solid var(--lijn); vertical-align: top; }
 .regels tr { break-inside: avoid; page-break-inside: avoid; }
 .regels td.oms { overflow-wrap: anywhere; white-space: pre-line; }
-.regels th.n, .regels td.n { text-align: right; white-space: nowrap; padding-left: 4mm; }
+.regels th.n, .regels td.n { text-align: right; white-space: nowrap; padding-left: 2.5mm; }
+.regels thead th.kol { letter-spacing: .05em; }
 .regel-detail { display: none; }
 
-.slot { display: grid; grid-template-columns: 1fr 80mm; gap: 10mm; margin-top: 5mm; break-inside: avoid; page-break-inside: avoid; align-items: start; }
+.slot { display: grid; grid-template-columns: 1fr 80mm; gap: 10mm; margin-top: 4mm; break-inside: avoid; page-break-inside: avoid; align-items: start; }
 .slot.zonder-betalen { grid-template-columns: 1fr; justify-items: end; }
 .slot.zonder-betalen .tot-kolom { width: 80mm; }
 .totalen th, .totalen td { padding: 1mm 0; font-weight: 400; text-align: left; border: 0; }
@@ -88,7 +89,7 @@ table { width: 100%; border-collapse: collapse; }
 .blok dd.link { grid-column: 1 / -1; font-weight: 400; word-break: break-all; margin-top: -.4mm; }
 .leeg { font-weight: 400; font-style: italic; }
 .betaalzin { margin-top: 3mm !important; }
-.onder { margin-top: 5mm; max-width: 120mm; break-inside: avoid; page-break-inside: avoid; }
+.onder { margin-top: 4mm; max-width: 120mm; break-inside: avoid; page-break-inside: avoid; }
 .opm { white-space: pre-line; overflow-wrap: anywhere; }
 
 /* ---------- Op een telefoon: het blad volgt het scherm (O18) ---------- */

@@ -415,6 +415,15 @@ test.describe('facturen: definitief, betaling en creditfactuur', () => {
     await expect(page.getByLabel('Prijs per stuk incl. btw')).toHaveValue('-80,00');
     await expect(page.locator('.tot-kort')).toHaveText('− € 80,00');
     await expect(page.getByLabel('Betaallink (optioneel)')).toHaveCount(0);
+    await expect(page.locator('#f-klant')).toContainText('Testklant Smit');
+    await expect(page.locator('#f-klant')).toContainText('De klant van een creditfactuur ligt vast.');
+    await expect(page.locator('#f-klant').getByRole('button')).toHaveCount(0);
+    await expect(page.locator('#k-zoek')).toHaveCount(0);
+    // meer crediteren dan op de factuur: melding bij het totaal, niets opgeslagen
+    await page.getByLabel('Prijs per stuk incl. btw').fill('-90');
+    await page.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.locator('#f-totaal .fout')).toContainText('meer dan de € 80,00');
+    await page.getByLabel('Prijs per stuk incl. btw').fill('-80,00');
     await page.getByRole('button', { name: 'Creditfactuur definitief maken' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Definitief maken' }).click();
     await expect(page.getByRole('heading', { level: 2, name: /Creditfactuur 20\d\d-\d{3}/ })).toBeFocused();
@@ -442,6 +451,112 @@ test.describe('facturen: definitief, betaling en creditfactuur', () => {
     await page.getByRole('dialog', { name: 'Concept weghalen?' }).getByRole('button', { name: 'Weghalen' }).click();
     await expect(page).toHaveURL(/#facturen$/);
     await expect(page.locator('#paneel-facturen')).not.toContainText('Testklant de Vries');
+  });
+});
+
+// ---------- Ronde 2 ontwerpgate: zichtbare statusmelding, volgorde, ruimte ----------
+test.describe('facturen: statusmelding en volgorde (ontwerpgate ronde 2)', () => {
+  async function zichtbaarOnderKop(page) {
+    const melding = page.locator('#factuur-status');
+    await expect(melding).toBeVisible();
+    await expect(melding).toHaveAttribute('role', 'status');
+    const m = await melding.evaluate((e) => {
+      const s = getComputedStyle(e);
+      const kop = e.previousElementSibling;
+      const balk = document.querySelector('.vast');
+      const r = e.getBoundingClientRect();
+      return { bg: s.backgroundColor, kleur: s.color, grootte: s.fontSize, onderKop: !!kop && (kop.matches('.paneel-kop') || kop.matches('.balkje')),
+        afstand: Math.round(r.top - kop.getBoundingClientRect().bottom), sr: e.classList.contains('sr-only'),
+        overlap: balk ? !(r.bottom <= balk.getBoundingClientRect().top || r.top >= balk.getBoundingClientRect().bottom) : false };
+    });
+    expect(m.bg, 'grijsblauw').toBe('rgb(224, 230, 231)');
+    expect(m.kleur, 'inkt').toBe('rgb(32, 32, 32)');
+    expect(m.grootte).toBe('16px');
+    expect(m.onderKop, 'direct onder de paginakop').toBe(true);
+    expect(m.afstand).toBeGreaterThanOrEqual(0);
+    expect(m.afstand).toBeLessThanOrEqual(24);
+    expect(m.sr).toBe(false);
+    expect(m.overlap, 'nooit onder de vaste balk').toBe(false);
+  }
+
+  test('melding zichtbaar onder de kop bij Opslaan, Definitief, Betaling vastgelegd en Instellingen opgeslagen; blijft staan tot de volgende wijziging', async ({ page }) => {
+    await open(page, '/beheer#factuur/3');
+    await expect(page.locator('#factuur-status')).toBeHidden();
+    await page.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.locator('#factuur-status')).toHaveText('Concept opgeslagen.');
+    await zichtbaarOnderKop(page);
+    await page.waitForTimeout(2000);
+    await expect(page.locator('#factuur-status'), 'blijft staan').toHaveText('Concept opgeslagen.');
+    await page.locator('#f-titel').evaluate((e) => { e.closest('details').open = true; });
+    await page.locator('#f-titel').fill('Nieuwe titel');
+    await expect(page.locator('#factuur-status'), 'weg bij de volgende wijziging').toBeHidden();
+    await page.getByRole('button', { name: 'Definitief maken' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Definitief maken' }).click();
+    await expect(page.locator('#factuur-status')).toHaveText(/Factuur 20\d\d-003 is definitief/);
+    await zichtbaarOnderKop(page);
+    await page.getByRole('button', { name: 'Betaling vastleggen' }).click();
+    await page.locator('.betaal-form').getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.locator('#factuur-status')).toHaveText('Betaling vastgelegd.');
+    await zichtbaarOnderKop(page);
+    await page.goto('/beheer#facturen/instellingen');
+    await expect(page.locator('#factuur-status'), 'weg op een ander scherm').toBeHidden();
+    await page.getByRole('button', { name: 'Opslaan' }).click(); // het testnummer is geen geldig IBAN: geen melding
+    await expect(page.locator('#factuur-status')).toBeHidden();
+    await page.getByLabel('IBAN').fill('');
+    await page.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.locator('#factuur-status')).toHaveText('Instellingen opgeslagen.');
+    await zichtbaarOnderKop(page);
+  });
+
+  test('definitieve factuur: kop, Opslaan als PDF, dan Betaling; Creditfactuur maken en "Definitief gemaakt door" onderaan', async ({ page }) => {
+    await open(page, '/beheer#factuur/2');
+    const y = async (sel) => (await page.locator(sel).first().boundingBox()).y;
+    const kop = await y('.paneel-kop'); const pdf = await y('a.knop-hoofd'); const bet = await y('.betaling');
+    const klant = await y('#g-klant'); const credit = await y('.apart'); const door = await y('p.klein:has-text("Definitief gemaakt door")');
+    expect(pdf).toBeGreaterThan(kop);
+    expect(bet).toBeGreaterThan(pdf);
+    expect(klant).toBeGreaterThan(bet);
+    expect(credit).toBeGreaterThan(klant);
+    expect(door).toBeGreaterThan(credit);
+    // datums breken niet af
+    expect(await page.locator('.betaling .stand .nowrap').evaluateAll((els) => els.map((e) => getComputedStyle(e).whiteSpace))).toEqual(['nowrap', 'nowrap']);
+  });
+
+  test('snelpaneel: thema en maat onder elkaar op de telefoon, niets afgekapt; "Nog geen regels" verdwijnt; ruimte onder hulpregels', async ({ page }, info) => {
+    await open(page, '/beheer#factuur/nieuw');
+    await expect(page.getByText('Nog geen regels.', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: '+ Kraamcadeaubox' }).click();
+    await expect(page.getByText('Nog geen regels.', { exact: false })).toBeHidden();
+    const [thema, maat] = [await page.getByLabel('Thema').boundingBox(), await page.getByLabel('Kledingmaat').boundingBox()];
+    if (page.viewportSize().width <= 760) expect(maat.y, 'onder elkaar').toBeGreaterThan(thema.y + thema.height);
+    for (const sel of ['#snel-thema', '#snel-maat']) {
+      const past = await page.locator(sel).evaluate((e) => {
+        const c = document.createElement('canvas').getContext('2d'); const s = getComputedStyle(e);
+        c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+        const breedste = Math.max(...[...e.options].map((o) => c.measureText(o.text).width));
+        return breedste + parseFloat(s.paddingLeft) + 28 <= e.clientWidth;
+      });
+      expect(past, `${sel}: langste keuze past`).toBe(true);
+    }
+    const snel = await page.locator('.snel').boundingBox();
+    const legend = await page.locator('#f-regels > legend').boundingBox();
+    expect(snel.y - (legend.y + legend.height), 'snelpaneel niet tegen de kop').toBeGreaterThanOrEqual(8);
+    const hulp = await page.locator('#k-zoek-hulp').boundingBox();
+    const zoek = await page.locator('#k-zoek').boundingBox();
+    expect(Math.round(zoek.y - (hulp.y + hulp.height)), '8 px tussen hulpregel en veld').toBeGreaterThanOrEqual(8);
+    await page.getByRole('button', { name: /^€ 35/ }).click();
+    const nr = await page.locator('.regel-nr').boundingBox();
+    const oms = await page.locator('.regel label.veld').first().boundingBox();
+    expect(oms.y - (nr.y + nr.height), 'ruimte onder "Regel 1"').toBeGreaterThanOrEqual(10);
+    expect(info.project.name).toBeTruthy();
+  });
+
+  test('foutsamenvatting plakt niet tegen de kop', async ({ page }) => {
+    await open(page, '/beheer#factuur/nieuw');
+    await page.getByRole('button', { name: 'Opslaan' }).click();
+    const fout = await page.locator('.factuur-form > .melding').boundingBox();
+    const kop = await page.locator('.facturen > .paneel-kop').boundingBox();
+    expect(fout.y - (kop.y + kop.height)).toBeGreaterThanOrEqual(12);
   });
 });
 
@@ -518,7 +633,7 @@ test.describe('facturen: printweergave en A4', () => {
     const tekst = await page.locator('main').innerText();
     const W = {
       W1: ['LUX mini', 'Sperwerstraat 10', '6035 GH', 'Ospel'], W2: ['Testklant Bakker', 'Proefweg 22', '2345 BC', 'Teststad'], W3: ['Btw-id NL000000000B00'], W4: ['KvK 78234654'],
-      W5: ['Factuurdatum'], W6: [/20\d\d-002/], W7: ['Testproduct speenkoord', 'Aantal'], W8: ['Leverdatum'], W9: ['Bedrag excl. btw 21 %', 'Btw 21 %', 'Bedrag excl. btw 9 %', 'Btw 9 %', '€ 42,23', '€ 0,90'], W10: ['Prijs incl. btw', '€ 9,95'],
+      W5: ['Factuurdatum'], W6: [/20\d\d-002/], W7: ['Testproduct speenkoord', 'Aantal'], W8: ['Leverdatum'], W9: ['Bedrag excl. btw 21 %', 'Btw 21 %', 'Bedrag excl. btw 9 %', 'Btw 9 %', '€ 42,23', '€ 0,90'], W10: ['Prijs excl. btw', '€ 8,22', 'Prijs incl. btw', '€ 9,95'],
     };
     for (const [eis, stukken] of Object.entries(W)) for (const s of stukken) expect(tekst, `${eis}: ${s}`).toMatch(s instanceof RegExp ? s : new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')); // kopjes staan in hoofdletters (text-transform)
     const pdf = await page.pdf({ format: 'A4', preferCSSPageSize: true });
@@ -532,7 +647,9 @@ test.describe('facturen: printweergave en A4', () => {
 
   test('O14: 8 regels met betaallink en opmerking van 300 tekens blijft 1 pagina; 30 regels lopen door op pagina 2 met herhaalde kop', async ({ page, request, baseURL }) => {
     const sessie = uniek();
-    const acht = Array.from({ length: 8 }, (_, i) => ({ omschrijving: `Testregel ${i + 1} met een wat langere omschrijving zodat hij soms afbreekt`, aantal: '1', prijs: '12,50', tarief: i === 7 ? 9 : 21 }));
+    // ronde 2 (W10: extra kolom "Prijs excl. btw"): een volle factuur = één lange boxregel (drie regels tekst) en zeven gewone regels
+    const acht = [{ omschrijving: 'Kraamcadeaubox € 80 (knuffel, swaddle, broekje, sjaaltje, shirtje, douchehandschoen, bijtring of speenkoord), thema Wilgentakjes, kledingmaat 56', aantal: '1', prijs: '80', tarief: 21 },
+      ...Array.from({ length: 7 }, (_, i) => ({ omschrijving: `Testregel ${i + 2} met een gewone omschrijving van 50`, aantal: '1', prijs: '12,50', tarief: i === 6 ? 9 : 21 }))];
     const id8 = await maakFactuur(request, baseURL, sessie, { regels: acht, extra: { betaallink: 'https://betalen.voorbeeld.test/' + 'x'.repeat(268), opmerkingen: 'O'.repeat(60) + ' ' + 'p'.repeat(239), titel: 'Testtitel' } });
     await open(page, `/beheer/print/${id8}`, { sessie });
     await page.emulateMedia({ media: 'print' });
@@ -562,7 +679,12 @@ test.describe('facturen: printweergave en A4', () => {
       expect(pt).toContain('Testregel 30');
       expect(delen[1], 'slotblok niet gebroken').toContain('Totaal incl. btw');
       expect(delen[1]).toContain('IBAN');
+      expect(delen[0], 'geen paginavoet op pagina 1').not.toMatch(/pagina 1 van/);
+      expect(delen[1], 'paginavoet op pagina 2').toMatch(/Factuur 2027-\d{3} · pagina 2 van 2/);
     }
+    const voet = await (await page.request.get(`/beheer/print/${id30}/pagina.css`, { headers: { 'x-testrol': 'schrijven', 'x-testsessie': sessie } })).text();
+    expect(voet).toMatch(/@bottom-right \{ content: "Factuur 2027-\d{3} \\00B7  pagina " counter\(page\) " van " counter\(pages\)/);
+    expect(voet).toMatch(/@page :first \{ @bottom-right \{ content: none; \} \}/);
   });
 
   test('O15–O17: alleen inkt op wit (lijn en logo uitgezonderd), maten, concept met kader en zonder nummer', async ({ page }) => {
@@ -630,7 +752,11 @@ test.describe('facturen: printweergave op het scherm (O18)', () => {
     expect(m.klein, 'tekst ≥ 16 px').toEqual([]);
     expect(new Set(m.kolommen).size, 'onder elkaar').toBe(1);
     expect(m.kol, 'aantal, prijs en btw staan onder de omschrijving').toBe(0);
-    expect(m.detail).toBe('1 × € 65,00 · 21 %');
+    expect(m.detail).toBe('1 × € 65,00 (excl. € 53,72) · 21 %');
+    // "← Terug naar de factuur" is een tikdoel van 44 px
+    const terug = await page.getByRole('link', { name: '← Terug naar de factuur' }).boundingBox();
+    expect(terug.height).toBeGreaterThanOrEqual(44);
+    expect(terug.width).toBeGreaterThanOrEqual(44);
   });
 
   test('de knop "Opslaan als PDF" roept window.print() aan (zonder inline script)', async ({ page }, info) => {
