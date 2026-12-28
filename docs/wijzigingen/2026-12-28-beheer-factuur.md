@@ -1,0 +1,210 @@
+# Beheer: factuur maken (luxmini.nl/beheer)
+
+- **Datum:** 2026-12-28
+- **Aangevraagd door:** Carst (wens issue #35, besluiten 28 dec. via keuzevragen)
+- **Branch:** `wijziging/beheer-factuur` (vanaf `origin/main`)
+- **Issue:** #35. De pull request bevat `Closes #35`. Bouwt voort op S1 (#44) van `2026-11-07-beheer-administratie.md`; de koppeling met S2 (#45) en S4 (#47) wordt hier alleen voorbereid (zie "Koppeling later").
+- **Risico:** **hoog.** Nieuwe D1-migratie, nieuwe schrijfroutes in de Worker en voor het eerst persoonsgegevens van klanten, IBAN en btw-id in de opslag, in een openbare repository. Raakt het contactformulier, de doorverwijzingen en `.github/workflows/` niet. `wrangler.jsonc` verandert naar verwachting niet (de binding `BEHEER_DB` staat al klaar als commentaar). Aan de publieke site verandert niets, behalve eventueel `privacy.html` na akkoord (LET OP 1).
+
+## Doel
+Carien maakt op luxmini.nl/beheer in ongeveer een minuut een correcte factuur. Ze kiest of typt een klant, vult regels in, de btw wordt berekend en ze bewaart de factuur als PDF (A4) die ze zelf verstuurt. Daarna is Wix Facturen niet meer nodig.
+
+## User journey "Factuur maken"
+
+**Wie:** Carien (rol `schrijven`, meestal op de telefoon), Carst (`schrijven`), de accountant (`lezen`).
+**Wil:** snel een factuur maken die aan de wet voldoet, met haar eigen logo en gegevens.
+**Zodat:** de klant weet wat en hoe hij moet betalen, en de nummering en btw altijd kloppen.
+
+1. Eén keer: Instellingen invullen (btw-id, IBAN, tenaamstelling, betaaltermijn, standaardvoorwaarden).
+2. "Nieuwe factuur": bestaande klant kiezen of een nieuwe invullen.
+3. Regels toevoegen: met snelinvullen voor een kraamcadeaubox, of als vrije regel.
+4. Controleren (subtotaal, btw per tarief, totaal, al betaald, openstaand) en opslaan als concept.
+5. "Definitief maken": de factuur krijgt het volgende nummer en kan daarna niet meer worden gewijzigd.
+6. "Opslaan als PDF" (printweergave A4) en zelf versturen.
+7. Later: als betaald markeren (datum en bedrag), of een creditfactuur maken.
+
+## Wettelijke factuurvereisten (NL)
+
+**Bron:** Belastingdienst, "Factuureisen" (belastingdienst.nl → Zakelijk → Btw → Administratie bijhouden → Facturen maken → Factuureisen). **LET OP:** de planner kon de pagina in deze sessie niet openen (geen webtoegang). De lijst hieronder komt uit algemene kennis. De bouwer of controleur legt hem naast de actuele pagina en zet de exacte URL en datum van raadplegen in het Verloop. Wijkt de pagina af, dan geldt de pagina.
+
+| # | Eis | Waar het vandaan komt in de factuur |
+|---|---|---|
+| W1 | Volledige naam en adres van de ondernemer | Instellingen (standaard: LUX mini, Sperwerstraat 10, 6035 GH Ospel, Nederland) |
+| W2 | Volledige naam en adres van de afnemer | Klant: naam + factuuradres |
+| W3 | Btw-identificatienummer van de ondernemer | Instellingen (Carien vult in; nooit in de repo) |
+| W4 | KvK-nummer | Instellingen, standaard 78234654 |
+| W5 | Factuurdatum | Uitgiftedatum |
+| W6 | Uniek, opeenvolgend factuurnummer (één doorlopende reeks; meerdere reeksen mogen, elk doorlopend) | Teller in D1 |
+| W7 | Omschrijving: hoeveelheid en soort van de geleverde goederen of diensten | Regels (aantal + omschrijving) |
+| W8 | Datum van levering, of van de vooruitbetaling als die eerder is dan de factuurdatum | Veld leverdatum (zie V6) |
+| W9 | Bedrag exclusief btw per tarief, het tarief en het btw-bedrag | Totalenblok per tarief |
+| W10 | Eenheidsprijs exclusief btw en kortingen die niet in de eenheidsprijs zitten | Regels (zie V7) |
+| W11 | Bij 0 % of een vrijstelling: vermelding van de reden | Veld "Reden 0 %" (criterium 11) |
+| W12 | Bewaarplicht 7 jaar | Definitieve facturen worden nooit verwijderd (criterium 9) |
+
+Verder van belang (navragen bij de accountant, V3): een factuur aan een particulier is meestal niet verplicht, maar als Carien er een maakt, moet hij kloppen. Er bestaat een vereenvoudigde factuur tot € 100. Gebruikt Carien de kleineondernemersregeling (KOR), dan komt er geen btw op de factuur.
+
+## Acceptatiecriteria
+
+### Opslag en nummering
+1. **Migratie** `migrations/0002_facturen.sql` (de bestaande `0001` blijft ongewijzigd) maakt:
+   - `instellingen`: één rij met bedrijfsnaam, adres, e-mail, telefoon, KvK, btw-id, IBAN, tenaamstelling, betaaltermijn in dagen (standaard 30), standaardvoorwaarden, standaardopmerking, volgend factuurnummer, gewijzigd door en op;
+   - `klanten`: naam, e-mail, telefoon, factuuradres, verzendadres (leeg = gelijk aan factuuradres), aangemaakt/gewijzigd door en op;
+   - `facturen`: status `concept` | `definitief`, nummer (NULL zolang concept, `UNIQUE`), soort `factuur` | `credit` met verwijzing naar het originele factuurnummer, titel, uitgiftedatum, vervaldatum, leverdatum, opmerkingen, voorwaarden, betaallink, al betaald (cent), betaald op, en een **vaste kopie** van de klant- en bedrijfsgegevens (incl. IBAN, tenaamstelling, btw-id) op het moment van definitief maken; `versie` voor gelijktijdig wijzigen; een lege, nog ongebruikte kolom `boeking_id` (NULL, verwijst naar `boekingen`) voor later;
+   - `factuurregels`: volgorde, omschrijving, aantal (geheel getal 1–999), prijs per stuk **inclusief** btw in centen, btw-tarief (21, 9 of 0; CHECK).
+   Alle bedragen zijn gehele centen. Het bestand bevat geen gegevens.
+2. **Nummer pas bij definitief.** Een concept heeft geen nummer, dus een verwijderd concept laat geen gat. "Definitief maken" geeft het nummer uit de teller (`instellingen.volgend factuurnummer`) en hoogt die op in **één D1-batch** (één transactie), met `UNIQUE` op het nummer als laatste vangnet. Weergave met zeven cijfers en `#`, zoals Wix: `#0000006` (formaat en startnummer: V1).
+3. **Geen dubbelen, ook niet tegelijk.** Een unit-test maakt 20 concepten tegelijk definitief (`Promise.all`) en controleert: 20 verschillende nummers, opeenvolgend en zonder gat. Ook een definitieve factuur opnieuw definitief maken geeft geen nieuw nummer (409). De test draait op de echte SQL van de migratie (bijv. met `node:sqlite` als de Node-versie in CI dat heeft; geen nieuwe npm-afhankelijkheid) én op de geheugenopslag van de testmodus.
+4. **Startnummer.** Het volgende nummer is in Instellingen aan te passen **zolang er nog geen definitieve factuur is** (om de Wix-reeks voort te zetten). Daarna weigert de API dat (409) en toont het scherm het als vast gegeven.
+
+### Btw en bedragen
+5. **Prijzen zijn inclusief btw** (besluit Carst). Standaard tarief per regel 21 %; 9 % en 0 % zijn per regel te kiezen.
+6. **Berekening (vast, getest):**
+   - regeltotaal incl. = aantal × prijs per stuk incl. (exact, in centen);
+   - per tarief: totaal incl. = som van de regeltotalen met dat tarief; **btw = afronden(totaal incl. × tarief / (100 + tarief))** op hele centen, half naar boven (0,5 cent → 1 cent); excl. = totaal incl. − btw. Zo telt de factuur altijd precies op tot de ronde prijzen (€ 35,00 blijft € 35,00);
+   - subtotaal excl., btw per tarief en totaal incl. staan apart in het totalenblok; totaal incl. = som van alle regeltotalen;
+   - openstaand = totaal incl. − al betaald (mag 0 zijn, nooit negatief: dan validatiefout).
+   Unit-tests met deze verwachte waarden (met de hand berekend, niet met de app-code):
+   - 1 × € 35,00 (21 %) → btw € 6,07, excl. € 28,93, totaal € 35,00;
+   - 1 × € 50,00 → btw € 8,68; 1 × € 65,00 → btw € 11,28; 1 × € 80,00 → btw € 13,88;
+   - 2 regels van € 1,00 (21 %) → btw € 0,35 (per tarief afgerond; per regel zou € 0,34 geven), excl. € 1,65;
+   - 1 × € 10,90 (9 %) + 1 × € 35,00 (21 %) → 9 %: btw € 0,90, excl. € 10,00; 21 %: btw € 6,07; totaal € 45,90;
+   - 0 % → btw € 0,00, excl. = incl.;
+   - korting −€ 5,00 (21 %) op 1 × € 35,00 → totaal € 30,00, btw € 5,21, excl. € 24,79.
+7. **Korting** is een eigen regel met een negatief bedrag en een eigen tarief (standaard 21 %), omschrijving verplicht (bijv. "Korting"). Een tarief met een negatief totaal incl. geeft een validatiefout, behalve op een creditfactuur.
+8. **Bedraginvoer** gebruikt dezelfde omzetting als de rest van beheer ("35", "35,00", "€ 35", "1.234,56" → centen; unit-test); weergave `€ 1.234,56`, rechts uitgelijnd, `tabular-nums`.
+
+### Definitief, correcties en betalen
+9. **Na definitief niet meer wijzigen.** PUT, PATCH en DELETE op de inhoud van een definitieve factuur geven 409 met de melding dat een definitieve factuur niet meer kan worden gewijzigd; het scherm toont geen wijzig- of verwijderknop. Definitieve facturen worden nooit verwijderd (bewaarplicht, W12). Alleen de betaalstatus (al betaald, betaald op) mag nog veranderen; dat staat met wie en wanneer in de factuur. Een concept mag worden gewijzigd en verwijderd (met bevestiging).
+10. **Creditfactuur** (voorstel, zie V2): bij een definitieve factuur maakt "Creditfactuur maken" een concept met dezelfde regels en negatieve bedragen, soort `credit` en de tekst "Creditfactuur bij factuur #000000x". Na definitief krijgt hij een eigen nummer uit dezelfde reeks.
+11. **0 %:** heeft een factuur een regel met 0 %, dan is het veld "Reden 0 %" verplicht en staat die tekst op de factuur bij het totalenblok (W11).
+12. **Betalen op de factuur:** onderaan staan IBAN, tenaamstelling en "Vermeld bij je betaling: factuurnummer #000000x" (uit de vaste kopie, criterium 1). Is er een betaallink ingevuld (alleen `https://`, max. 300 tekens), dan staat die erbij als zichtbare link met de volledige URL (ook leesbaar op papier). Geen betaalprovider, geen QR-code.
+
+### Validatie (in de Worker, niet alleen in de browser)
+13. Concept opslaan vraagt alleen een klantnaam. **Definitief maken** vraagt: klantnaam en factuuradres (W2); minstens één regel; per regel omschrijving (1–300 tekens), aantal 1–999, prijs ≠ 0 en tussen −€ 10.000,00 en € 10.000,00; tarief 21, 9 of 0; uitgiftedatum geldig; vervaldatum niet vóór de uitgiftedatum; leverdatum geldig of leeg (V6); e-mail (als ingevuld) met één `@`; titel ≤ 120, opmerkingen en voorwaarden ≤ 2000 tekens; al betaald 0 ≤ … ≤ totaal; én in Instellingen een btw-id, IBAN en tenaamstelling. Ontbreken die, dan: "Vul eerst je btw-id en IBAN in bij Instellingen." met een link daarheen.
+14. Btw-id en IBAN worden gecontroleerd op vorm: IBAN met de mod-97-controle (alleen NL of EU-landcode), btw-id NL volgens `NL` + 9 cijfers + `B` + 2 cijfers. Fout → melding bij het veld, niets opgeslagen. Tekst wordt opgeslagen als tekst en in de weergave altijd geëscaped (unit-test: een omschrijving met `<script>` of `"` komt letterlijk in beeld).
+15. Elke fout heeft een eigen melding bij het veld, in gewone taal met een voorbeeld (zoals O18 van de beheerbrief); de invoer blijft staan. Gelijktijdig wijzigen van een concept met een verouderde versie: 409 en de melding dat het concept intussen is gewijzigd.
+
+### Rollen, toegang en logs
+16. Alle routes vallen onder `/beheer*` en `/api/beheer/*` en gaan door `behandelBeheer` (dezelfde JWT-, rol- en Origin-controle en headers R5–R9). Unit- en e2e-tests:
+    - zonder geldige JWT: 403 op elke nieuwe route (ook de printweergave), zonder gegevens in het antwoord;
+    - rol `lezen`: mag facturen, klanten en de printweergave bekijken en de PDF maken; krijgt 403 op elke POST/PUT/PATCH/DELETE (nieuwe factuur, klant, instellingen, definitief maken, betaald markeren, credit); het scherm toont daarvoor geen knoppen;
+    - POST zonder of met vreemde `Origin`: 403;
+    - met geldige inlog maar zonder `BEHEER_DB`: 503 "Opslag nog niet ingesteld" op alle factuur-, klant- en instellingenroutes; het scherm toont dan een nette melding in plaats van een leeg formulier.
+17. **Geen gegevens in logs:** een unit-test vangt `console.*` af tijdens een volledige ronde (klant, factuur, definitief, PDF-weergave, betaald) en controleert dat namen, adressen, e-mail, telefoon, IBAN, btw-id, omschrijvingen en bedragen van de testgegevens er niet in staan. Fouten loggen alleen een code en de route.
+18. **Geen echte gegevens in de repository** (R1): alle testklanten en -instellingen zijn verzonnen (adressen op `voorbeeld.test`, IBAN alleen `NL00TEST0000000000` in testmodus, btw-id alleen een duidelijk nep-nummer in testmodus). Een unit-test scant `src/`, `public/`, `tests/`, `docs/` en `migrations/` en faalt op elk IBAN-patroon behalve `NL00TEST0000000000`. Er komen geen schermafdrukken van Wix of echte facturen in de repo.
+
+### Testmodus
+19. `scripts/serveer.mjs` krijgt in de geheugenopslag verzonnen klanten (minstens drie, één met een apart verzendadres), ingevulde testinstellingen, één concept en twee definitieve facturen (één met 9 % en korting). De header `x-testopslag: geen` geeft opslag `null` (voor de 503-test). Testmodus alleen in `serveer.mjs` (R14, R15a blijft groen). `scripts/schermafdrukken.py` krijgt de schermen factuurlijst, nieuwe factuur, instellingen en printweergave, voor rol `schrijven` en `lezen`.
+
+### PDF en printweergave
+20. **Aanpak release 1: printweergave** (zie "Afweging PDF"). Elke factuur heeft een printweergave onder `/beheer/…` (eigen HTML, geen inline script, CSP blijft gelijk) met een knop "Opslaan als PDF" die `window.print()` aanroept. `@page { size: A4; margin: … }`; bij `media print` zijn knoppen, navigatie en meldingen verborgen.
+21. De printweergave toont in deze volgorde: logo LUX mini (donker) en bedrijfsgegevens (W1, e-mail, telefoon, KvK, btw-id); "Factuur" of "Creditfactuur" met nummer, uitgiftedatum, vervaldatum, leverdatum; klant (naam, factuuradres, verzendadres als dat anders is, e-mail, telefoon als ingevuld); titel; regeltabel (omschrijving, aantal, prijs per stuk, btw %, regeltotaal); totalenblok (excl. per tarief, btw per tarief, totaal incl., al betaald, openstaand); reden 0 % (als nodig); betaalgegevens (criterium 12); opmerkingen; voorwaarden. Een concept heeft de duidelijke tekst "Concept, geen geldige factuur" en geen nummer.
+22. **A4 getoetst:** een e2e-test maakt met Chromium `page.pdf({ format: 'A4' })` van een testfactuur met 8 regels en controleert: precies 1 pagina, alle verplichte velden W1–W10 als tekst aanwezig, geen knoppen in de print. Bij 30 regels loopt de tabel netjes door op pagina 2 (geen afgesneden regel, tabelkop herhaald via `thead`).
+23. De document-titel van de printweergave is `Factuur 0000006 LUX mini` (zo stelt de browser die naam voor als bestandsnaam).
+
+### Snel invullen
+24. "Snel invullen: kraamcadeaubox" vult een regel met formaat (€ 35, € 50, € 65, € 80 uit de inhoudsregels), thema en kledingmaat, bijv. "Kraamcadeaubox € 35 (knuffel, swaddle, broekje), thema Vos, kledingmaat 50", prijs € 35,00, tarief 21 %. Formaten, thema's en maten komen uit één bron in de code (`FORMATEN`, `THEMAS`, `MATEN` in `src/formulier.js`), niet als tweede lijst. De omschrijving blijft daarna vrij aan te passen. Andere producten zijn een vrije regel.
+25. **Een minuut:** een e2e-test op 390 × 844 in testmodus maakt van "Nieuwe factuur" tot printweergave een factuur met een bestaande klant en één snelregel in hooguit 8 handelingen (tik of invoer) en zonder horizontaal scrollen.
+
+### Schermen en toegankelijkheid
+26. De facturen zijn vanaf het eerste beheerscherm met één tik bereikbaar (plek en vorm: Ontwerprichting). Lijst: nummer (of "Concept"), datum, klant, totaal, status (concept, open, betaald), nieuwste eerst; een lege lijst toont een korte zin met "Nieuwe factuur".
+27. Mobiel (390 × 844 en 390 × 664): één kolom, niets scrollt horizontaal (ook de regels niet: op mobiel per regel een kaart), tikdoelen ≥ 44 × 44 px, veldtekst en labels ≥ 16 px, zoom niet geblokkeerd. Opslaan blijft bereikbaar met het toetsenbord open en bedekt geen veld of foutmelding.
+28. axe: 0 overtredingen op lijst, nieuwe factuur (leeg, ingevuld, met fouten), instellingen, bevestiging "Definitief maken" en printweergave, op desktop, tablet en mobiel, voor rol `schrijven` en `lezen`. Elk veld heeft een zichtbaar label; tabellen hebben `caption` en `th scope`; volledig met toetsenbord te bedienen; focus keert terug na een bevestiging.
+29. "Definitief maken" vraagt eerst bevestiging met klant, totaal en de zin dat de factuur daarna niet meer kan worden gewijzigd; de standaardfocus staat op "Annuleren".
+30. Geen mail: er is geen knop of route die mailt (unit-test: de factuurcode gebruikt geen `send_email`-binding en geen `fetch` naar buiten).
+31. `CLAUDE.md` (Mappen, bij `src/beheer/` en `public/beheer/`), `docs/beheer.md` (facturen, instellingen, migratie 0002 toepassen) en `docs/kwaliteit.md` (nieuwe tests) zijn bijgewerkt.
+32. `npm run check` is groen. Tests, grenzen en axe-regels worden niet versoepeld.
+
+## Afweging PDF
+
+| | A. Printweergave (print-CSS, A4) → "Opslaan als PDF" in de browser | B. PDF in de Worker, met de hand geschreven (zonder bibliotheek) |
+|---|---|---|
+| Afhankelijkheid | geen | geen (eigen PDF-schrijver, ca. 300–500 regels) |
+| Uiterlijk | eigen letters (Libre Caslon, Source Sans 3), logo als PNG, zoals de site | alleen standaardletters (Helvetica); logo moet als JPEG; € en ë via WinAnsi |
+| Desktop | goed (Chrome, Edge, Safari: "Opslaan als PDF") | direct downloaden |
+| Telefoon | Android Chrome: "Opslaan als PDF" werkt. iPhone Safari: via Deel → Afdrukken → Deel → Bewaar in Bestanden, een paar stappen meer | direct downloaden, ook op de iPhone |
+| Testbaar | Playwright `page.pdf()` (criterium 22) | unit-test op de bytes; uiterlijk lastiger te toetsen |
+| Risico | klein; de browser bepaalt marges (opgevangen met `@page`) | meer code om te onderhouden, fouten in tekst of afbreken van regels |
+
+**Voorstel: A in deze wijziging.** B kan later als eigen story als het op de iPhone te omslachtig blijkt (V5). De bouwer zet een korte uitleg "Zo bewaar je de PDF op je telefoon" bij de knop (tekst door de ontwerper).
+
+## Koppeling later (S2 en S4), niet nu bouwen
+- **S2 Boekingen:** zodra een factuur als betaald is gemarkeerd, kan beheer later een boeking voorstellen: ontvangen, bank, datum = betaald op, bedrag = al betaald, omschrijving "Factuur #000000x", rubriek 1300 Verkopen, btw-code 1. Carien bevestigt die. De kolom `facturen.boeking_id` bewaart dan de koppeling, zodat er nooit twee keer wordt geboekt.
+- **S4 Btw-aangifte:** de Excel rekent de btw nu over ontvangsten op de bank (`bedrag / 121 × 21`). Facturen rekenen per tarief over de factuur (criterium 6). Bij een factuur met 9 % of 0 % klopt de Excelmethode niet. Of de aangifte de facturen (factuurstelsel) of de ontvangsten (kasstelsel) volgt, beslist de accountant (zie V10 van de beheerbrief). Daarom bewaart de opslag de btw per tarief afleidbaar uit de regels.
+
+## Ontwerprichting
+*In te vullen door website-ontwerper (schermen factuurlijst, nieuwe factuur op 390 px en desktop, instellingen, bevestiging, printweergave A4; plek van "Facturen" naast de drie tabs, O4; huisstijl van beheer volgens Ontwerprichting 1 van `2026-11-07-beheer-administratie.md`), met ontwerpcriteria.*
+
+## Bestanden (waarschijnlijk)
+- `migrations/0002_facturen.sql` (nieuw)
+- `src/beheer/api.js` (routes facturen, klanten, instellingen, printweergave)
+- `src/beheer/opslag.js` (D1: klanten, facturen, regels, teller in één batch, instellingen)
+- `src/beheer/factuur.js` (nieuw: berekening btw, validatie, IBAN/btw-id-controle, weergave/escapen)
+- `src/beheer/bedrag.js` (gedeelde bedragomzetting, als die er nog niet is)
+- `public/beheer/index.html`, `public/beheer/beheer.css` (ook `@media print`), `public/beheer/beheer.js`; eventueel `public/beheer/factuur.html`
+- `scripts/serveer.mjs` (testmodus: geheugenopslag facturen, `x-testopslag`), `scripts/schermafdrukken.py`
+- `tests/beheer-factuur*.test.js`, `tests/e2e/beheer-factuur.spec.js`, `tests/e2e/beheer-toegankelijkheid.spec.js`
+- `CLAUDE.md`, `docs/beheer.md`, `docs/kwaliteit.md`
+- Alleen na akkoord Carst: `public/privacy.html` (LET OP 1)
+
+## Buiten scope
+- Mail versturen (staande regel); Carien verstuurt de PDF zelf.
+- Oude facturen uit Wix importeren.
+- Koppeling met een betaalprovider, betaalverzoek maken of QR-code; de betaallink is een tekstveld.
+- Offertes, herinneringen, e-facturatie (UBL/Peppol).
+- Automatisch boeken in S2 of meetellen in S4 (alleen voorbereid).
+- Een PDF in de Worker (optie B).
+- Wijzigingen aan de publieke pagina's, het contactformulier, de doorverwijzingen, `wrangler.jsonc` en `.github/workflows/`.
+
+## LET OP
+1. **Privacy.** Beheer slaat nu namen, adressen, e-mail en telefoon van klanten op (Cloudflare D1, EU). `privacy.html` noemt al bestellingen, adres en bewaren "zolang de wet dat voorschrijft", maar niet waar de gegevens staan of dat facturen 7 jaar bewaard worden. Of de tekst moet worden aangevuld, beslist Carst; een nieuwe tekst wordt pas geplaatst na zijn akkoord en hoort dan bij deze pull request of een eigen story.
+2. **Recht op verwijderen tegenover bewaarplicht.** Een klant zonder definitieve factuur mag worden verwijderd; een klant met een definitieve factuur niet (de kopie in de factuur blijft 7 jaar). Het scherm legt dat uit.
+3. **Back-up.** D1 Time Travel gaat 30 dagen terug, de bewaarplicht is 7 jaar. Zie V14 van de beheerbrief; geldt hier sterker.
+4. **Afwijkingen in de Wix-voorbeeldfactuur.** Het voorbeeld heeft een box met kledingmaat 44 en het thema Walvis; op de site zijn beide uit het assortiment (maat 44–48 niet bij de box; Walvis weg). Snel invullen volgt de site (criterium 24); een vrije regel kan altijd.
+5. **Stand van de worktree.** In deze worktree is beheer nog op het niveau van S1 (alleen `/api/beheer/ik` en `/boekjaren`), `src/formulier.js` heeft negen thema's en de brief `2026-12-05-fotos-stoffen-maten` ontbreekt, terwijl `CLAUDE.md` in de hoofdmap die wel noemt. De bouwer controleert of `origin/main` actueel is en rebaset zo nodig; bouwen S2–S7 eerder, dan hergebruikt deze wijziging hun bedragomzetting en schermen.
+
+## Open vragen
+### Voor Carst
+- **V1 · Nummering.** Wix-reeks voortzetten (startnummer in Instellingen = het nummer na de laatste échte Wix-factuur; het voorbeeld #0000005 was nog een concept) of een nieuwe reeks, bijv. `2027-0001`? Voorstel: voortzetten, zeven cijfers, zodat er één doorlopende reeks is.
+- **V2 · Correcties.** Creditfactuur (voorstel, criterium 10) of liever "nieuwe versie" met hetzelfde nummer? Een nieuwe versie met hetzelfde nummer past slecht bij een uniek nummer per factuur; daarom het voorstel credit.
+- **V4 · Aanbetaling.** Wix had "aanbetaling aanvragen". De site zegt "Je betaalt vooraf". Voorstel: alleen het veld "Al betaald" (ook voor een aanbetaling) en "Openstaand". Is een gevraagde aanbetaling als apart bedrag op de factuur nodig?
+- **V5 · PDF op de iPhone.** Is optie A goed genoeg, of wil Carst meteen optie B? Pas te beoordelen in de preview.
+- **V8 · Vervaldatum.** Standaard +30 dagen (wens), terwijl de klant vooraf betaalt. Blijft 30, of korter (bijv. 7 of 14)? Het is een instelling, dus Carien kan dit later aanpassen.
+- **V9 · Teksten.** Standaardvoorwaarden en -opmerking: welke tekst? De planner verzint er geen; standaard leeg.
+- **V10 · Privacy** (LET OP 1): aanvullen, en zo ja met welke tekst?
+### Voor de accountant (via Carst)
+- **V3 · KOR en factuurplicht.** Gebruikt Carien de kleineondernemersregeling? Zo ja, dan geen btw op de factuur en wordt criterium 6 anders. (De Excel heeft btw-codes en een aangifte, dus vermoedelijk niet.) Is een factuur aan particulieren nodig, en is de vereenvoudigde factuur tot € 100 gewenst?
+- **V6 · Leverdatum.** Carien factureert vaak vóór levering (vooraf betalen). Moet de factuur de verwachte leverdatum tonen, de datum van de vooruitbetaling, of "gelijk aan factuurdatum"? Voorstel: veld leverdatum, leeg = "Leverdatum: gelijk aan factuurdatum".
+- **V7 · Eenheidsprijs exclusief btw.** Moet per regel de prijs per stuk ook exclusief btw staan (W10)? Voorstel: ja, als kleine extra kolom, afgerond op centen en alleen ter informatie; de totalen volgen criterium 6.
+- **V11 · Afronding.** Klopt afronden per tarief over de hele factuur (criterium 6) voor de accountant, of liever per regel?
+### Niet kunnen nagaan
+- De GitHub-issues #35 en #45–#50 kon de planner in deze sessie niet lezen (geen `gh`). De brief volgt de wens zoals de hoofdsessie die gaf en de koppeling S2 = #45 … S7 = #50 uit de beheerbrief. De hoofdsessie legt de brief naast issue #35 en vult aan als het issue meer vraagt.
+- De factuureisen op belastingdienst.nl (zie de LET OP bij die tabel).
+
+## Besluiten Carst en hoofdsessie (28 dec.)
+Keuzevragen Carst in de chat:
+- V1 Nummering: nieuwe reeks per jaar, vorm `2027-001`, `2027-002` … (teller per kalenderjaar van de factuurdatum, drie cijfers, meer als nodig); Wix-facturen blijven in Wix, geen import.
+- V2 Correctie: creditfactuur met één klik (eigen nummer uit dezelfde reeks, minbedragen, verwijst naar het oorspronkelijke nummer); daarna eventueel een nieuwe factuur. Concepten blijven vrij te wijzigen en te verwijderen.
+- V8 Vervaldatum: standaard 30 dagen na factuurdatum, per factuur aan te passen.
+- V9 Voorwaarden: alleen de betaalzin "Graag betalen binnen 30 dagen o.v.v. het factuurnummer." (de termijn volgt de vervaldatum); per factuur een vrij veld Opmerkingen. Geen verzonnen voorwaarden.
+
+Hoofdsessie (redelijke standaard, Carst ziet het in de preview):
+- V3 KOR: Carst koos 21 % btw erin, dus geen KOR; btw-id is verplicht voor "Definitief".
+- V4 Aanbetaling: één veld "Al betaald" (bedrag) en daaruit "Openstaand"; plus betaalstatus open/betaald.
+- V5 PDF via printweergave A4 (voorstel planner).
+- V6 Leverdatum: veld, standaard gelijk aan de factuurdatum; alleen op de factuur als hij afwijkt.
+- V7 Per regel omschrijving, aantal, prijs incl. btw, tarief en regeltotaal; onderaan per tarief bedrag excl. btw, btw en totaal incl. (factuureis "vergoeding exclusief btw" per tarief).
+- V10 Privacy: LET OP in de pull request voor Carst (nieuwe tekst op privacy.html pas na akkoord; niet in deze wijziging).
+- V11 Afronding: btw per tarief over het totaal van de regels (zoals criterium 6), op centen.
+Bron factuureisen: belastingdienst.nl "Facturen maken" (https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/administratie_bijhouden/facturen_maken) en kvk.nl/factuur, geraadpleegd 28 dec. 2026; bouwer/controleur leggen W1–W12 daarnaast.
+
+## Verloop
+| Stap | Wie | Uitkomst |
+|---|---|---|
+| Plannen | website-planner | Brief uit de wens van issue #35 en de besluiten van Carst (28 dec.): prijzen incl. 21 % met andere tarieven per regel, eigen factuurscherm in /beheer, IBAN + optionele betaallink. Gelezen: `CLAUDE.md`, beheerbrief, `docs/beheer.md`, `src/beheer/*`, `public/beheer/*`, `migrations/0001`, testmodus in `serveer.mjs`, opbouw van de Wix-voorbeeldfactuur (zonder klantgegevens over te nemen). Issues en belastingdienst.nl niet bereikbaar (Open vragen). Voorstel: nummer pas bij definitief, één D1-batch, creditfactuur, btw per tarief afgerond, printweergave A4. Ontwerprichting nog leeg voor website-ontwerper. Risico hoog |
+| Bouwen | website-bouwer | |
+| Controleren | website-controleur | |
+| Ontwerpgate | website-ontwerper | |
+| Preview bekeken | Carst | |
+| Live gezet (merge) | Carst | |
