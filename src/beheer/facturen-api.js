@@ -19,7 +19,7 @@ export function vandaagNL(datum = new Date()) {
   try { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Amsterdam' }).format(datum); } catch { return datum.toISOString().slice(0, 10); }
 }
 
-async function leesBody(request) {
+export async function leesBody(request) {
   const type = request.headers.get('Content-Type') || '';
   if (!/^application\/json\b/i.test(type)) return { fout: 'Verstuur de gegevens als JSON.' };
   const tekst = await request.text();
@@ -30,8 +30,8 @@ async function leesBody(request) {
   } catch { return { fout: 'Ongeldige gegevens.' }; }
 }
 
-const idUit = (deel) => (/^[0-9]{1,12}$/.test(deel || '') ? Number(deel) : null);
-const versieUit = (v) => (Number.isSafeInteger(Number(v)) && Number(v) > 0 ? Number(v) : null);
+export const idUit = (deel) => (/^[0-9]{1,12}$/.test(deel || '') ? Number(deel) : null);
+export const versieUit = (v) => (Number.isSafeInteger(Number(v)) && Number(v) > 0 ? Number(v) : null);
 
 /** Factuur met klant, bedrijf, totalen en status voor het scherm. */
 /** De klant van een creditfactuur ligt vast: de vaste kopie van de oorspronkelijke factuur. */

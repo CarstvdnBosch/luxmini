@@ -77,8 +77,8 @@ main { display: block; max-width: var(--breed); margin: 0 auto; padding: 0 var(-
 /* =====================================================================
    Facturen (brief 2026-12-28-beheer-factuur, Ontwerprichting 1–6, O1–O19)
    ===================================================================== */
-.facturen p { max-width: none; }
-.facturen > .paneel-kop, .facturen > .balkje { margin-bottom: 20px; }
+.facturen p, .boekingen p { max-width: none; }
+.facturen > .paneel-kop, .facturen > .balkje, .boekingen > .paneel-kop { margin-bottom: 20px; }
 /* Statusmelding direct onder de paginakop (ontwerpgate ronde 2): zichtbaar, grijsblauw, inkt 16 px */
 .status-melding { margin: -8px 0 20px; padding: 10px 14px; background: var(--grijsblauw); color: var(--inkt); font-size: 16px; line-height: 1.4; max-width: 720px; }
 .status-melding:empty { display: none; }
@@ -86,7 +86,7 @@ main { display: block; max-width: var(--breed); margin: 0 auto; padding: 0 var(-
 .factuur-form > .melding { margin: 0 0 20px; }
 .vast-uitleg { flex-basis: 100%; }
 .facturen .apart + .klein { margin-top: 16px; }
-.facturen .melding { max-width: 60ch; }
+.facturen .melding, .boekingen .melding { max-width: 60ch; }
 .klein { font-size: 16px; color: var(--inkt); margin: 8px 0 0; }
 
 /* ---------- Knoppen: hoofd (één per scherm), gewoon, tekst ---------- */
@@ -162,18 +162,19 @@ main { display: block; max-width: var(--breed); margin: 0 auto; padding: 0 var(-
 }
 
 /* ---------- Velden: 48 px hoog, labels en tekst 16 px ---------- */
-.facturen fieldset { border: 0; padding: 0; margin: 0 0 28px; min-width: 0; }
-.facturen legend, .groep-kop { font-family: var(--display); font-weight: 400; font-size: 22px; line-height: 1.2; padding: 0; margin: 0 0 12px; }
+.facturen fieldset, .boekingen fieldset { border: 0; padding: 0; margin: 0 0 28px; min-width: 0; }
+.facturen legend, .boekingen legend, .groep-kop { font-family: var(--display); font-weight: 400; font-size: 22px; line-height: 1.2; padding: 0; margin: 0 0 12px; }
 .veld-blok { margin: 0 0 14px; min-width: 0; }
 label.veld, legend.veld { display: block; font: 600 16px/1.3 var(--sans); margin: 0 0 6px; }
-.facturen input:not([type="checkbox"]):not([type="radio"]), .facturen select, .facturen textarea {
+.facturen input:not([type="checkbox"]):not([type="radio"]), .facturen select, .facturen textarea,
+.boekingen input:not([type="checkbox"]):not([type="radio"]), .boekingen select {
   display: block; width: 100%; min-height: 48px; padding: 10px 12px; margin: 0;
   font: 16px/1.4 var(--sans); color: var(--inkt); background: var(--wit);
   border: 1px solid color-mix(in srgb, var(--inkt) 62%, var(--wit)); border-radius: 0;
 }
 .facturen textarea { min-height: 72px; resize: vertical; }
-.facturen input[type="date"] { -webkit-appearance: none; appearance: none; }
-.facturen [aria-invalid="true"] { border: 2px solid var(--inkt); }
+.facturen input[type="date"], .boekingen input[type="date"] { -webkit-appearance: none; appearance: none; }
+.facturen [aria-invalid="true"], .boekingen [aria-invalid="true"] { border: 2px solid var(--inkt); }
 .hulp { margin: 0 0 8px; font-size: 16px; line-height: 1.4; }
 .fout { margin: 6px 0 0; font-size: 16px; font-weight: 600; padding-left: 10px; border-left: 3px solid var(--terracotta); }
 .vinkje { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 0 12px; }
@@ -297,4 +298,69 @@ dl.gegevens dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
   .vast { gap: 8px; }
   .vast .knop { padding: 0 12px; }
   .klantkaart { flex-direction: column; }
+}
+
+/* =====================================================================
+   Boekingen (brief 2026-11-07-beheer-administratie, S2; O3, O7–O13, O16, O17, O23–O27)
+   Hergebruikt de klassen van Facturen (.balkje, .knop, .lijst-kaarten, .lijst-tabel, .segmenten, .vast, .inklap, .apart);
+   de veld- en fieldsetregels van .facturen gelden ook voor .boekingen (zie hierboven).
+   ===================================================================== */
+.boekingen > .balkje { justify-content: flex-start; column-gap: 24px; margin-bottom: 20px; }
+.boekingen > .balkje > .knop-hoofd { margin-left: auto; }
+/* Jaarkeuze (O23): zichtbaar label, 48 px hoog, zo breed als de inhoud; vanaf 761 px tussen kop en knop */
+.jaarkeuze { display: flex; align-items: center; gap: 12px; margin-right: auto; }
+.jaarkeuze label.veld { margin: 0; }
+.boekingen .jaarkeuze select { width: auto; min-width: 136px; padding-right: 8px; }
+.afgesloten-regel { margin: 0 0 16px; max-width: 720px; }
+.boekingen .leeg-lijst { margin-top: 0; }
+
+/* Lijst per maand (O24): kop in Display 22 px, nieuwste maand bovenaan */
+.maand { margin: 0 0 28px; }
+.maand .groep-kop { margin-bottom: 8px; }
+.maand .groep-kop:focus-visible { outline-offset: 4px; }
+.lijst-kaarten .b-kaart {
+  display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 0; min-height: 64px; border-bottom: 1px solid var(--grijsblauw);
+}
+.b-oms { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.lijst-tabel td.oms { overflow-wrap: break-word; }
+.lijst-tabel td.datum { white-space: nowrap; }
+/* dezelfde kolombreedtes in elke maand */
+.boekingen .lijst-tabel { table-layout: fixed; }
+.boekingen .lijst-tabel th:nth-child(1) { width: 112px; }
+.boekingen .lijst-tabel th:nth-child(4) { width: 56px; }
+.boekingen .lijst-tabel th:nth-child(5) { width: 96px; }
+.boekingen .lijst-tabel th:nth-child(6), .boekingen .lijst-tabel th:nth-child(7) { width: 120px; }
+.boekingen .lijst-tabel td { overflow-wrap: break-word; hyphens: auto; }
+@media (max-width: 1024px) {
+  .boekingen .lijst-tabel th:nth-child(1) { width: 104px; }
+  .boekingen .lijst-tabel th:nth-child(4) { width: 44px; }
+  .boekingen .lijst-tabel th:nth-child(5) { width: 84px; }
+  .boekingen .lijst-tabel th:nth-child(6), .boekingen .lijst-tabel th:nth-child(7) { width: 108px; }
+}
+.lijst-tabel tbody tr.lees { cursor: default; }
+.lijst-tabel tbody tr.lees:hover td { background: none; }
+
+/* Invulscherm (O7, O25): één kolom, max. 720 px; keuzes als segmenten in een fieldset */
+.boeking-form { max-width: 720px; }
+.boeking-form > .melding { margin: 0 0 20px; }
+.boeking-form input, .boeking-form select, .boeking-form button, .boeking-form .fout {
+  scroll-margin-top: 16px; scroll-margin-bottom: calc(var(--balk-h, 76px) + 16px);
+}
+.boekjaar-regel { margin: -4px 0 16px; }
+.boekingen fieldset.keuze { margin: 0 0 16px; }
+.segmenten.groot, .boekingen fieldset.keuze > .segmenten { max-width: none; }
+.segmenten.groot .seg label, .groot .segmenten .seg label { min-height: 48px; }
+.onder-elkaar .segmenten { flex-direction: column; max-width: 360px; margin-top: 4px; }
+.onder-elkaar .seg { border-left: 0; border-top: 1px solid var(--inkt); }
+.onder-elkaar .seg:first-child { border-top: 0; }
+.onder-elkaar .seg label { justify-content: flex-start; padding: 0 12px; }
+.boekingen fieldset.onder-elkaar { margin: 4px 0 0; }
+.btw-regel { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: 8px 0 0; }
+.boeking-form .veld-blok { margin-bottom: 16px; }
+.boeking-form details.inklap { margin-top: 4px; }
+.boeking-form .apart { margin-top: 32px; }
+
+@media (max-width: 760px) {
+  /* eerst kop + knop, direct daaronder Boekjaar (O23) */
+  .boekingen > .balkje .jaarkeuze { order: 3; flex: 1 1 100%; margin-right: 0; }
 }

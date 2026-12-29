@@ -3,6 +3,7 @@
 // Facturen (brief 2026-12-28-beheer-factuur, criterium 28 en O19): lijst (ook met filter), nieuwe factuur (leeg, ingevuld,
 // met fouten, snelpaneel open), bevestiging "Definitief maken", definitieve factuur met de betaling uitgeklapt,
 // creditfactuur, instellingen en printweergave.
+// Boekingen (brief 2026-11-07-beheer-administratie, S2): lijst, invulscherm, foutmeldingen, bevestiging en lege staat, onderaan.
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, wachtOpRust } from './hulp.js';
 
@@ -96,5 +97,69 @@ test.describe('facturen, rol schrijven: invullen', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Creditfactuur maken' }).click();
     await expect(page.locator('.credit-regel')).toBeVisible();
     await axe(page, 'creditfactuur (concept)');
+  });
+});
+
+// ---------- Boekingen (brief 2026-11-07-beheer-administratie, S2 criterium 12, O21) ----------
+// Lijst (open, afgesloten en leeg boekjaar), invulscherm (leeg, met fouten, btw-code en "Meer" open, wijzigen),
+// bevestiging verwijderen, "nog geen boekjaar" en zonder opslag; met rol schrijven en lezen.
+async function openBoekingen(page, pad, rol, extra = {}) {
+  await page.setExtraHTTPHeaders({ 'x-testrol': rol, 'x-testsessie': uniek(), ...extra });
+  await page.goto('about:blank'); // altijd opnieuw laden, ook als alleen het #-deel gelijk blijft
+  await page.goto(pad);
+  await wachtOpRust(page);
+  await expect(page.locator('#paneel-boekingen h2')).toBeVisible();
+}
+const JAAR = new Date().getFullYear();
+
+for (const rol of ['schrijven', 'lezen']) {
+  test.describe(`boekingen, rol ${rol}`, () => {
+    test(`toegankelijkheid boekingen: lijst, afgesloten jaar, leeg jaar, nog geen boekjaar, zonder opslag (${rol})`, async ({ page }) => {
+      await openBoekingen(page, '/beheer#boekingen', rol);
+      await expect(page.locator('#paneel-boekingen h3').first()).toBeVisible();
+      await axe(page, `boekingen lijst ${rol}`);
+      await page.getByRole('combobox', { name: 'Boekjaar' }).selectOption(String(JAAR - 1));
+      await expect(page.locator('.afgesloten-regel')).toBeVisible();
+      await axe(page, `boekingen afgesloten jaar ${rol}`);
+      await page.getByRole('combobox', { name: 'Boekjaar' }).selectOption(String(JAAR + 1));
+      await expect(page.locator('#paneel-boekingen .leeg-lijst')).toBeVisible();
+      await axe(page, `boekingen leeg jaar ${rol}`);
+      await openBoekingen(page, '/beheer#boekingen', rol, { 'x-testopslag': 'leeg' });
+      await expect(page.locator('#paneel-boekingen .leeg-lijst')).toBeVisible();
+      await axe(page, `boekingen nog geen boekjaar ${rol}`);
+      await openBoekingen(page, '/beheer#boekingen', rol, { 'x-testopslag': 'geen' });
+      await expect(page.locator('#paneel-boekingen .melding')).toBeVisible();
+      await axe(page, `boekingen zonder opslag ${rol}`);
+    });
+  });
+}
+
+test.describe('boekingen, rol schrijven: invullen', () => {
+  test('toegankelijkheid boeking: nieuw, met fouten, btw-code en Meer open, opgeslagen, wijzigen, bevestiging verwijderen', async ({ page }) => {
+    await openBoekingen(page, '/beheer#boeking/nieuw', 'schrijven');
+    await axe(page, 'nieuwe boeking leeg');
+    await page.getByLabel('Bedrag').fill('vijf');
+    await page.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.locator('#paneel-boekingen .fout').first()).toBeVisible();
+    await axe(page, 'nieuwe boeking met fouten');
+    await page.locator('#bk-richting .seg label', { hasText: 'Uitgegeven' }).click();
+    await page.getByLabel('Bedrag').fill('12,50');
+    await page.getByLabel('Omschrijving').fill('Verzonnen axe');
+    await page.getByLabel('Rubriek').selectOption('4200');
+    await page.getByRole('button', { name: 'Wijzig btw-code' }).click();
+    await page.locator('#paneel-boekingen summary').click();
+    await axe(page, 'nieuwe boeking met btw-code en Meer open');
+    await page.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.getByRole('button', { name: 'Nog een boeking' })).toBeVisible();
+    await axe(page, 'boeking opgeslagen');
+    await page.getByRole('button', { name: 'Verwijder boeking' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await axe(page, 'bevestiging verwijderen');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await openBoekingen(page, '/beheer#boekingen', 'schrijven');
+    await page.locator('#paneel-boekingen a[href^="#boeking/"]:visible', { hasText: 'Testporto pakket' }).first().click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Boeking wijzigen' })).toBeVisible();
+    await axe(page, 'boeking wijzigen');
   });
 });

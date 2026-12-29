@@ -38,11 +38,12 @@ BEHEER_TESTROL=lezen node scripts/serveer.mjs    # rol lezen
 #                 header  x-testsessie: <naam>   (eigen, verse opslag in het geheugen)
 python3 scripts/schermafdrukken.py beheer-schrijven beheer-lezen
 python3 scripts/schermafdrukken.py beheer-facturen-schrijven beheer-factuur-nieuw-schrijven beheer-instellingen-lezen beheer-print-lezen
+python3 scripts/schermafdrukken.py beheer-boekingen-schrijven beheer-boeking-nieuw-schrijven beheer-boekingen-lezen beheer-boekingen-leeg-schrijven beheer-boekingen-leeg-lezen
 ```
 
-De verzonnen testgegevens staan in `scripts/beheer-testopslag.mjs`: vier testklanten (één met een apart verzendadres), testinstellingen (IBAN `NL00TEST0000000000`, btw-id `NL000000000B00`, tenaamstelling "Test Tenaamstelling"), één concept en twee definitieve facturen (één betaald, één deels betaald met 9 % en korting).
+De verzonnen testgegevens staan in `scripts/beheer-testopslag.mjs`: vier testklanten (één met een apart verzendadres), testinstellingen (IBAN `NL00TEST0000000000`, btw-id `NL000000000B00`, tenaamstelling "Test Tenaamstelling"), één concept en twee definitieve facturen (één betaald, één deels betaald met 9 % en korting). Boekjaren (S2): het lopende jaar (open, met verzonnen boekingen in januari, maart en juni), het jaar ervoor (afgesloten, twee boekingen) en het jaar erna (open en leeg). Met `x-testopslag: leeg` zijn er ook geen boekjaren.
 
-Tests: `tests/beheer-*.test.js` (JWT met een zelf gemaakt sleutelpaar, de echte Worker, migraties, testmodus nooit in `src/`, facturen), `tests/e2e/beheer.spec.js`, `tests/e2e/beheer-factuur.spec.js` en `tests/e2e/beheer-toegankelijkheid.spec.js` (axe). De rooktest (`scripts/rooktest.sh`) controleert live dat `/beheer` en `/api/beheer/boekingen` zonder inlog nooit 200 geven.
+Tests: `tests/beheer-*.test.js` (JWT met een zelf gemaakt sleutelpaar, de echte Worker, migraties, testmodus nooit in `src/`, facturen), `tests/e2e/beheer.spec.js`, `tests/e2e/beheer-factuur.spec.js`, `tests/e2e/beheer-boekingen.spec.js` en `tests/e2e/beheer-toegankelijkheid.spec.js` (axe). De rooktest (`scripts/rooktest.sh`) controleert live dat `/beheer` en `/api/beheer/boekingen` zonder inlog nooit 200 geven.
 
 ## Facturen (brief 2026-12-28-beheer-factuur)
 
@@ -82,6 +83,36 @@ Op de factuur staat per regel ook de prijs per stuk exclusief btw (ter informati
 | `GET /beheer/print/<id>/pagina.css` | paginavoet vanaf pagina 2 (alleen bij afdrukken) |
 
 Zonder `BEHEER_DB` geven al deze routes **503** "Opslag nog niet ingesteld" en toont het scherm "De facturen zijn nog niet beschikbaar: de opslag is nog niet ingesteld."
+
+## Boekingen (S2, issue #45)
+
+In de tab **Boekingen** houdt Carien haar inkomsten en uitgaven bij, per boekjaar. Saldi per maand (S3), btw per kwartaal (S4), een boekjaar aanmaken of afsluiten (S7), importeren (S5) en exporteren (S6) volgen in eigen pull requests.
+
+> **Let op:** tot S7 live is, kan in het beheerscherm nog geen boekjaar worden aangemaakt. Live toont de tab dan "Er is nog geen boekjaar. Zodra er een boekjaar is, kun je hier je boekingen invoeren." (bij de accountant: "…zie je hier de boekingen."). In de testmodus staan wel verzonnen boekjaren klaar.
+
+**Zo voer je een boeking in**
+1. Tab **Boekingen** → kies bovenaan het **Boekjaar** (standaard het lopende jaar; nieuwste bovenaan, een afgesloten jaar staat er als "2026 (afgesloten)"). Het gekozen jaar staat in het adres (`#boekingen/2027`) en blijft na herladen staan.
+2. **+ Nieuwe boeking**: kies **Ontvangen** of **Uitgegeven**, vul het **bedrag** in (komma of punt, zonder minteken; na het veld staat er netjes € 12,50), de **datum** (staat op vandaag), de **omschrijving** en de **rubriek**. De btw-code volgt uit de rubriek ("Btw-code 2 · voorbelasting 21%"); met **Wijzig** kies je een andere code zonder de rubriek te veranderen. Kies **Bank** of **Kas**; het dagafschrift-nr staat onder **Meer**.
+3. **Opslaan** (onderaan, altijd in beeld): binnen een seconde staat er "Opgeslagen" en verschijnt **Nog een boeking**. Een nieuwe boeking begint met de rubriek en bank/kas van de vorige (onthouden op dit apparaat; alleen de codes).
+4. **Wijzigen:** tik op een boeking in de lijst. Heeft iemand anders hem intussen gewijzigd, dan zegt het scherm dat en blijft je invoer staan.
+5. **Verwijderen:** onderaan het wijzigscherm, **Verwijder boeking**; het venster noemt omschrijving, datum en bedrag.
+
+In release 1 heeft een boeking **één rubriek**; de opslag (tabel `verdeling`) laat later meer rubrieken toe zonder nieuwe migratie. Bedragen staan als gehele centen. De standaard btw-code per rubriek is het voorstel uit V9 (Verkopen 1, Inkopen 2, Bedrijfsbenodigdheden, Kantoorkosten, Communicatie, Representatie en Overige 2, de rest 0); Carien of de accountant bevestigt die nog.
+
+**Rollen:** de accountant (`lezen`) ziet dezelfde lijst, zonder "+ Nieuwe boeking" en zonder links om te wijzigen. In een **afgesloten boekjaar** staat bovenaan "Boekjaar 2026 is afgesloten. Je kunt het bekijken en exporteren." en kan niemand iets toevoegen, wijzigen of verwijderen (de Worker geeft 403).
+
+**Routes** (allemaal achter de inlog- en rolcontrole van `behandelBeheer`):
+
+| Route | Wat |
+|---|---|
+| `GET /api/beheer/boekjaren` | boekjaren, nieuwste eerst (al sinds S1) |
+| `GET /api/beheer/rubrieken` | rubrieken met de standaard btw-code en de uitleg van de codes 0, 1 en 2 |
+| `GET /api/beheer/boekingen?jaar=<jaar>` | boekingen van een boekjaar, nieuwste eerst, met `afgesloten`; onbekend jaar 404 |
+| `POST /api/beheer/boekingen` | nieuwe boeking (`jaar`, `richting`, `bedrag`, `datum`, `omschrijving`, `rubriek`, `btw_code`, `rekening`, `dagafschrift_nr`); boeking en verdeling in één D1-batch |
+| `GET · PUT /api/beheer/boekingen/<id>` | bekijken; wijzigen met `versie` (verouderd: **409**) |
+| `DELETE /api/beheer/boekingen/<id>?versie=<n>` | verwijderen (verouderd: **409**) |
+
+Ongeldige invoer geeft **422** met een melding per veld; een afgesloten boekjaar **403**; zonder `BEHEER_DB` **503** "Opslag nog niet ingesteld". **Migratie:** S2 heeft geen nieuwe migratie nodig (de tabellen staan in `0001_beheer.sql`).
 
 ## Voorwaarden voor Carst
 

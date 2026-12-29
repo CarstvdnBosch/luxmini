@@ -1,0 +1,551 @@
+// LUX mini — beheer: boekingen (brief 2026-11-07-beheer-administratie, S2; Ontwerprichting 1–6, O2–O4, O7–O13, O15–O19,
+// O21–O27 en de lege staat). Schermen achter # in de tab Boekingen: #boekingen/<jaar> (lijst per maand), #boeking/nieuw en
+// #boeking/<id> (invulscherm). Patroon van facturen.js: alle tekst via textContent (nooit als HTML), voor rol lezen en in een
+// afgesloten boekjaar worden geen knoppen, links of velden gemaakt om iets te veranderen. Bedragen met reken.js (zoals de Worker).
+import { naarCenten, toonBedrag, toonDatum, MIN } from './reken.js';
+
+const app = document.getElementById('boekingen-app');
+const statusRegel = document.getElementById('boeking-status');
+if (app) start();
+
+// ---------- Hulp ----------
+function h(tag, attrs, ...kinderen) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (v === true) el.setAttribute(k, '');
+    else el.setAttribute(k, String(v));
+  }
+  for (const kind of kinderen.flat(Infinity)) if (kind != null && kind !== false) el.append(kind instanceof Node ? kind : document.createTextNode(String(kind)));
+  return el;
+}
+const leeg = (el) => { while (el.firstChild) el.removeChild(el.firstChild); };
+let teller = 0;
+const nieuwId = (voor) => `bk-${voor}-${++teller}`;
+
+const MAANDEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+const maandNaam = (jm) => { const [j, m] = jm.split('-'); const n = MAANDEN[Number(m) - 1] || ''; return `${n.charAt(0).toUpperCase()}${n.slice(1)} ${j}`; };
+const vandaagLokaal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const lopendJaar = () => new Date().getFullYear();
+const NETWERKFOUT = 'Opslaan lukte niet. Je invoer staat er nog; probeer het opnieuw.';
+
+// Zichtbare statusmelding onder de paginakop (zoals bij Facturen); role="status" leest hem voor.
+let meldingMeenemen = false;
+function meld(tekst, meenemen = false) {
+  if (!statusRegel) return;
+  meldingMeenemen = meenemen;
+  statusRegel.textContent = '';
+  setTimeout(() => { statusRegel.textContent = tekst; }, 30);
+}
+function wisMelding() { if (statusRegel && statusRegel.textContent) statusRegel.textContent = ''; }
+
+async function api(pad, { methode = 'GET', body } = {}) {
+  const opties = { method: methode, credentials: 'same-origin', headers: { Accept: 'application/json' } };
+  if (body !== undefined) { opties.headers['Content-Type'] = 'application/json'; opties.body = JSON.stringify(body); }
+  try {
+    const res = await fetch('/api/beheer/' + pad, opties);
+    let data = {};
+    try { data = await res.json(); } catch { data = {}; }
+    return { ok: res.ok, status: res.status, data };
+  } catch {
+    return { ok: false, status: 0, data: {} };
+  }
+}
+
+// Laatst gebruikte rubriek en bank/kas (O9): alleen deze twee codes, op dit apparaat.
+const LAATST = 'lux-beheer-boeking-laatst';
+function laatst() { try { return JSON.parse(localStorage.getItem(LAATST) || '{}') || {}; } catch { return {}; } }
+function bewaarLaatst(rubriek, rekening) { try { localStorage.setItem(LAATST, JSON.stringify({ rubriek, rekening })); } catch { /* geen opslag */ } }
+
+/** Foutmeldingen bij de velden (O18). fouten: { sleutel: melding }; vind: sleutel → element. Geeft het eerste veld voor de focus. */
+function toonFouten(houder, fouten, vind) {
+  for (const el of houder.querySelectorAll('.fout')) el.remove();
+  for (const el of houder.querySelectorAll('[aria-invalid], [aria-describedby]')) {
+    el.removeAttribute('aria-invalid');
+    const d = (el.getAttribute('aria-describedby') || '').split(' ').filter((x) => x && !x.startsWith('bk-fout-')).join(' ');
+    if (d) el.setAttribute('aria-describedby', d); else el.removeAttribute('aria-describedby');
+  }
+  let eerste = null;
+  for (const [sleutel, melding] of Object.entries(fouten || {})) {
+    const doel = vind(sleutel);
+    if (!doel) continue;
+    const id = nieuwId('fout');
+    const p = h('p', { class: 'fout', id, text: melding });
+    const koppel = (el) => el.setAttribute('aria-describedby', [el.getAttribute('aria-describedby'), id].filter(Boolean).join(' '));
+    if (doel.matches('input, textarea, select')) {
+      doel.after(p);
+      doel.setAttribute('aria-invalid', 'true');
+      koppel(doel);
+      if (!eerste) eerste = doel;
+    } else {
+      // keuzerondjes in een fieldset: melding onderaan de groep, gekoppeld aan elk rondje
+      if (doel.hidden) doel.hidden = false;
+      doel.append(p);
+      const rondjes = [...doel.querySelectorAll('input')];
+      rondjes.forEach(koppel);
+      if (!eerste) eerste = rondjes.find((r) => r.checked) || rondjes[0] || doel;
+    }
+    const details = doel.closest('details');
+    if (details) details.open = true;
+  }
+  return eerste;
+}
+
+// ---------- Bevestigen (modaal dialog; focus start op Annuleren, Esc sluit, focus terug; O19, O22) ----------
+function bevestig({ kop, regels = [], zin, ja }) {
+  return new Promise((klaar) => {
+    const opener = document.activeElement;
+    const kopId = nieuwId('dlg');
+    const zinId = nieuwId('dlg-zin');
+    const dlg = h('dialog', { class: 'venster', 'aria-labelledby': kopId, 'aria-describedby': zinId });
+    const annuleer = h('button', { class: 'knop', type: 'button', text: 'Annuleren', autofocus: true });
+    const doe = h('button', { class: 'knop knop-hoofd', type: 'button', text: ja });
+    dlg.append(
+      h('h2', { id: kopId, text: kop }),
+      regels.length ? h('dl', {}, regels.map(([dt, dd]) => [h('dt', { text: dt }), h('dd', { text: dd })])) : null,
+      h('p', { id: zinId, class: 'zin', text: zin }),
+      h('div', { class: 'knoppen' }, annuleer, doe));
+    let uitkomst = false;
+    annuleer.addEventListener('click', () => dlg.close());
+    doe.addEventListener('click', () => { uitkomst = true; dlg.close(); });
+    dlg.addEventListener('close', () => {
+      dlg.remove();
+      if (!uitkomst && opener && opener.isConnected) opener.focus();
+      klaar(uitkomst);
+    });
+    document.body.append(dlg);
+    dlg.showModal();
+    annuleer.focus();
+  });
+}
+
+// ---------- Start en adressen ----------
+let ik = { rol: 'lezen' };
+let magSchrijven = false;
+let eersteKeer = true;
+let schermVersie = 0;
+let gekozenJaar = null;
+let focusNaLijst = null; // na verwijderen: de kop van die maand (O27)
+let rubriekLijst = null; // { rubrieken, btw_codes }
+
+// Een klik of tik op een tab telt als "vanuit de tabrij", ook in Safari, waar een aangetikte knop geen focus krijgt (O3).
+let tabGeklikt = 0;
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[role="tab"]')) tabGeklikt = Date.now(); }, true);
+
+async function start() {
+  const r = await api('ik');
+  if (r.ok) ik = r.data;
+  magSchrijven = ik.rol === 'schrijven';
+  window.addEventListener('hashchange', route);
+  app.addEventListener('input', wisMelding);
+  route();
+}
+
+function adres() {
+  const naam = (location.hash || '').slice(1);
+  if (naam === 'boekingen') return { scherm: 'lijst', jaar: null };
+  let m = /^boekingen\/([0-9]{4})$/.exec(naam);
+  if (m) return { scherm: 'lijst', jaar: Number(m[1]) };
+  if (naam === 'boeking/nieuw') return { scherm: 'nieuw' };
+  m = /^boeking\/([0-9]{1,12})$/.exec(naam);
+  if (m) return { scherm: 'boeking', id: Number(m[1]) };
+  if (/^(boekingen|boeking)(\/|$)/.test(naam)) return { scherm: 'lijst', jaar: null };
+  return null; // een andere tab
+}
+
+async function route() {
+  const a = adres();
+  if (!a) {
+    // naar Facturen (of een andere tab via het adres): het invulscherm gaat weg, zodat er geen verborgen formulier blijft staan
+    if (app.querySelector('form')) { schermVersie++; leeg(app); app.append(h('h2', { class: 'paneel-kop', text: 'Boekingen' })); }
+    return;
+  }
+  const versie = ++schermVersie;
+  if (!meldingMeenemen) wisMelding();
+  meldingMeenemen = false;
+  // Focus naar de kop van het nieuwe scherm, behalve bij het laden en als je met de tabrij wisselt (O3: focus blijft op de tab)
+  const vanTab = (document.activeElement && document.activeElement.getAttribute('role') === 'tab') || Date.now() - tabGeklikt < 1000;
+  tabGeklikt = 0;
+  const focus = !eersteKeer && !vanTab;
+  eersteKeer = false;
+  let kop = null;
+  if (a.scherm === 'lijst') kop = await toonLijst(versie, a.jaar);
+  else kop = await toonFormulier(versie, a.scherm === 'boeking' ? a.id : null);
+  if (versie !== schermVersie) return;
+  if (focusNaLijst && a.scherm === 'lijst') {
+    const maand = app.querySelector(`#bk-maand-${focusNaLijst}`);
+    focusNaLijst = null;
+    (maand || kop || app).focus();
+    return;
+  }
+  if (focus && kop) kop.focus();
+}
+
+function scherm(versie, ...inhoud) {
+  if (versie !== schermVersie) return false;
+  leeg(app);
+  app.append(...inhoud.flat(Infinity).filter((x) => x != null && x !== false));
+  const kop = app.querySelector(':scope > .balkje') || app.querySelector(':scope > .paneel-kop');
+  if (statusRegel && kop) kop.after(statusRegel);
+  return true;
+}
+
+function geenOpslag(versie, r) {
+  const kop = h('h2', { class: 'paneel-kop', tabindex: '-1', text: 'Boekingen' });
+  const tekst = r.status === 503 ? 'De boekingen zijn nog niet beschikbaar: de opslag is nog niet ingesteld.'
+    : r.status === 404 ? 'Deze boeking bestaat niet (meer).'
+      : (r.data && r.data.fout) || 'De boekingen konden niet worden geladen. Ververs de pagina.';
+  scherm(versie, kop, h('p', { class: 'melding', text: tekst }),
+    r.status === 404 ? h('p', {}, h('a', { class: 'terug', href: '#boekingen', text: '← Boekingen' })) : null);
+  return kop;
+}
+
+/** Standaard boekjaar (O23): het lopende kalenderjaar als dat bestaat, anders het nieuwste. */
+function standaardJaar(jaren) {
+  if (gekozenJaar && jaren.some((j) => j.jaar === gekozenJaar)) return gekozenJaar;
+  const nu = jaren.find((j) => j.jaar === lopendJaar());
+  return (nu || jaren[0]).jaar;
+}
+
+async function rubrieken() {
+  if (rubriekLijst) return { ok: true, data: rubriekLijst };
+  const r = await api('rubrieken');
+  if (r.ok) rubriekLijst = r.data;
+  return r;
+}
+const rubriekNaam = (code) => { const r = rubriekLijst && rubriekLijst.rubrieken.find((x) => x.code === code); return r ? `${r.code} ${r.naam}` : String(code ?? '–'); };
+const btwUitleg = (code) => { const b = rubriekLijst && rubriekLijst.btw_codes.find((x) => x.code === Number(code)); return b ? b.uitleg : ''; };
+const rekeningTekst = (r) => (r === 'kas' ? 'Kas' : 'Bank');
+
+// ---------- Lijst per maand (O12, O13, O16, O17, O23, O24) ----------
+async function toonLijst(versie, gevraagdJaar) {
+  const [jr, rr] = await Promise.all([api('boekjaren'), rubrieken()]);
+  if (!jr.ok) return geenOpslag(versie, jr);
+  if (!rr.ok) return geenOpslag(versie, rr);
+  const jaren = jr.data.boekjaren || [];
+  const kop = h('h2', { class: 'paneel-kop', id: 'boekingen-kop', tabindex: '-1', text: 'Boekingen' });
+
+  // Lege staat "nog geen boekjaar" (S2 criterium 10): zonder knop en zonder jaarkeuze
+  if (!jaren.length) {
+    gekozenJaar = null;
+    const zin = magSchrijven ? 'Er is nog geen boekjaar. Zodra er een boekjaar is, kun je hier je boekingen invoeren.'
+      : 'Er is nog geen boekjaar. Zodra er een is, zie je hier de boekingen.';
+    scherm(versie, h('div', { class: 'balkje' }, kop), h('div', { class: 'leeg-lijst' }, h('p', { text: zin })));
+    return kop;
+  }
+
+  const jaar = gevraagdJaar && jaren.some((j) => j.jaar === gevraagdJaar) ? gevraagdJaar : standaardJaar(jaren);
+  gekozenJaar = jaar;
+  if (location.hash !== `#boekingen/${jaar}` && history.replaceState) history.replaceState(null, '', `#boekingen/${jaar}`);
+
+  // Jaarkeuze (O23): één <select>, wordt bij een ander jaar niet opnieuw gemaakt (focus blijft)
+  const keuzeId = 'bk-jaar';
+  const keuze = h('select', { id: keuzeId }, jaren.map((j) => h('option', { value: String(j.jaar), text: j.afgesloten ? `${j.jaar} (afgesloten)` : String(j.jaar) })));
+  keuze.value = String(jaar);
+  const nieuw = magSchrijven ? h('a', { class: 'knop knop-hoofd', href: '#boeking/nieuw', text: '+ Nieuwe boeking' }) : null;
+  const balk = h('div', { class: 'balkje' }, kop, h('div', { class: 'jaarkeuze' }, h('label', { class: 'veld', for: keuzeId, text: 'Boekjaar' }), keuze), nieuw);
+  const inhoud = h('div', { class: 'boekingen-inhoud' });
+
+  let jaarVersie = 0;
+  async function tekenJaar(j) {
+    const v = ++jaarVersie;
+    const r = await api('boekingen?jaar=' + j);
+    if (v !== jaarVersie) return false;
+    leeg(inhoud);
+    if (!r.ok) { inhoud.append(h('p', { class: 'melding', text: r.status === 503 ? 'De boekingen zijn nog niet beschikbaar: de opslag is nog niet ingesteld.' : 'De boekingen konden niet worden geladen. Ververs de pagina.' })); return true; }
+    const { afgesloten, boekingen } = r.data;
+    const schrijfbaar = magSchrijven && !afgesloten;
+    if (nieuw) nieuw.hidden = !schrijfbaar;
+    if (afgesloten) inhoud.append(h('p', { class: 'meekijken afgesloten-regel', text: `Boekjaar ${j} is afgesloten. Je kunt het bekijken en exporteren.` }));
+    if (!boekingen.length) {
+      inhoud.append(h('div', { class: 'leeg-lijst' }, h('p', { text: `Nog geen boekingen in ${j}.` }),
+        schrijfbaar ? h('a', { class: 'knop', href: '#boeking/nieuw', text: '+ Nieuwe boeking' }) : null));
+      return true;
+    }
+    const perMaand = new Map();
+    for (const b of boekingen) {
+      const m = b.datum.slice(0, 7);
+      if (!perMaand.has(m)) perMaand.set(m, []);
+      perMaand.get(m).push(b);
+    }
+    for (const m of [...perMaand.keys()].sort().reverse()) inhoud.append(maandBlok(m, perMaand.get(m), schrijfbaar));
+    return true;
+  }
+
+  keuze.addEventListener('change', async () => {
+    const j = Number(keuze.value);
+    gekozenJaar = j;
+    if (history.replaceState) history.replaceState(null, '', `#boekingen/${j}`);
+    if (await tekenJaar(j)) meld(`Boekjaar ${j}`);
+  });
+
+  await tekenJaar(jaar);
+  if (!scherm(versie, balk, inhoud)) return null;
+  return kop;
+}
+
+function bedragDelen(b) {
+  const uit = b.richting === 'uitgegeven';
+  return [h('span', { class: 'sr-only', text: uit ? 'uitgegeven ' : 'ontvangen ' }), uit ? `${MIN} ${toonBedrag(b.bedrag_cent)}` : toonBedrag(b.bedrag_cent)];
+}
+
+function maandBlok(jm, boekingen, schrijfbaar) {
+  const naam = maandNaam(jm);
+  const kopId = `bk-maand-${jm}`;
+  const ul = h('ul', { class: 'lijst-kaarten' });
+  const tbody = h('tbody');
+  for (const b of boekingen) {
+    const meta = [toonDatum(b.datum), rubriekNaam(b.rubriek), `btw ${b.btw_code}`, rekeningTekst(b.rekening), b.dagafschrift_nr ? `dagafschrift ${b.dagafschrift_nr}` : null].filter(Boolean).join(' · ');
+    const delen = [h('span', { class: 'b-oms', text: b.omschrijving }), h('span', { class: 'l-bedrag' }, bedragDelen(b)), h('span', { class: 'l-meta', text: meta })];
+    // rol schrijven in een open boekjaar: de hele kaart is één link (O12); anders geen link, alle velden zichtbaar (O24)
+    ul.append(h('li', {}, schrijfbaar ? h('a', { href: `#boeking/${b.id}` }, delen) : h('div', { class: 'b-kaart' }, delen)));
+    const uit = b.richting === 'uitgegeven';
+    const rij = h('tr', {},
+      h('td', { class: 'datum', text: toonDatum(b.datum) }),
+      h('td', { class: 'oms' }, schrijfbaar ? h('a', { href: `#boeking/${b.id}`, text: b.omschrijving }) : b.omschrijving),
+      h('td', { text: rubriekNaam(b.rubriek) }),
+      h('td', { text: String(b.btw_code) }),
+      h('td', { text: rekeningTekst(b.rekening) }),
+      h('td', { class: 'n', text: uit ? '' : toonBedrag(b.bedrag_cent) }),
+      h('td', { class: 'n', text: uit ? toonBedrag(b.bedrag_cent) : '' }));
+    if (schrijfbaar) rij.addEventListener('click', (e) => { if (!e.target.closest('a')) location.hash = `#boeking/${b.id}`; });
+    else rij.classList.add('lees');
+    tbody.append(rij);
+  }
+  const tabel = h('table', { class: 'lijst-tabel' },
+    h('caption', { class: 'sr-only', text: naam }),
+    h('thead', {}, h('tr', {},
+      ['Datum', 'Omschrijving', 'Rubriek', 'Btw', 'Bank/kas'].map((t) => h('th', { scope: 'col', text: t })),
+      h('th', { scope: 'col', class: 'n', text: 'Ontvangen' }), h('th', { scope: 'col', class: 'n', text: 'Uitgegeven' }))),
+    tbody);
+  return h('section', { class: 'maand', 'aria-labelledby': kopId }, h('h3', { class: 'groep-kop', id: kopId, tabindex: '-1', text: naam }), ul, tabel);
+}
+
+// ---------- Invulscherm: nieuwe boeking en wijzigen (Ontwerprichting 3, O7–O11, O18, O25–O27) ----------
+function segmenten({ id, legend, naam, keuzes, waarde, klasse = '', onchange }) {
+  const fs = h('fieldset', { class: `keuze ${klasse}`.trim(), id }, h('legend', { class: 'veld', text: legend }));
+  const rij = h('div', { class: 'segmenten' });
+  for (const [w, label] of keuzes) {
+    const rid = `${id}-${w}`;
+    const radio = h('input', { type: 'radio', id: rid, name: naam, value: String(w), class: 'seg-radio' });
+    radio.checked = waarde != null && String(waarde) === String(w);
+    radio.addEventListener('change', () => onchange && onchange(w));
+    rij.append(h('span', { class: 'seg' }, radio, h('label', { for: rid, text: label })));
+  }
+  fs.append(rij);
+  return fs;
+}
+function veld({ id, label, type = 'text', waarde = '', hulp, attrs = {}, oninput }) {
+  const hulpId = hulp ? id + '-hulp' : null;
+  const invoer = h('input', { id, name: id, type, 'aria-describedby': hulpId, ...attrs });
+  invoer.value = waarde == null ? '' : String(waarde);
+  if (oninput) invoer.addEventListener('input', oninput);
+  return h('div', { class: 'veld-blok' }, h('label', { class: 'veld', for: id, text: label }), hulp ? h('p', { class: 'hulp', id: hulpId, text: hulp }) : null, invoer);
+}
+
+async function toonFormulier(versie, id) {
+  const terugNaarLijst = () => { location.replace(gekozenJaar ? `#boekingen/${gekozenJaar}` : '#boekingen'); return null; };
+  if (!magSchrijven) return terugNaarLijst(); // rol lezen: geen invulscherm (O15)
+  const [jr, rr, br] = await Promise.all([api('boekjaren'), rubrieken(), id ? api('boekingen/' + id) : Promise.resolve(null)]);
+  if (!jr.ok) return geenOpslag(versie, jr);
+  if (!rr.ok) return geenOpslag(versie, rr);
+  if (br && !br.ok) return geenOpslag(versie, br);
+  const jaren = jr.data.boekjaren || [];
+  if (!jaren.length) return terugNaarLijst();
+  const opgeslagen = br ? br.data.boeking : null;
+  const jaar = opgeslagen ? opgeslagen.jaar : standaardJaar(jaren);
+  gekozenJaar = jaar;
+  const bj = jaren.find((j) => j.jaar === jaar);
+  if (!bj || bj.afgesloten) return terugNaarLijst(); // afgesloten boekjaar: geen wijzigactie (O16)
+
+  const { rubrieken: lijst, btw_codes: btwCodes } = rubriekLijst;
+  const vorige = laatst();
+  const bestaatRubriek = (c) => lijst.some((r) => r.code === Number(c));
+  const vandaag = vandaagLokaal();
+  const standaardDatum = Number(vandaag.slice(0, 4)) === jaar ? vandaag : jaar < lopendJaar() ? `${jaar}-12-31` : `${jaar}-01-01`;
+  const st = opgeslagen
+    ? { id: opgeslagen.id, versie: opgeslagen.versie, richting: opgeslagen.richting, bedrag: toonBedrag(opgeslagen.bedrag_cent), datum: opgeslagen.datum,
+      omschrijving: opgeslagen.omschrijving, rubriek: opgeslagen.rubriek, btw_code: opgeslagen.btw_code, rekening: opgeslagen.rekening, dagafschrift_nr: opgeslagen.dagafschrift_nr || '' }
+    : { id: null, versie: null, richting: null, bedrag: '', datum: standaardDatum, omschrijving: '',
+      rubriek: bestaatRubriek(vorige.rubriek) ? Number(vorige.rubriek) : null, btw_code: 0,
+      rekening: vorige.rekening === 'kas' ? 'kas' : 'bank', dagafschrift_nr: '' };
+  if (!opgeslagen && st.rubriek != null) st.btw_code = lijst.find((r) => r.code === st.rubriek).btw_code;
+  let bewaard = opgeslagen; // de laatst opgeslagen stand (voor de bevestiging bij verwijderen)
+
+  const kop = h('h2', { class: 'paneel-kop', tabindex: '-1', text: st.id ? 'Boeking wijzigen' : 'Nieuwe boeking' });
+  const jaarRegel = h('p', { class: 'hulp boekjaar-regel', text: `Boekjaar ${jaar}` });
+  const form = h('form', { class: 'boeking-form', novalidate: true });
+  const foutBoven = h('p', { class: 'melding', role: 'alert', tabindex: '-1', hidden: true });
+
+  const richting = segmenten({ id: 'bk-richting', legend: 'Ontvangen of uitgegeven', naam: 'bk-richting', klasse: 'groot',
+    keuzes: [['ontvangen', 'Ontvangen'], ['uitgegeven', 'Uitgegeven']], waarde: st.richting, onchange: (w) => { st.richting = w; balkBijwerken(); } });
+  const bedrag = veld({ id: 'bk-bedrag', label: 'Bedrag', waarde: st.bedrag, hulp: 'Bijvoorbeeld 12,50. Zonder minteken; een uitgave kies je hierboven.',
+    attrs: { inputmode: 'decimal', autocomplete: 'off' }, oninput: (e) => { st.bedrag = e.target.value; balkBijwerken(); } });
+  const bedragInvoer = bedrag.querySelector('input');
+  bedragInvoer.addEventListener('blur', () => { const c = naarCenten(bedragInvoer.value); if (c !== null && c > 0) { bedragInvoer.value = toonBedrag(c); st.bedrag = bedragInvoer.value; } });
+  const datum = veld({ id: 'bk-datum', label: 'Datum', type: 'date', waarde: st.datum, attrs: { min: `${jaar}-01-01`, max: `${jaar}-12-31` }, oninput: (e) => { st.datum = e.target.value; } });
+  const omschrijving = veld({ id: 'bk-omschrijving', label: 'Omschrijving', waarde: st.omschrijving, attrs: { maxlength: '200', autocomplete: 'off' }, oninput: (e) => { st.omschrijving = e.target.value; } });
+
+  // Rubriek met de btw-code als uitleg, aanpasbaar via "Wijzig" zonder de rubriek te wijzigen (O9, O25)
+  const rubriek = h('select', { id: 'bk-rubriek', name: 'bk-rubriek' },
+    st.rubriek == null ? h('option', { value: '', text: 'Kies een rubriek' }) : null,
+    lijst.map((r) => h('option', { value: String(r.code), text: `${r.code} · ${r.naam}` })));
+  rubriek.value = st.rubriek == null ? '' : String(st.rubriek);
+  const btwTekst = h('span', { id: 'bk-btw-uitleg' });
+  const btwKnop = h('button', { class: 'knop-tekst', type: 'button', text: 'Wijzig', 'aria-label': 'Wijzig btw-code', 'aria-expanded': 'false', 'aria-controls': 'bk-btw' });
+  const btwKeuze = segmenten({ id: 'bk-btw', legend: 'Btw-code', naam: 'bk-btw', klasse: 'onder-elkaar',
+    keuzes: btwCodes.map((b) => [b.code, `${b.code} · ${b.uitleg}`]), waarde: st.btw_code, onchange: (w) => { st.btw_code = Number(w); btwBijwerken(); } });
+  btwKeuze.hidden = true;
+  const zetBtwRadio = () => { for (const r of btwKeuze.querySelectorAll('input')) r.checked = Number(r.value) === Number(st.btw_code); };
+  function btwBijwerken() { btwTekst.textContent = `Btw-code ${st.btw_code} · ${btwUitleg(st.btw_code)}`; }
+  rubriek.addEventListener('change', () => {
+    st.rubriek = rubriek.value ? Number(rubriek.value) : null;
+    const r = lijst.find((x) => x.code === st.rubriek);
+    if (r) { st.btw_code = r.btw_code; zetBtwRadio(); btwBijwerken(); }
+    const leegOptie = rubriek.querySelector('option[value=""]');
+    if (leegOptie && st.rubriek != null) leegOptie.remove();
+  });
+  btwKnop.addEventListener('click', () => {
+    btwKeuze.hidden = !btwKeuze.hidden;
+    btwKnop.setAttribute('aria-expanded', String(!btwKeuze.hidden));
+    if (!btwKeuze.hidden) (btwKeuze.querySelector('input:checked') || btwKeuze.querySelector('input')).focus();
+  });
+  btwBijwerken();
+  const rubriekBlok = h('div', { class: 'veld-blok' }, h('label', { class: 'veld', for: 'bk-rubriek', text: 'Rubriek' }), rubriek,
+    h('p', { class: 'hulp btw-regel' }, btwTekst, btwKnop), btwKeuze);
+
+  const rekening = segmenten({ id: 'bk-rekening', legend: 'Bank of kas', naam: 'bk-rekening', keuzes: [['bank', 'Bank'], ['kas', 'Kas']], waarde: st.rekening, onchange: (w) => { st.rekening = w; } });
+  const meer = h('details', { class: 'inklap', open: !!st.dagafschrift_nr }, h('summary', { text: 'Meer: dagafschrift-nr' }),
+    h('div', { class: 'inklap-binnen' }, veld({ id: 'bk-dagafschrift', label: 'Dagafschrift-nr (optioneel)', waarde: st.dagafschrift_nr, attrs: { maxlength: '20', autocomplete: 'off' }, oninput: (e) => { st.dagafschrift_nr = e.target.value; } })));
+
+  // Verwijderen apart onderaan, ver van Opslaan (O27)
+  const verwijderKnop = h('button', { class: 'knop', type: 'button', text: 'Verwijder boeking' });
+  const verwijderBlok = h('div', { class: 'apart' }, verwijderKnop);
+
+  // Vaste balk (O26): links het bedrag kort met in dezelfde cel "Opgeslagen"; rechts Opslaan, na opslaan "Nog een boeking"
+  const balkTekst = h('span', { class: 'tot-kort' });
+  const balkMelding = h('span', { class: 'balk-melding', 'aria-hidden': 'true', text: 'Opgeslagen' });
+  const vastBlok = h('span', { class: 'tot-kort-blok' }, h('span', { class: 'tot-kort-tekst' }, h('span', { class: 'sr-only', text: 'Bedrag ' }), balkTekst), balkMelding);
+  const nogEen = h('button', { class: 'knop', type: 'button', text: 'Nog een boeking', hidden: true });
+  const opslaan = h('button', { class: 'knop knop-hoofd', type: 'submit', text: 'Opslaan' });
+  const vast = h('div', { class: 'vast' }, vastBlok, nogEen, opslaan);
+  function balkBijwerken() {
+    const c = naarCenten(st.bedrag);
+    const b = c !== null && c > 0 ? toonBedrag(c) : '€ –';
+    balkTekst.textContent = st.richting === 'uitgegeven' ? `Uit ${b}` : st.richting === 'ontvangen' ? `In ${b}` : b;
+  }
+  balkBijwerken();
+  // Na opslaan staat "Nog een boeking" op de plek van Opslaan (op 360 px passen ze niet naast elkaar); wijzig je weer iets,
+  // dan komt Opslaan terug. "Opgeslagen" staat in dezelfde cel als het bedrag, dus de balk verspringt niet.
+  const weerBewerken = () => {
+    vastBlok.classList.remove('opgeslagen');
+    if (!nogEen.hidden) { const hadFocus = document.activeElement === nogEen; nogEen.hidden = true; opslaan.hidden = false; if (hadFocus) opslaan.focus(); }
+  };
+  form.addEventListener('input', weerBewerken);
+  form.addEventListener('change', weerBewerken);
+  // Een veld met focus nooit onder de vaste balk (O10; ook in WebKit, zoals bij Facturen)
+  form.addEventListener('focusin', (e) => {
+    const el = e.target;
+    if (!el.matches('input, select') || el.closest('.vast')) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (document.activeElement !== el || !vast.isConnected) return;
+      const balkBoven = vast.getBoundingClientRect().top;
+      const r = (el.classList.contains('seg-radio') ? el.closest('.segmenten') : el).getBoundingClientRect();
+      const fout = el.nextElementSibling && el.nextElementSibling.classList.contains('fout') ? el.nextElementSibling.getBoundingClientRect().bottom : r.bottom;
+      const onder = Math.max(r.bottom, fout) + 16;
+      if (onder > balkBoven) window.scrollBy({ top: Math.min(onder - balkBoven, Math.max(0, r.top - 16)), behavior: 'instant' });
+    }));
+  });
+
+  form.append(...[foutBoven, richting, bedrag, datum, omschrijving, rubriekBlok, rekening, meer, st.id ? verwijderBlok : null, vast].filter(Boolean));
+
+  // ----- Fouten op de goede plek -----
+  const VELD = { richting: richting, bedrag: bedragInvoer, datum: datum.querySelector('input'), omschrijving: omschrijving.querySelector('input'),
+    rubriek, verdeling: rubriek, btw_code: btwKeuze, rekening, dagafschrift_nr: () => form.querySelector('#bk-dagafschrift') };
+  const vind = (k) => { const v = VELD[k]; return typeof v === 'function' ? v() : v || null; };
+  function fouten(velden, melding) {
+    const metVeld = Object.fromEntries(Object.entries(velden || {}).filter(([k]) => vind(k)));
+    const eerste = toonFouten(form, metVeld, vind);
+    if (metVeld.btw_code) btwKnop.setAttribute('aria-expanded', 'true');
+    const zonderVeld = Object.entries(velden || {}).filter(([k]) => !vind(k)).map(([, m]) => m);
+    foutBoven.textContent = [melding || 'Niet opgeslagen. Kijk de gemarkeerde velden na.', ...zonderVeld].join(' ');
+    foutBoven.hidden = false;
+    (eerste || foutBoven).focus();
+  }
+  function algemeneFout(tekst) { toonFouten(form, {}, vind); foutBoven.textContent = tekst; foutBoven.hidden = false; foutBoven.focus(); }
+
+  // ----- Opslaan (O11, O26) -----
+  let bezig = false;
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (bezig) return;
+    bezig = true;
+    try {
+      const body = { jaar, richting: st.richting, bedrag: bedragInvoer.value, datum: st.datum, omschrijving: st.omschrijving, rubriek: st.rubriek,
+        btw_code: st.btw_code, rekening: st.rekening, dagafschrift_nr: st.dagafschrift_nr, versie: st.versie };
+      const r = st.id ? await api('boekingen/' + st.id, { methode: 'PUT', body }) : await api('boekingen', { methode: 'POST', body });
+      if (!r.ok) {
+        if (r.status === 422) fouten(r.data.velden, r.data.fout);
+        else if (r.status === 409 || r.status === 403) algemeneFout(r.data.fout || NETWERKFOUT);
+        else algemeneFout(NETWERKFOUT);
+        return;
+      }
+      toonFouten(form, {}, vind);
+      foutBoven.hidden = true;
+      bewaard = r.data.boeking;
+      const nieuw = !st.id;
+      st.id = bewaard.id;
+      st.versie = bewaard.versie;
+      bewaarLaatst(st.rubriek, st.rekening);
+      if (nieuw) {
+        if (history.replaceState) history.replaceState(null, '', '#boeking/' + st.id);
+        kop.textContent = 'Boeking wijzigen';
+        if (!verwijderBlok.isConnected) vast.before(verwijderBlok);
+      }
+      vastBlok.classList.add('opgeslagen');
+      meld(`Boeking opgeslagen: ${bewaard.omschrijving}, ${toonBedrag(bewaard.bedrag_cent)}.`);
+      nogEen.hidden = false;
+      opslaan.hidden = true;
+      nogEen.focus();
+    } finally { bezig = false; }
+  });
+  nogEen.addEventListener('click', () => { location.hash = '#boeking/nieuw'; });
+
+  verwijderKnop.addEventListener('click', async () => {
+    if (!bewaard) return;
+    const ja = await bevestig({
+      kop: 'Boeking verwijderen?',
+      regels: [['Omschrijving', bewaard.omschrijving], ['Datum', toonDatum(bewaard.datum)], ['Bedrag', `${bewaard.richting === 'uitgegeven' ? 'uit' : 'in'} ${toonBedrag(bewaard.bedrag_cent)}`]],
+      zin: 'Deze boeking wordt verwijderd. Dat kun je niet ongedaan maken.',
+      ja: 'Verwijderen',
+    });
+    if (!ja) return;
+    const r = await api(`boekingen/${st.id}?versie=${st.versie}`, { methode: 'DELETE' });
+    if (!r.ok) { algemeneFout(r.status === 409 || r.status === 403 ? r.data.fout : 'Verwijderen lukte niet. Probeer het opnieuw.'); return; }
+    meld(`Boeking verwijderd: ${bewaard.omschrijving}.`, true);
+    focusNaLijst = bewaard.datum.slice(0, 7);
+    location.hash = `#boekingen/${jaar}`;
+  });
+
+  if (!scherm(versie, h('a', { class: 'terug', href: `#boekingen/${jaar}`, text: '← Boekingen' }), kop, jaarRegel, form)) return null;
+  volgToetsenbord();
+  return kop;
+}
+
+// De vaste balk blijft boven het toetsenbord van de telefoon (O10, via visualViewport).
+let toetsenbordGevolgd = false;
+function volgToetsenbord() {
+  if (toetsenbordGevolgd || !window.visualViewport) return;
+  toetsenbordGevolgd = true;
+  const vv = window.visualViewport;
+  const zet = () => {
+    const onder = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)));
+    document.documentElement.style.setProperty('--toetsenbord', onder + 'px');
+  };
+  vv.addEventListener('resize', zet);
+  vv.addEventListener('scroll', zet);
+  zet();
+}
