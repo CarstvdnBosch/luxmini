@@ -197,6 +197,32 @@ Acceptatiecriteria
 
 Ontwerpcriteria: O16, O17, O20, O21, O22.
 
+### Ontwerprichting S7 · Nieuw boekjaar (website-ontwerper, 29 dec.)
+
+1. **Plek: onder Overzicht, blok "Boekjaren".** Overzicht (zolang S3 er niet is): `.balkje` met kop "Overzicht" en de jaarkeuze (O23, zelfde gekozen jaar als Boekingen; `#overzicht/2027`); de O16-regel bij een afgesloten jaar; de zin "Hier komen de saldi per maand en de btw per kwartaal."; `section.apart` met h3 `.groep-kop` "Boekjaren" en een rij `.acties` met `.knop.knop-hoofd` "+ Nieuw boekjaar" en de `.knop` afsluiten/heropenen van het gekozen jaar. In S3 komen saldi en controle op de plek van de zin; het blok blijft onderaan. Geen knop in het `.balkje`.
+2. **Scherm "Nieuw boekjaar"** (`#boekjaar/nieuw`), patroon "Factuur maken": `.factuur-form` (max. 720 px), "← Overzicht" (`.terug`), h2 "Nieuw boekjaar" (krijgt focus), velden 48 px met `label.veld` en `.hulp`, fouten O18; het scherm is de bevestiging (geen extra dialoog).
+   - Volgend jaar: `dl.gegevens` "Nieuw boekjaar: 2027" / "Vorig boekjaar: 2026" (nieuwste + 1, als tekst); "Beginsaldo op 1 januari 2027" vooraf = eindsaldo december 2026, hulp "Eindsaldo december 2026: € 1.234,56." (bij afwijking: "Dit wijkt af van het eindsaldo van december 2026 (€ 1.234,56)." — melding, geen blokkade); "Rekeningnummer (IBAN)" overgenomen van 2026 (zelfde hulp, opmaak en fout als in Instellingen voor facturen); zin "Boekjaar 2026 wordt afgesloten. Je kunt het daarna nog bekijken en exporteren. Heropenen kan onder Overzicht." (al dicht: "Boekjaar 2026 is al afgesloten."); knop `.knop-hoofd` "Begin boekjaar 2027".
+   - Eerste jaar: "Jaar" (`inputmode="numeric"`, 4 cijfers, vooraf het lopende kalenderjaar), "Beginsaldo op 1 januari" (hulp "Het saldo van je zakelijke rekening en kas samen aan het begin van het jaar."), "Rekeningnummer (IBAN)"; knop volgt het jaar ("Begin boekjaar 2027", ongeldig: "Begin boekjaar").
+   - Fouten: 409 onder het jaarveld "Boekjaar 2027 bestaat al. Kies het bij Boekjaar."; ongeldig jaar "Vul een jaar in, bijvoorbeeld 2027."; netwerk/server "Het boekjaar is niet gemaakt. Je invoer staat er nog; probeer het opnieuw."
+3. **Na bevestigen:** tab Boekingen (`#boekingen/2027`), jaarkeuze 2027, lege staat met "+ Nieuwe boeking", focus op de kop "Boekingen", status "Boekjaar 2027 is begonnen. Boekjaar 2026 is afgesloten." (eerste jaar of vorig jaar al dicht: "Boekjaar 2027 is begonnen."); 2026 staat daarna als "2026 (afgesloten)".
+4. **Afsluiten/heropenen** (rol `schrijven`, het gekozen jaar): open jaar `.knop` "Sluit 2026 af" → `dialog.venster` "Boekjaar 2026 afsluiten?", `dl` Boekjaar / Boekingen (aantal), "Daarna kun je 2026 bekijken en exporteren, maar niet meer wijzigen. Heropenen kan later.", "Annuleren" (focus) en `.knop-hoofd` "Afsluiten" → status "Boekjaar 2026 is afgesloten."; afgesloten jaar `.knop` "Heropen 2026" → "Boekjaar 2026 heropenen?", "Daarna kun je boekingen in 2026 weer toevoegen, wijzigen en verwijderen. Sluit het jaar daarna weer af.", "Annuleren" (focus) en "Heropenen" → "Boekjaar 2026 is weer open.". Daarna blijf je op Overzicht, focus op de nieuwe knop; O16-regel en jaarkeuze passen zich aan zonder het `<select>` opnieuw te maken. Overzicht krijgt een eigen zichtbare `.status-melding` (`role="status"`). Rol `lezen`: jaarkeuze, O16-regel, "Je kijkt mee (alleen lezen)"; geen blok "Boekjaren".
+5. **Lege staten** (geen boekjaar, `.leeg-lijst`, geen jaarkeuze): Overzicht `schrijven` "Er is nog geen boekjaar. Begin hier je eerste boekjaar." + `.knop.knop-hoofd` "+ Nieuw boekjaar"; Overzicht `lezen` "Er is nog geen boekjaar. Zodra er een is, zie je hier het overzicht."; Boekingen `schrijven` bestaande zin + eigen `<p>` met link "Begin een boekjaar onder Overzicht" (→ `#overzicht`, 44 px, geen pijl); Boekingen `lezen` ongewijzigd.
+
+**Besluiten hoofdsessie (29 dec.) op de open punten van de ontwerper:**
+- Het eindsaldo december rekent de Worker nu zelf uit (beginsaldo + ontvangen − uitgegeven over het hele jaar, één saldo over bank en kas, V4), in één gedeelde functie die S3 hergebruikt (niet dubbel bouwen).
+- Een negatief beginsaldo mag (rood staan): het veld accepteert een minteken ("−" of "-"), daarom `inputmode="text"` in plaats van `decimal` (iOS heeft daar geen min); hulpregel blijft.
+- Eerste jaar: het IBAN-veld krijgt vooraf het IBAN uit Instellingen voor facturen als dat er is (aanpasbaar), anders leeg.
+
+### Ontwerpcriteria S7
+
+- **O28** Op 390 × 844 staat "+ Nieuw boekjaar" na het openen van tab Overzicht zonder scrollen in beeld, in de lege staat en met jaren (vóór S3; vanaf S3 onderaan). Op 360 px breken de knoppen in `.acties` onder elkaar af, zonder horizontaal scrollen; alle knoppen ≥ 44 × 44 px.
+- **O29** "Nieuw boekjaar" toont vóór bevestigen bij een volgend jaar het nieuwe en vorige jaar, het voorgestelde beginsaldo met het eindsaldo december in de hulp, het overgenomen IBAN en de zin over afsluiten; bij een eerste jaar de drie velden; de knop noemt het jaar. Elk veld een zichtbaar label; fouten O18, invoer blijft, focus naar de eerste fout.
+- **O30** Na bevestigen staat binnen 1 s tab Boekingen open op het nieuwe jaar, met de lege staat (O17), focus op de kop "Boekingen" en de statusmelding van punt 3.
+- **O31** Afsluiten en heropenen alleen via `dialog.venster` met "Annuleren" als standaardfocus; Esc sluit en de focus keert terug (O22); daarna statusmelding en "(afgesloten)" in de jaarkeuze bijgewerkt zonder herladen. Rol `lezen` ziet geen blok "Boekjaren" en krijgt 403 van de API.
+- **O32** De lege staat van Boekingen (rol `schrijven`) heeft de link "Begin een boekjaar onder Overzicht" (44 px) naar tab Overzicht; de lege staat van Overzicht (rol `schrijven`) heeft "+ Nieuw boekjaar" als enige knop.
+
+Ontwerpcriteria in S7: O15, O16, O17, O20, O21, O22, O23, O28–O32. Schermafdrukken voor de ontwerpgate (360, 390, 768, 1440; beide rollen waar van toepassing): Overzicht open en afgesloten jaar, Overzicht leeg, Nieuw boekjaar eerste en volgend jaar, dialogen afsluiten/heropenen, Boekingen direct na een nieuw jaar, Boekingen leeg met de link.
+
 ## S5 · Boekjaar importeren uit de Excel (#48) — 5e in de reeks
 
 **Als** Carien **wil ik** mijn boekingen uit de huidige Excel overnemen **zodat** ik niet opnieuw hoef te beginnen.
