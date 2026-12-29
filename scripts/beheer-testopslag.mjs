@@ -31,7 +31,7 @@ const kopieKlant = (k) => Object.fromEntries(KLANT_VELDEN.map((v) => [v, k[v] ||
 
 /**
  * @param {{ leeg?: boolean, zonderInstellingen?: boolean }} opties
- *   leeg: geen klanten en facturen (voor de unit-tests van de nummering en de lege lijst)
+ *   leeg: geen klanten, facturen en boekjaren (voor de unit-tests van de nummering en de lege staat)
  *   zonderInstellingen: btw-id, IBAN en tenaamstelling nog niet ingevuld
  */
 export function maakTestOpslag({ leeg = false, zonderInstellingen = false } = {}) {
@@ -102,6 +102,48 @@ export function maakTestOpslag({ leeg = false, zonderInstellingen = false } = {}
       regels: [{ omschrijving: 'Kraamcadeaubox € 50 (knuffel, swaddle, broekje, sjaaltje), thema Tulp', aantal: 1, prijs_cent: 5000, tarief: 21 }] }, wie);
   }
 
+  // ---------- Boekjaren en boekingen (brief 2026-11-07-beheer-administratie, S2; alles verzonnen) ----------
+  // Het lopende jaar (open, boekingen in meerdere maanden), het jaar ervoor (afgesloten) en het jaar erna (open en leeg).
+  // leeg: geen boekjaren (de lege staat "Er is nog geen boekjaar", live tot S7).
+  const boekjaren = new Map();
+  const boekingen = new Map();
+  let boekingId = 0;
+  const nieuweBoekingNu = (b, wie) => {
+    const id = ++boekingId;
+    const verdeling = kloon(b.verdeling || []);
+    boekingen.set(id, {
+      id, jaar: b.jaar, datum: b.datum, omschrijving: b.omschrijving, dagafschrift_nr: b.dagafschrift_nr || '', rekening: b.rekening, richting: b.richting,
+      bedrag_cent: b.bedrag_cent, btw_code: b.btw_code, verdeling, rubriek: verdeling.length ? verdeling[0].rubriekcode : null,
+      versie: 1, aangemaakt_door: wie, aangemaakt_op: nu(), gewijzigd_door: '', gewijzigd_op: '',
+    });
+    return id;
+  };
+  if (!leeg) {
+    const wie = 'schrijver@voorbeeld.test';
+    const j = new Date().getFullYear();
+    boekjaren.set(j + 1, { jaar: j + 1, afgesloten: false, iban: 'NL00TEST0000000000', beginsaldo_cent: 0 });
+    boekjaren.set(j, { jaar: j, afgesloten: false, iban: 'NL00TEST0000000000', beginsaldo_cent: 50000 });
+    boekjaren.set(j - 1, { jaar: j - 1, afgesloten: true, iban: 'NL00TEST0000000000', beginsaldo_cent: 20000 });
+    const boek = (jaar, datum, richting, rekening, bedrag_cent, rubriekcode, btw_code, omschrijving, dagafschrift_nr = '') =>
+      nieuweBoekingNu({ jaar, datum: `${jaar}-${datum}`, richting, rekening, bedrag_cent, btw_code, omschrijving, dagafschrift_nr, verdeling: [{ rubriekcode, bedrag_cent }] }, wie);
+    boek(j - 1, '11-04', 'ontvangen', 'bank', 6500, 1300, 1, 'Testverkoop kraamcadeaubox € 65', '41');
+    boek(j - 1, '12-18', 'uitgegeven', 'bank', 1200, 4600, 2, 'Testkosten telefoon', '45');
+    boek(j, '01-05', 'ontvangen', 'bank', 3500, 1300, 1, 'Testverkoop kraamcadeaubox € 35', '1');
+    boek(j, '01-12', 'uitgegeven', 'bank', 1895, 4200, 2, 'Teststof en garen');
+    boek(j, '01-31', 'uitgegeven', 'bank', 450, 4300, 0, 'Testkosten bank', '3');
+    boek(j, '03-03', 'ontvangen', 'kas', 5000, 1300, 1, 'Testverkoop op de markt');
+    boek(j, '03-15', 'uitgegeven', 'bank', 695, 4100, 0, 'Testporto pakket');
+    boek(j, '06-20', 'ontvangen', 'bank', 10000, 510, 0, 'Teststorting privé', '12');
+    boek(j, '06-21', 'uitgegeven', 'bank', 2450, 1400, 2, 'Testinkoop siliconen kralen', '12');
+  }
+  const RUBRIEKEN = [
+    [510, 'Privé (storting/opname)'], [1300, 'Verkopen'], [1400, 'Inkopen'], [1500, 'Omzetbelasting (ontvangen/betaald)'], [4000, 'Verzekering'],
+    [4100, 'Porto'], [4200, 'Bedrijfsbenodigdheden'], [4300, 'Rente/bank'], [4400, 'Km-vergoeding'], [4500, 'Kantoorkosten'], [4600, 'Communicatie'],
+    [4700, 'Representatie'], [4800, 'Overige'],
+  ].map(([code, naam]) => ({ code, naam })); // zoals migrations/0001_beheer.sql
+  const isOpen = (jaar) => { const bj = boekjaren.get(Number(jaar)); return !!bj && !bj.afgesloten; };
+  const waarom = (id) => { const b = boekingen.get(Number(id)); if (!b) return 'niet-gevonden'; return isOpen(b.jaar) ? 'versie' : 'afgesloten'; };
+
   const lijstRij = (f) => {
     const k = f.klant_kopie || klanten.get(f.klant_id) || {};
     const credit = [...facturen.values()].find((c) => c.credit_bij_id === f.id);
@@ -113,7 +155,38 @@ export function maakTestOpslag({ leeg = false, zonderInstellingen = false } = {}
   };
 
   return {
-    async boekjaren() { return [{ jaar: 2026, afgesloten: false }]; },
+    async boekjaren() { return [...boekjaren.values()].sort((a, b) => b.jaar - a.jaar).map((b) => ({ jaar: b.jaar, afgesloten: b.afgesloten })); },
+    async boekjaar(jaar) { const b = boekjaren.get(Number(jaar)); return b ? { jaar: b.jaar, afgesloten: b.afgesloten } : null; },
+    async rubrieken() { return kloon(RUBRIEKEN); },
+    async boekingen(jaar) {
+      return [...boekingen.values()].filter((b) => b.jaar === Number(jaar))
+        .sort((a, b) => b.datum.localeCompare(a.datum) || b.id - a.id).map((b) => kloon(b));
+    },
+    async boeking(id) { const b = boekingen.get(Number(id)); return b ? kloon(b) : null; },
+    // zoals de D1-batch: alles of niets, in één stap (rubriek moet bestaan, zoals de foreign key)
+    async nieuweBoeking(b, wie) {
+      if (!isOpen(b.jaar)) return { uitkomst: 'afgesloten' };
+      for (const v of b.verdeling || []) if (!RUBRIEKEN.some((r) => r.code === v.rubriekcode)) throw new Error('FOREIGN KEY constraint failed');
+      return { uitkomst: 'ok', id: nieuweBoekingNu(b, wie) };
+    },
+    async wijzigBoeking(id, b, versie, wie) {
+      const oud = boekingen.get(Number(id));
+      if (!oud || oud.versie !== versie || !isOpen(oud.jaar)) return waarom(id);
+      for (const v of b.verdeling || []) if (!RUBRIEKEN.some((r) => r.code === v.rubriekcode)) throw new Error('FOREIGN KEY constraint failed');
+      const verdeling = kloon(b.verdeling || []);
+      Object.assign(oud, {
+        datum: b.datum, omschrijving: b.omschrijving, dagafschrift_nr: b.dagafschrift_nr || '', rekening: b.rekening, richting: b.richting,
+        bedrag_cent: b.bedrag_cent, btw_code: b.btw_code, verdeling, rubriek: verdeling.length ? verdeling[0].rubriekcode : null,
+        versie: oud.versie + 1, gewijzigd_door: wie, gewijzigd_op: nu(),
+      });
+      return 'ok';
+    },
+    async verwijderBoeking(id, versie = null) {
+      const oud = boekingen.get(Number(id));
+      if (!oud || (versie != null && oud.versie !== versie) || !isOpen(oud.jaar)) return waarom(id);
+      boekingen.delete(oud.id);
+      return 'ok';
+    },
 
     async instellingen() { return kloon(instellingen); },
     async bewaarInstellingen(i, wie) { instellingen = { ...instellingen, ...kloon(i), gewijzigd_door: wie, gewijzigd_op: nu() }; },

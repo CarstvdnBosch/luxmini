@@ -1,7 +1,8 @@
 // LUX mini — beheer (luxmini.nl/beheer). Eigen script; main.js wordt hier niet geladen (O1).
 // S1: tabs en de ingelogde (GET /api/beheer/ik). Facturen (brief 2026-12-28-beheer-factuur, O1): Facturen is de eerste
 // en standaardtab; de schermen van Facturen staan in facturen.js en hebben adressen achter # (#facturen, #factuur/nieuw,
-// #factuur/<id>, #facturen/instellingen), waarbij de tab Facturen actief blijft.
+// #factuur/<id>, #facturen/instellingen), waarbij de tab Facturen actief blijft. Boekingen (S2) staat in boekingen.js:
+// #boekingen/<jaar>, #boeking/nieuw en #boeking/<id>, met de tab Boekingen actief.
 (function () {
   'use strict';
 
@@ -22,6 +23,9 @@
     if (doel === '#facturen') {
       // terug naar de lijst; facturen.js luistert naar hashchange
       if (location.hash !== doel) location.hash = doel;
+    } else if (doel === '#boekingen') {
+      // terug naar de lijst van het gekozen boekjaar; boekingen.js luistert naar hashchange (S2)
+      if (!/^#boekingen(\/[0-9]{4})?$/.test(location.hash)) location.hash = doel;
     } else if (window.history && history.replaceState) {
       history.replaceState(null, '', doel);
     }
@@ -40,10 +44,11 @@
   });
 
   // een adres met #overzicht of #exporteren opent die tab (ook als alleen het #-deel verandert);
-  // #facturen, #factuur/… en #facturen/… horen bij de tab Facturen
+  // #facturen, #factuur/… en #facturen/… horen bij de tab Facturen; #boekingen/… en #boeking/… bij de tab Boekingen
   function tabUitAdres() {
     var naam = (location.hash || '').slice(1);
     if (/^(facturen|factuur)(\/|$)/.test(naam)) naam = 'facturen';
+    else if (/^(boekingen|boeking)(\/|$)/.test(naam)) naam = 'boekingen';
     var tab = document.getElementById('tab-' + naam);
     if (tab && tabs.indexOf(tab) >= 0) kies(tab, false, false);
   }

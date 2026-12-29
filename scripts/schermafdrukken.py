@@ -4,6 +4,7 @@ LUX mini — schermafdrukken per schermhoogte voor de ontwerpgate.
 Gebruik:  python3 scripts/schermafdrukken.py [pagina.html ...]
           python3 scripts/schermafdrukken.py beheer-schrijven beheer-lezen   (alleen beheer)
           python3 scripts/schermafdrukken.py beheer-facturen-schrijven beheer-factuur-nieuw-schrijven ...   (factuurschermen)
+          python3 scripts/schermafdrukken.py beheer-boekingen-schrijven beheer-boeking-nieuw-schrijven beheer-boekingen-leeg-lezen ...
 Maakt voor desktop (1440), tablet (768) en mobiel (390) een afdruk van elk
 scherm van boven naar beneden (met 100 px overlap, zodat niets onder de vaste
 balk wegvalt), zoals een bezoeker de pagina doorloopt, in
@@ -15,6 +16,8 @@ Beheer (brief 2026-11-07-beheer-administratie, R17): "beheer-schrijven" en "behe
 Facturen (brief 2026-12-28-beheer-factuur, criterium 19): factuurlijst, nieuwe factuur, instellingen en printweergave,
 elk voor rol schrijven en lezen ("beheer-facturen-<rol>", "beheer-factuur-nieuw-<rol>", "beheer-instellingen-<rol>",
 "beheer-print-<rol>"). Rol lezen kan geen nieuwe factuur maken: dat scherm valt voor lezen terug op de lijst.
+Boekingen (brief 2026-11-07-beheer-administratie, S2): "beheer-boekingen-<rol>" (lijst per maand), "beheer-boeking-nieuw-<rol>"
+(invulscherm; voor lezen terug naar de lijst) en "beheer-boekingen-leeg-<rol>" (nog geen boekjaar, testopslag "leeg").
 """
 import sys, pathlib, threading, functools, subprocess, socket, time
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -23,13 +26,17 @@ from playwright.sync_api import sync_playwright
 PROJECT = pathlib.Path(__file__).resolve().parent.parent
 ROOT = PROJECT / "public"
 UIT = PROJECT / "scripts" / "schermafdrukken"
-# beheer: naam → (rol, pad)
+# beheer: naam → (rol, pad) of (rol, pad, testopslag)
 BEHEER = {"beheer-schrijven": ("schrijven", "beheer"), "beheer-lezen": ("lezen", "beheer")}
 for _rol in ("schrijven", "lezen"):
     BEHEER[f"beheer-facturen-{_rol}"] = (_rol, "beheer#facturen")
     BEHEER[f"beheer-factuur-nieuw-{_rol}"] = (_rol, "beheer#factuur/nieuw")
     BEHEER[f"beheer-instellingen-{_rol}"] = (_rol, "beheer#facturen/instellingen")
     BEHEER[f"beheer-print-{_rol}"] = (_rol, "beheer/print/2")
+    # boekingen (brief 2026-11-07-beheer-administratie, S2): lijst, invulscherm en de lege staat "nog geen boekjaar"
+    BEHEER[f"beheer-boekingen-{_rol}"] = (_rol, "beheer#boekingen")
+    BEHEER[f"beheer-boeking-nieuw-{_rol}"] = (_rol, "beheer#boeking/nieuw")
+    BEHEER[f"beheer-boekingen-leeg-{_rol}"] = (_rol, "beheer#boekingen", "leeg")
 PAGINAS = sys.argv[1:] or ["index.html", "werkwijze.html", "kraamcadeauboxen.html", "prematuurkleding.html", "babynest.html", "inspiratie.html", "inspiratie-kleding.html", "inspiratie-knuffels-en-babynest.html", "inspiratie-siliconen-en-hangers.html", "inspiratie-kraamcadeauboxen.html", "contact.html", *BEHEER.keys()]
 OVERLAP = 100  # px: hoogte van de vaste balk plus marge
 # touch = has_touch + is_mobile: dan gelden (hover: none) en (pointer: coarse), zoals op een echte telefoon of tablet
@@ -66,8 +73,11 @@ def main():
             for pagina in PAGINAS:
                 page = ctx.new_page()
                 if pagina in BEHEER:
-                    rol, pad = BEHEER[pagina]
-                    page.set_extra_http_headers({"x-testrol": rol, "x-testsessie": f"schermafdruk-{code}-{pagina}"})
+                    rol, pad, *opslag = BEHEER[pagina]
+                    koppen = {"x-testrol": rol, "x-testsessie": f"schermafdruk-{code}-{pagina}"}
+                    if opslag:
+                        koppen["x-testopslag"] = opslag[0]
+                    page.set_extra_http_headers(koppen)
                     page.goto(beheer_basis + pad, wait_until="networkidle")
                 else:
                     page.goto(basis + pagina, wait_until="load")

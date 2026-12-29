@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/beheer/beheer.css">
   <script src="/beheer/beheer.js" defer></script>
   <script src="/beheer/facturen.js" type="module"></script>
+  <script src="/beheer/boekingen.js" type="module"></script>
 </head>
 <body>
   <a class="skip" href="#inhoud">Naar de inhoud</a>
@@ -43,8 +44,11 @@
       </div>
     </section>
     <section class="paneel" role="tabpanel" id="paneel-boekingen" aria-labelledby="tab-boekingen" tabindex="0" hidden>
-      <h2 class="paneel-kop">Boekingen</h2>
-      <p>Hier komen de boekingen, per maand.</p>
+      <div id="boekingen-app" class="boekingen">
+        <h2 class="paneel-kop">Boekingen</h2>
+        <p>De boekingen worden geladen…</p>
+      </div>
+      <p class="status-melding" id="boeking-status" role="status" aria-live="polite"></p>
     </section>
     <section class="paneel" role="tabpanel" id="paneel-overzicht" aria-labelledby="tab-overzicht" tabindex="0" hidden>
       <h2 class="paneel-kop">Overzicht</h2>

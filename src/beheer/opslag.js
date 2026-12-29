@@ -35,6 +35,20 @@ export function naarFactuur(r, regels = []) {
   };
 }
 
+const BOEKING_KOLOMMEN = 'id, jaar, datum, omschrijving, dagafschrift_nr, rekening, richting, bedrag_cent, btw_code, aangemaakt_door, aangemaakt_op, gewijzigd_door, gewijzigd_op, versie';
+const verdelingJson = (verdeling) => JSON.stringify((verdeling || []).map((v) => ({ rubriekcode: v.rubriekcode, bedrag_cent: v.bedrag_cent })));
+
+/** Rij uit D1 (+ verdeling) → boeking zoals de API die gebruikt. rubriek = de (eerste) rubriek van de verdeling. */
+export function naarBoeking(r, verdeling = []) {
+  const v = verdeling.map((d) => ({ rubriekcode: Number(d.rubriekcode), bedrag_cent: Number(d.bedrag_cent) }));
+  return {
+    id: Number(r.id), jaar: Number(r.jaar), datum: r.datum, omschrijving: r.omschrijving, dagafschrift_nr: r.dagafschrift_nr || '',
+    rekening: r.rekening, richting: r.richting, bedrag_cent: Number(r.bedrag_cent), btw_code: Number(r.btw_code),
+    rubriek: v.length ? v[0].rubriekcode : null, verdeling: v, versie: Number(r.versie),
+    aangemaakt_door: r.aangemaakt_door || '', aangemaakt_op: r.aangemaakt_op || '', gewijzigd_door: r.gewijzigd_door || '', gewijzigd_op: r.gewijzigd_op || '',
+  };
+}
+
 const naarKlant = (r) => (r ? { id: Number(r.id), ...Object.fromEntries(KLANT.map((k) => [k, r[k] || ''])), versie: Number(r.versie) } : null);
 
 /** @param {D1Database} db */
@@ -49,6 +63,87 @@ export function maakD1Opslag(db) {
     async boekjaren() {
       const { results } = await db.prepare('SELECT jaar, afgesloten FROM boekjaren ORDER BY jaar DESC').all();
       return (results || []).map((r) => ({ jaar: Number(r.jaar), afgesloten: Number(r.afgesloten) === 1 }));
+    },
+
+    // ---------- Boekingen (brief 2026-11-07-beheer-administratie, S2) ----------
+    // Boeking en verdeling worden altijd in één batch geschreven (criterium 4). Elke schrijfactie heeft in elk statement
+    // dezelfde voorwaarde (boekjaar open en, bij wijzigen, de juiste versie); het statement op boekingen staat bij wijzigen
+    // en verwijderen als laatste, zodat alle statements dezelfde stand zien en het alles of niets is.
+    async boekjaar(jaar) {
+      const r = await db.prepare('SELECT jaar, afgesloten FROM boekjaren WHERE jaar = ?').bind(jaar).first();
+      return r ? { jaar: Number(r.jaar), afgesloten: Number(r.afgesloten) === 1 } : null;
+    },
+    async rubrieken() {
+      const { results } = await db.prepare('SELECT code, naam FROM rubrieken ORDER BY code').all();
+      return (results || []).map((r) => ({ code: Number(r.code), naam: r.naam }));
+    },
+    async boekingen(jaar) {
+      const [b, v] = await db.batch([
+        db.prepare(`SELECT ${BOEKING_KOLOMMEN} FROM boekingen WHERE jaar = ? ORDER BY datum DESC, id DESC`).bind(jaar),
+        db.prepare('SELECT v.boeking_id, v.rubriekcode, v.bedrag_cent FROM verdeling v JOIN boekingen b ON b.id = v.boeking_id WHERE b.jaar = ? ORDER BY v.boeking_id, v.rubriekcode').bind(jaar),
+      ]);
+      const per = new Map();
+      for (const r of v.results || []) {
+        const id = Number(r.boeking_id);
+        if (!per.has(id)) per.set(id, []);
+        per.get(id).push(r);
+      }
+      return (b.results || []).map((r) => naarBoeking(r, per.get(Number(r.id)) || []));
+    },
+    async boeking(id) {
+      const [b, v] = await db.batch([
+        db.prepare(`SELECT ${BOEKING_KOLOMMEN} FROM boekingen WHERE id = ?`).bind(id),
+        db.prepare('SELECT rubriekcode, bedrag_cent FROM verdeling WHERE boeking_id = ? ORDER BY rubriekcode').bind(id),
+      ]);
+      const rij = b.results && b.results[0];
+      return rij ? naarBoeking(rij, v.results || []) : null;
+    },
+    /** b: gecontroleerde boeking (controleerBoeking). Geeft { uitkomst: 'ok', id } of { uitkomst: 'afgesloten' }. */
+    async nieuweBoeking(b, wie) {
+      const open = 'EXISTS (SELECT 1 FROM boekjaren WHERE jaar = ?1 AND afgesloten = 0)';
+      const [ins] = await db.batch([
+        db.prepare(`INSERT INTO boekingen (jaar, datum, omschrijving, dagafschrift_nr, rekening, richting, bedrag_cent, btw_code, aangemaakt_door)
+                    SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9 WHERE ${open}`)
+          .bind(b.jaar, b.datum, b.omschrijving, b.dagafschrift_nr ?? null, b.rekening, b.richting, b.bedrag_cent, b.btw_code, wie),
+        // de nieuwe boeking is de hoogste id (AUTOINCREMENT, binnen dezelfde transactie)
+        db.prepare(`INSERT INTO verdeling (boeking_id, rubriekcode, bedrag_cent)
+                    SELECT (SELECT max(id) FROM boekingen), json_extract(j.value, '$.rubriekcode'), json_extract(j.value, '$.bedrag_cent')
+                    FROM json_each(?2) j WHERE ${open}`)
+          .bind(b.jaar, verdelingJson(b.verdeling)),
+      ]);
+      if (ins.meta.changes !== 1) return { uitkomst: 'afgesloten' };
+      return { uitkomst: 'ok', id: Number(ins.meta.last_row_id) };
+    },
+    /** 'ok' | 'niet-gevonden' | 'afgesloten' | 'versie' */
+    async wijzigBoeking(id, b, versie, wie) {
+      const mag = 'EXISTS (SELECT 1 FROM boekingen x JOIN boekjaren j ON j.jaar = x.jaar WHERE x.id = ?1 AND x.versie = ?2 AND j.afgesloten = 0)';
+      const res = await db.batch([
+        db.prepare(`DELETE FROM verdeling WHERE boeking_id = ?1 AND ${mag}`).bind(id, versie),
+        db.prepare(`INSERT INTO verdeling (boeking_id, rubriekcode, bedrag_cent)
+                    SELECT ?1, json_extract(j.value, '$.rubriekcode'), json_extract(j.value, '$.bedrag_cent') FROM json_each(?3) j WHERE ${mag}`)
+          .bind(id, versie, verdelingJson(b.verdeling)),
+        db.prepare(`UPDATE boekingen SET datum = ?3, omschrijving = ?4, dagafschrift_nr = ?5, rekening = ?6, richting = ?7, bedrag_cent = ?8, btw_code = ?9,
+                      gewijzigd_door = ?10, gewijzigd_op = ?11, versie = versie + 1
+                    WHERE id = ?1 AND versie = ?2 AND jaar IN (SELECT jaar FROM boekjaren WHERE afgesloten = 0)`)
+          .bind(id, versie, b.datum, b.omschrijving, b.dagafschrift_nr ?? null, b.rekening, b.richting, b.bedrag_cent, b.btw_code, wie, nu()),
+      ]);
+      if (res[2].meta.changes === 1) return 'ok';
+      return this._waaromBoeking(id);
+    },
+    /** versie null = zonder versiecontrole. 'ok' | 'niet-gevonden' | 'afgesloten' | 'versie' */
+    async verwijderBoeking(id, versie = null) {
+      const mag = 'EXISTS (SELECT 1 FROM boekingen x JOIN boekjaren j ON j.jaar = x.jaar WHERE x.id = ?1 AND (?2 IS NULL OR x.versie = ?2) AND j.afgesloten = 0)';
+      const res = await db.batch([
+        db.prepare(`DELETE FROM verdeling WHERE boeking_id = ?1 AND ${mag}`).bind(id, versie),
+        db.prepare('DELETE FROM boekingen WHERE id = ?1 AND (?2 IS NULL OR versie = ?2) AND jaar IN (SELECT jaar FROM boekjaren WHERE afgesloten = 0)').bind(id, versie),
+      ]);
+      if (res[1].meta.changes === 1) return 'ok';
+      return this._waaromBoeking(id);
+    },
+    async _waaromBoeking(id) {
+      const r = await db.prepare('SELECT j.afgesloten FROM boekingen b LEFT JOIN boekjaren j ON j.jaar = b.jaar WHERE b.id = ?').bind(id).first();
+      if (!r) return 'niet-gevonden';
+      return Number(r.afgesloten) === 1 ? 'afgesloten' : 'versie';
     },
 
     // ---------- Instellingen ----------

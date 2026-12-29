@@ -1,19 +1,19 @@
 # Beheer: administratie bijhouden (luxmini.nl/beheer)
 
-- **Datum:** 2026-11-07
-- **Aangevraagd door:** Carst (wens en besluiten 7 nov., via vragen beantwoord)
-- **Branch:** `wijziging/beheer-administratie` (deze brief); elke story krijgt een eigen branch `wijziging/beheer-s<n>-<naam>` en een eigen pull request
-- **Issue(s):** nog niet bekend, zie Open vragen (V1). Elke pull request bevat `Closes #<nummer van die story>`.
-- **Risico:** **hoog.** Raakt `wrangler.jsonc` (nieuwe binding, `run_worker_first`), de Worker, de beveiliging (inlog, rollen) en financiële gegevens van LUX mini in een openbare repository. Wat de publieke site laat zien, verandert niet (alleen `robots.txt` en `_headers`).
+- **Datum:** 2026-11-07 · **bijgewerkt:** 2026-12-29 (besluit Carst in de chat, 29 dec. 17:49: "werk alles maar uit", S2–S7 elk als eigen pull request; de Excel van Carien is voor de bouw niet meer beschikbaar, zie S5, S6 en V12)
+- **Aangevraagd door:** Carst (wens en besluiten 7 nov., via vragen beantwoord; vervolg 29 dec.)
+- **Branch:** `wijziging/beheer-administratie` (S1, live); deze bijwerking op `wijziging/beheer-boekingen`. Elke volgende story krijgt een eigen branch `wijziging/beheer-s<n>-<naam>` en een eigen pull request.
+- **Issue(s):** S1 #44 (live), S2 #45, S3 #46, S4 #47, S5 #48, S6 #49, S7 #50. Elke pull request bevat `Closes #<nummer van die story>`.
+- **Risico:** **hoog.** Raakt de Worker, de beveiliging (rollen, schrijfrechten) en financiële gegevens van LUX mini in een openbare repository, en S6 voegt LibreOffice toe aan `.github/workflows/controle.yml`. Wat de publieke site laat zien, verandert niet.
 
 ## Doel
-Carien houdt haar inkomsten en uitgaven bij op haar telefoon, op luxmini.nl/beheer, in plaats van in een Excel per jaar. De accountant kijkt mee en krijgt met één klik dezelfde Excel als nu (dezelfde tabbladen, kolommen, codes, formules en aangiftetabbladen).
+Carien houdt haar inkomsten en uitgaven bij op haar telefoon, op luxmini.nl/beheer, in plaats van in een Excel per jaar. De accountant kijkt mee en krijgt met één klik een nette Excel met dezelfde maandtabbladen, kolommen, rubriekcodes en formules als nu, en een tab OB Aangifte (de opmaak is eigen, geen kopie van de huidige Excel; zie S6).
 
 ## User journey "Administratie bijhouden"
 
 **Wie:** Carien (eigenaar LUX mini, niet technisch, meestal op de telefoon) en Carst (schrijven); de accountant (alleen lezen).
 **Wil:** boekingen online invoeren, per maand en kwartaal zien hoe het ervoor staat en de Excel voor de accountant downloaden.
-**Zodat:** de administratie altijd bij is, er geen formulefouten meer in sluipen en de accountant hetzelfde resultaat krijgt als nu.
+**Zodat:** de administratie altijd bij is, er geen formulefouten meer in sluipen en de accountant met dezelfde kolommen en codes kan werken.
 
 Stappen:
 1. Inloggen op luxmini.nl/beheer met een code per mail.
@@ -26,21 +26,26 @@ Stappen:
 
 ### Stories en volgorde van de pull requests
 
-Eén story per pull request, in deze volgorde (latere stories bouwen voort op eerdere).
+Eén story per pull request. Volgorde volgens het besluit van Carst (29 dec.): S2 → S3 → S4 → S7 → S5 → S6.
 
-| Story | Stap | Titel | Release | Pull request |
-|---|---|---|---|---|
-| **S1** | 1 | Veilig inloggen en de basis (rollen, opslag, testmodus) | 1 | **eerste pull request** |
-| S2 | 2 | Boeking invoeren, wijzigen en verwijderen | 1 | 2 |
-| S3 | 3 | Maandoverzicht met saldi en controle | 1 | 3 |
-| S4 | 3 | Btw per kwartaal (aangifte) | 1 | 4 |
-| S5 | — | Boekjaar 2026 importeren uit de huidige Excel (+ leeg sjabloon) | 1 | 5 |
-| S6 | 4 | Excel exporteren voor de accountant | 1 | 6 |
-| S7 | 5 | Nieuw boekjaar beginnen (en oud jaar afsluiten) | 1 | 7 |
-| S8 | 6 | ING-bankafschrift importeren | later | — |
-| S9 | 7 | Bonnetje bij een boeking | later | — |
+**Besluit Carst 29 dec. (chat): S7 direct na S2.** Nieuwe volgorde: S2 → S7 → S3 → S4 → S5 → S6. Het eerste boekjaar heeft geen vorig eindsaldo nodig, dus S7 kan vóór S3 (zie V17); S7 hangt alleen nog van S3 af voor het beginsaldo van een *volgend* jaar uit het eindsaldo van december (de tabel hieronder is bijgewerkt).
 
-S5 komt vóór S6: de round-trip-test van de export (export → opnieuw importeren) heeft de import nodig.
+| Story | Stap | Titel | Release | Pull request | Hangt af van |
+|---|---|---|---|---|---|
+| **S1** | 1 | Veilig inloggen en de basis (rollen, opslag, testmodus) | 1 | live | — |
+| **S2** | 2 | Boeking invoeren, wijzigen en verwijderen (met jaarkeuze) | 1 | **volgende (1e van deze reeks)** | S1 |
+| S3 | 3 | Maandoverzicht met saldi en controle | 1 | 3e | S2 |
+| S4 | 3 | Btw per kwartaal (aangifte) | 1 | 4e | S2 (V10) |
+| S7 | 5 | Nieuw boekjaar beginnen (en oud jaar afsluiten) | 1 | 2e | S2 (eerste boekjaar); S3 voor het eindsaldo december van een volgend jaar |
+| S5 | — | Boekjaar importeren uit de Excel (op de bekende kolomindeling) | 1 | 5e | S2, S3 (controle eindsaldo), S7 (boekjaar bestaat of wordt aangemaakt) |
+| S6 | 4 | Excel exporteren voor de accountant (eigen opgebouwde xlsx) | 1 | 6e | S3, S4 (zelfde uitkomsten), S5 (round-trip) |
+| S8 | 6 | ING-bankafschrift importeren | later | — | — |
+| S9 | 7 | Bonnetje bij een boeking | later | — | — |
+
+Waarom deze volgorde:
+- S5 vóór S6: de round-trip-test van de export (export → opnieuw importeren) heeft de import nodig.
+- S7 na S3: het beginsaldo van een nieuw jaar is het eindsaldo van december.
+- **Live bruikbaar:** tot S7 live is, kan in het beheerscherm geen boekjaar worden aangemaakt. S2–S4 zijn live dus pas te gebruiken na S7 (of na S5 voor een geïmporteerd jaar); in de testmodus staan wel boekjaren met verzonnen boekingen klaar. Zie V17 voor een alternatief.
 
 ---
 
@@ -50,11 +55,11 @@ Elke story wordt ook op deze punten gecontroleerd.
 
 **Openbare repository**
 - R1. Nooit echte gegevens committen: geen bedragen, omschrijvingen, IBAN, namen van klanten of leveranciers, e-mailadressen van gebruikers en geen Excel met gegevens (ook niet in `tests/`, `docs/`, schermafdrukken of het validatierapport). Testgegevens zijn verzonnen voorbeeldboekingen.
-- R2. Het exportsjabloon in de repository is leeg: geen bedragen in invoercellen, geen rekeningnummer, geen jaartal met gegevens. Een unit-test controleert dat (geen IBAN-patroon, invoerkolommen leeg).
-- R3. `.gitignore` sluit `*.xlsx` uit, behalve het lege sjabloon en de verzonnen fixture (expliciete uitzonderingen).
+- R2. Er staat geen sjabloon en geen Excel van Carien in de repository (het lege sjabloon uit de herstelde kopie vervalt, 29 dec.). De export (S6) wordt volledig in code opgebouwd. De enige xlsx in de repository is de verzonnen fixture van S5; een unit-test controleert dat die geen IBAN-patroon bevat behalve het testnummer `NL00TEST0000000000`.
+- R3. `.gitignore` sluit `*.xlsx` uit, behalve de verzonnen fixture (expliciete uitzondering).
 
 **Inlog en rollen**
-- R4. Cloudflare Access (Zero Trust, code per mail) beschermt `/beheer*` en `/api/beheer/*`. Carst richt dit zelf in (zie Voorwaarden).
+- R4. Cloudflare Access (Zero Trust, code per mail) beschermt `/beheer*` en `/api/beheer/*`. Ingericht door Carst; werkt sinds 29 dec. 2026 (brief 2026-12-29-beheer-access).
 - R5. De Worker controleert bovendien zelf elke aanvraag op `/beheer*` en `/api/beheer/*`: header `Cf-Access-Jwt-Assertion`, handtekening (RS256, sleutels van `https://<team-domein>/cdn-cgi/access/certs`, met cache), `aud` gelijk aan `BEHEER_ACCESS_AUD`, `iss` gelijk aan het team-domein (`BEHEER_ACCESS_TEAM`), niet verlopen. Team-domein en AUD staan als `vars` in `wrangler.jsonc` (geen geheimen).
 - R6. De rol volgt uit het e-mailadres in de JWT, opgezocht in het Worker-secret `BEHEER_ROLLEN` (bijv. JSON met `schrijven` en `lezen`; alleen via `wrangler secret put` of het dashboard, nooit in de repository). Adres niet in de lijst: 403. Vergelijking zonder hoofdlettergevoeligheid.
 - R7. Zonder geldige JWT: **403** (ook op het workers.dev-adres en op previews), zonder gegevens in het antwoord.
@@ -63,44 +68,46 @@ Elke story wordt ook op deze punten gecontroleerd.
 - R10. `robots.txt` krijgt `Disallow: /beheer`; `/beheer` staat niet in `sitemap.xml` en nergens op de publieke site staat een link naar `/beheer`.
 
 **Opslag**
-- R11. Cloudflare D1 met jurisdictie EU, binding `BEHEER_DB`. Migraties in `migrations/` (SQL, genummerd). Previews gebruiken **niet** de echte database (eigen preview-database met verzonnen gegevens of geen binding, dan geeft beheer 503 met een nette melding); zie Voorwaarden en V6.
-- R12. Bedragen als gehele centen (integer). Btw zoals in de Excel: `bedrag / 121 × 21`, intern zonder tussentijdse afronding (bijv. in honderdsten van centen of als breuk); afronden pas bij weergave en in de export doet Excel het zelf met de formules.
-- R13. Geen bedragen, omschrijvingen, IBAN of e-mailadressen in logs (observability staat aan). Fouten loggen alleen een code en de route. Een unit-test vangt `console.*` af tijdens een volledige invoer, import en export en controleert dat de verzonnen bedragen en omschrijvingen er niet in staan.
+- R11. Cloudflare D1 met jurisdictie EU, binding `BEHEER_DB` (`luxmini-beheer`, brief 2026-12-29-beheer-d1). Migraties in `migrations/` (SQL, genummerd). Previews gebruiken **niet** de echte database (geen binding, dan geeft beheer 503 met een nette melding).
+- R12. Bedragen als gehele centen (integer). Btw zoals in de Excel: `bedrag / 121 × 21`, intern zonder tussentijdse afronding (bijv. in honderdsten van centen of als breuk); afronden pas bij weergave, en in de export rekent Excel het zelf met de formules. (Dit wijkt bewust af van `btwUitIncl` in `public/beheer/reken.js`, die voor facturen per tarief afrondt.)
+- R13. Geen bedragen, omschrijvingen, IBAN of e-mailadressen in logs (observability staat aan). Fouten loggen alleen een code en de route. Een unit-test vangt `console.*` af tijdens een volledige invoer, import en export en controleert dat de verzonnen bedragen en omschrijvingen er niet in staan (elke story toetst het deel dat zij toevoegt).
 
 **Testmodus (harness en ontwerpgate)**
-- R14. De testmodus bestaat **alleen in `scripts/serveer.mjs`** (lokale testserver), niet in de code die naar Cloudflare gaat. De beheerlogica in `src/beheer/` krijgt verificatie en opslag van buitenaf mee (dependency injection); `serveer.mjs` geeft een nep-verificatie met vaste rol (instelbaar per verzoek of via een omgevingsvariabele van de testserver: `schrijven` of `lezen`) en een opslag in het geheugen met verzonnen voorbeeldgegevens. `src/worker.js` geeft altijd de echte JWT-controle en D1 mee.
+- R14. De testmodus bestaat **alleen in `scripts/serveer.mjs`** (lokale testserver), niet in de code die naar Cloudflare gaat. De beheerlogica in `src/beheer/` krijgt verificatie en opslag van buitenaf mee (dependency injection); `serveer.mjs` geeft een nep-verificatie met vaste rol (`x-testrol` of `BEHEER_TESTROL`: `schrijven` of `lezen`) en een opslag in het geheugen met verzonnen voorbeeldgegevens (`scripts/beheer-testopslag.mjs`). `src/worker.js` geeft altijd de echte JWT-controle en D1 mee.
 - R15. Afgedwongen en getest: (a) unit-test: in `src/` komt geen testmodus-vlag of nep-verificatie voor en `wrangler.jsonc` (ook `previews`) bevat geen testmodus-variabele; (b) unit-test: de Worker uit `src/worker.js` geeft 403 op `/beheer` en `/api/beheer/*` zonder JWT, met een ongeldige JWT, met een verkeerde `aud` en met een verlopen JWT; (c) Gate 3: de rooktest controleert live dat `/beheer` en `/api/beheer/boekingen` zonder inlog nooit 200 geven (verwacht 403 of een doorverwijzing naar `*.cloudflareaccess.com`).
 
 **Harness**
 - R16. Bestaande tests, grenzen en axe-regels worden niet versoepeld. Beheerschermen zijn geen publieke pagina's: ze tellen niet mee in de SEO-toetsen en Lighthouse voor de publieke site, maar wel in axe (desktop, tablet, mobiel) en de mobiel-ontwerptoetsen (tikdoelen, 16 px, geen horizontaal scrollen).
 - R17. `scripts/schermafdrukken.py` en de e2e-tests kunnen de beheerschermen in testmodus fotograferen, met rol `schrijven` en rol `lezen`.
-- R18. Geen nieuwe zware afhankelijkheden in de Worker (de bundel blijft ruim onder de limiet van het gratis plan). Zip lezen en schrijven met `CompressionStream`/`DecompressionStream` of één kleine bibliotheek (bijv. `fflate`); geen volledige xlsx-bibliotheek.
-- R19. Aan de publieke site verandert niets behalve `robots.txt` en `_headers` (gate 2 en 4 blijven groen zonder aanpassing van de publieke tests).
+- R18. Geen nieuwe zware afhankelijkheden in de Worker (de bundel blijft ruim onder de limiet van het gratis plan). Zip lezen en schrijven met `CompressionStream`/`DecompressionStream` of één kleine bibliotheek (bijv. `fflate`); geen volledige xlsx-bibliotheek, ook niet voor de export.
+- R19. Aan de publieke site verandert niets (gate 2 en 4 blijven groen zonder aanpassing van de publieke tests).
+- R20. De facturen (brief 2026-12-28-beheer-factuur) blijven werken: tab Facturen blijft de eerste en standaardtab, de bestaande factuurtests blijven groen zonder aanpassing.
 
-## Voorwaarden voor Carst (vóór S1 live kan)
+## Voorwaarden voor Carst
 
 Claude heeft geen Cloudflare-token; deze stappen doet Carst in het Cloudflare-dashboard.
 
-1. **D1-database** maken: naam bijv. `luxmini-beheer`, jurisdictie **EU**. Teruggeven: `database_id` (komt in `wrangler.jsonc`, is geen geheim). Optioneel een tweede, `luxmini-beheer-preview`, voor previews (V6).
-2. **Migraties** toepassen na de merge van S1 (en van latere stories met een nieuwe migratie): `wrangler d1 migrations apply luxmini-beheer --remote`, of laten doen door Workers Builds als dat in de build is opgenomen (V7). De bouwer schrijft de exacte opdracht in de pull request.
-3. **Cloudflare Access** (Zero Trust, Free): team aanmaken, inlogmethode "One-time PIN" (code per mail), een self-hosted applicatie voor `/beheer*` en `/api/beheer/*` op `luxmini.nl` en `www.luxmini.nl` (de zone staat sinds 7 nov. bij Cloudflare) en op het workers.dev-adres van `luxmini`, beleid "Allow" voor de drie e-mailadressen. Teruggeven: **team-domein** (`<team>.cloudflareaccess.com`) en **AUD-tag** van de applicatie (beide geen geheimen, komen in `wrangler.jsonc`).
-4. **Secret** `BEHEER_ROLLEN` zetten bij de Worker (dashboard → Settings → Variables and Secrets, type Secret), met de e-mailadressen per rol. **Niet** in de chat of in GitHub zetten.
-5. Na S5: de Excel van 2026 (de herstelde kopie) zelf uploaden in het beheerscherm. Het bestand komt nooit in de repository of in de chat.
+1. **D1-database:** gedaan (29 dec., `luxmini-beheer`, EU).
+2. **Migraties** toepassen na de merge van elke story met een nieuwe migratie: `npx wrangler d1 migrations apply luxmini-beheer --remote` (docs/beheer.md, stap 2). De bouwer schrijft in de pull request of er een migratie bij zit.
+3. **Cloudflare Access:** gedaan (29 dec., brief 2026-12-29-beheer-access).
+4. **Secret** `BEHEER_ROLLEN`: zet Carst zelf, met dezelfde adressen als in het Access-beleid. **Niet** in de chat of in GitHub zetten.
+5. **LET OP — na S5, vóór echt gebruik van de import:** Carst of Carien test de import één keer met de echte Excel in het beheerscherm (eerst alleen de voorvertoning bekijken, niet opslaan). Klopt de indeling niet (andere tabnamen, kolommen, rijen of een afwijkend eindsaldo), dan meldt Carst wat het scherm toont (zonder bedragen of omschrijvingen) en volgt een vervolgwijziging. Het bestand komt nooit in de repository of in de chat.
+6. **LET OP — na S6:** de accountant bevestigt dat de zelf opgebouwde Excel volstaat (zie S6). Tot dan houdt Carien haar eigen werkwijze voor de aangifte aan.
 
 ---
 
-## S1 · Veilig inloggen en de basis — **eerste pull request**
+## S1 · Veilig inloggen en de basis — **live**
 
 **Als** Carien, Carst of de accountant **wil ik** met een code per mail op luxmini.nl/beheer inloggen **zodat** alleen wij bij de administratie kunnen, ieder met de juiste rechten.
 
 Acceptatiecriteria
-1. `/beheer` toont na inloggen een eerste scherm met de kopregel uit de Ontwerprichting (logo donker, "Administratie", naam van de ingelogde, "Uitloggen") en de drie tabs Boekingen · Overzicht · Exporteren; de inhoud van de tabs mag nog een korte zin zijn ("Hier komen je boekingen", tekst door de ontwerper te bevestigen). Bij rol `lezen` staat de regel "Je kijkt mee (alleen lezen)".
+1. `/beheer` toont na inloggen een eerste scherm met de kopregel uit de Ontwerprichting (logo donker, "Administratie", naam van de ingelogde, "Uitloggen") en de drie tabs Boekingen · Overzicht · Exporteren; de inhoud van de tabs mag nog een korte zin zijn ("Hier komen je boekingen", tekst door de ontwerper te bevestigen). Bij rol `lezen` staat de regel "Je kijkt mee (alleen lezen)". *(Sinds de facturen vier tabs: Facturen · Boekingen · Overzicht · Exporteren.)*
 2. "Uitloggen" gaat naar `/cdn-cgi/access/logout`.
 3. `GET /api/beheer/ik` geeft `{ rol, naam of e-mail }` voor de ingelogde; zonder geldige JWT 403 (R5–R7).
 4. Rol `lezen` krijgt 403 op een (proef-)schrijfroute; een POST zonder of met vreemde `Origin` krijgt 403 (R8). Gate 4 bevat deze veiligheidstests.
 5. Alle headers uit R9 staan op `/beheer`, de beheerbestanden en `/api/beheer/*` (e2e-test). `robots.txt` bevat `Disallow: /beheer`; sitemap ongewijzigd (R10).
 6. `wrangler.jsonc`: `run_worker_first` bevat `/api/*`, `/beheer` en `/beheer/*`; `vars` `BEHEER_ACCESS_TEAM` en `BEHEER_ACCESS_AUD` (leeg tot Carst ze geeft); de binding `BEHEER_DB` (D1) staat als commentaar klaar met de plaatshouder `[DATABASE_ID VAN CARST]`; `previews` volgt R11 (geen D1-binding, lege Access-waarden). `wrangler deploy --dry-run` (Gate 1) slaagt. Zonder team/AUD of zonder geldige JWT geeft beheer altijd 403; met geldige JWT maar zonder `BEHEER_DB` geven routes met opslag 503 "Opslag nog niet ingesteld" (`/api/beheer/ik` heeft geen opslag nodig). Zo kan de pull request veilig gemerged worden en faalt de preview niet (zie V3).
-   *Aangepast door hoofdsessie (7 nov.): binding pas na de waarden van Carst.*
+   *Aangepast door hoofdsessie (7 nov.): binding pas na de waarden van Carst. Inmiddels ingevuld (briefs 2026-12-29-beheer-d1 en -access).*
 7. Migratie `migrations/0001_beheer.sql` maakt de tabellen voor boekjaren (jaar, IBAN, beginsaldo in centen, afgesloten ja/nee), boekingen (datum, omschrijving, dagafschrift-nr, bank of kas, ontvangen of uitgegeven, bedrag in centen, btw-code 0/1/2, aangemaakt/gewijzigd door en op, versie) en de verdeling van een boeking over rubrieken (rubriekcode, bedrag in centen). De rubriekcodes zijn die van de Excel (510 storting/opname, 1300, 1400, 1500 ontvangen/betaald, 4000–4800).
 8. De testmodus werkt zoals R14 en is afgedwongen en getest zoals R15 (a en b). `scripts/rooktest.sh` heeft de controle uit R15 (c).
 9. Het beheerscherm laadt `main.js` niet, heeft geen intro, pagina-overgang, kleurlaag, balk of collage, en heeft `<meta name="robots" content="noindex, nofollow">` (O1).
@@ -110,45 +117,59 @@ Acceptatiecriteria
 
 Ontwerpcriteria in deze story: O1, O2, O4, O15 (alleen de regel en het ontbreken van schrijfknoppen), O21, O22.
 
-## S2 · Boeking invoeren, wijzigen en verwijderen
+## S2 · Boeking invoeren, wijzigen en verwijderen — **volgende pull request** (#45)
 
 **Als** Carien **wil ik** op mijn telefoon snel een ontvangst of uitgave invoeren **zodat** mijn administratie direct bij is.
 
+**Omvang van deze pull request** (branch `wijziging/beheer-s2-boekingen`, `Closes #45`)
+- **Wel:** de tab Boekingen (nu plaatshouder in `public/beheer/index.html`) met lijst per maand, invulscherm, wijzigen en verwijderen; de jaarkeuze in de kopregel (Ontwerprichting punt 2), gevuld uit de bestaande route `GET /api/beheer/boekjaren`; de API-routes `GET /api/beheer/boekingen?jaar=<jaar>`, `POST /api/beheer/boekingen`, `PUT` en `DELETE /api/beheer/boekingen/<id>` en `GET /api/beheer/rubrieken`; validatie in de Worker; de standaard btw-code per rubriek (V9); testopslag in `scripts/beheer-testopslag.mjs` met minstens twee verzonnen boekjaren (één open, één afgesloten) en verzonnen boekingen in meerdere maanden, plus `x-testopslag: leeg` zonder boekjaren.
+- **Niet:** saldi (S3), btw-overzicht (S4), een boekjaar aanmaken of afsluiten (S7), import (S5), export (S6), een boeking voorstellen uit een betaalde factuur (koppeling later, factuurbrief), meer dan één rubriek per boeking.
+- **Hergebruik:** bedragomzetting en -weergave uit `public/beheer/reken.js` (`naarCenten`, `toonBedrag`, `bedragVeld`, `toonDatum`, `geldigeDatum`), dezelfde code in de Worker, zoals bij de facturen. Schermen volgens het patroon van `facturen.js` (ES-module, tekst via `textContent`, hash-routes, voor rol `lezen` geen knoppen of velden maken).
+- **Migratie:** de tabellen `boekjaren`, `rubrieken`, `boekingen` en `verdeling` staan al in `0001_beheer.sql`. Een nieuwe migratie alleen als het echt nodig is; dan noemt de pull request de opdracht voor Carst.
+
 Acceptatiecriteria
-1. Tab Boekingen toont per maand (nieuwste eerst) de boekingen; op desktop een tabel, op 390 px kaarten (O12). Begin- en eindsaldo per maand volgen in S3; tot dan staat er alleen de lijst.
-2. "+ Nieuwe boeking" opent het invulscherm met de velden en volgorde uit de Ontwerprichting punt 3 (O3, O7–O11).
-3. Validatie in de Worker (niet alleen in de browser): bedrag > 0 en hooguit 1.000.000,00; datum binnen het gekozen boekjaar; btw-code 0, 1 of 2; rubriek bestaat; de verdeling over rubrieken telt op tot het bedrag (de controlekolommen AB–AD van de Excel zijn dan 0); omschrijving verplicht, max. 200 tekens. Foutmeldingen zoals O18.
-4. Eén rubriek per boeking in release 1. In 2026 kwam een verdeling over twee rubrieken één keer voor en die was een fout (dubbel geteld); de opslag (tabel verdeling) laat later meer rubrieken toe zonder migratie.
+1. Tab Boekingen toont voor het gekozen boekjaar per maand (nieuwste eerst) de boekingen; op desktop een tabel, op 390 px kaarten (O12). Begin- en eindsaldo per maand volgen in S3; tot dan staat er alleen de lijst. Tab Facturen blijft de standaardtab na inloggen (R20, factuurbrief O1); de vier tabs blijven op één regel (O4).
+2. "+ Nieuwe boeking" opent het invulscherm met de velden en volgorde uit de Ontwerprichting punt 3 (O3, O7–O11). O3 geldt binnen de tab Boekingen: op 390 × 844 staat "+ Nieuwe boeking" na het openen van de tab zonder scrollen in beeld.
+3. Validatie in de Worker (niet alleen in de browser): bedrag > 0 en hooguit 1.000.000,00; datum binnen het gekozen boekjaar; btw-code 0, 1 of 2; rubriek bestaat; de verdeling over rubrieken telt op tot het bedrag (de controlekolommen AB–AD van de Excel zijn dan 0); omschrijving verplicht, max. 200 tekens; dagafschrift-nr optioneel, max. 20 tekens; bank of kas; ontvangen of uitgegeven; het boekjaar bestaat. Ongeldig: 422 met een melding per veld; foutmeldingen in beeld zoals O18.
+4. Eén rubriek per boeking in release 1. In 2026 kwam een verdeling over twee rubrieken één keer voor en die was een fout (dubbel geteld); de opslag (tabel verdeling) laat later meer rubrieken toe zonder migratie. Opslaan van boeking en verdeling gebeurt in één batch.
 5. Wijzigen en verwijderen (rol `schrijven`): verwijderen met bevestiging (O19). Gelijktijdig wijzigen: een verouderde versie geeft 409 en de melding dat de boeking intussen is gewijzigd; de invoer blijft staan.
-6. Bedraginvoer en weergave zoals O8 en O13 (unit-test op de omzetting: "12,5", "12.50", "€ 12,50", "1.234,56" → 123456 cent).
-7. De standaard btw-code per rubriek volgt een tabel in de code (zie V9); de code is altijd aan te passen (O9).
-8. Rol `lezen` ziet geen invoer-, wijzig- of verwijderknoppen en krijgt 403 op de API (O15).
-9. Boekingen in een afgesloten boekjaar (S7) kunnen niet worden gewijzigd (403, en geen knoppen).
-10. e2e in testmodus: invoeren, wijzigen en verwijderen op 390 × 844, 390 × 664 (iPhone/Safari), tablet en desktop; axe 0 overtredingen op lijst, invulscherm, foutmeldingen en bevestiging.
-11. `npm run check` is groen.
+6. Bedraginvoer en weergave zoals O8 en O13 (unit-test op de omzetting: "12,5", "12.50", "€ 12,50", "1.234,56" → 123456 cent, "1.234,56" → 123456; bestaande tests van `reken.js` blijven groen).
+7. De standaard btw-code per rubriek volgt een tabel in de code met het voorstel uit V9; de code is altijd aan te passen (O9).
+8. Rol `lezen` ziet geen invoer-, wijzig- of verwijderknoppen en krijgt 403 op de schrijfroutes (O15); een POST/PUT/DELETE zonder eigen `Origin` krijgt 403 (R8).
+9. Boekingen in een afgesloten boekjaar (`boekjaren.afgesloten = 1`) kunnen niet worden toegevoegd, gewijzigd of verwijderd (API 403, en geen knoppen; regel O16). Getest met het afgesloten testboekjaar; het afsluiten zelf komt in S7.
+10. Zonder boekjaar (testopslag `leeg`, of live vóór S7) toont de tab Boekingen een korte zin zonder knop (tekst: zie "Lege staat" onder de ontwerpcriteria); zonder `BEHEER_DB` 503 met de bestaande melding.
+11. Geen bedragen of omschrijvingen in logs (R13, unit-test op invoeren, wijzigen en verwijderen).
+12. e2e in testmodus: invoeren, wijzigen en verwijderen op 390 × 844, 390 × 664 (iPhone/Safari), tablet en desktop; jaarkeuze wisselt de lijst; axe 0 overtredingen op lijst, invulscherm, foutmeldingen, bevestiging en lege staat, met rol `schrijven` en `lezen`. `scripts/schermafdrukken.py` maakt de schermen `beheer-boekingen-…` en `beheer-boeking-nieuw-…` voor beide rollen (R17).
+13. `CLAUDE.md` (Mappen) en `docs/beheer.md` beschrijven de tab Boekingen en de nieuwe routes.
+14. `npm run check` is groen.
 
-Ontwerpcriteria: O2, O3, O7–O13, O15, O17–O19, O21, O22.
+Ontwerpcriteria: O2, O3, O4, O7–O13, O15–O19, O21, O22.
 
-## S3 · Maandoverzicht met saldi en controle
+## S3 · Maandoverzicht met saldi en controle (#46)
 
 **Als** Carien **wil ik** per maand mijn beginsaldo, wat erbij en eraf ging en mijn eindsaldo zien **zodat** ik weet of het klopt met de bank.
 
+Omvang: saldi in tab Boekingen en tab Overzicht (maandsaldi en controle). Geen btw (S4).
+
 Acceptatiecriteria
-1. Per maand rekent de app zoals de Excel: beginsaldo januari = beginsaldo van het boekjaar; beginsaldo volgende maand = eindsaldo vorige maand; totaal bij = som ontvangsten (bank en kas, kolommen D en F), totaal af = som uitgaven (E en G); eindsaldo = begin + bij − af. Hoe bank en kas samen of apart worden getoond, hangt af van V4 (tot dan zoals de Excel: één saldo).
+1. Per maand rekent de app zoals de Excel: beginsaldo januari = beginsaldo van het boekjaar; beginsaldo volgende maand = eindsaldo vorige maand; totaal bij = som ontvangsten (bank en kas, kolommen D en F), totaal af = som uitgaven (E en G); eindsaldo = begin + bij − af. Eén saldo over bank en kas samen (V4).
 2. Tab Boekingen toont bij elke maand beginsaldo boven en eindsaldo onder (O14); een lege maand toont "Geen boekingen in <maand>" met de saldi (O17).
 3. Tab Overzicht toont de maandsaldi van het jaar en bovenaan de controle (O6): "Alles klopt", of per maand wat niet klopt (bijv. een verdeling die niet optelt) met een link naar die maand.
-4. Unit-tests met verzonnen boekingen: saldi per maand, doorschuiven van saldo, lege maanden, negatieve saldi, afronding pas bij weergave.
-5. axe 0 overtredingen; tabellen met `th scope` en `caption` (O21); op 390 px niets horizontaal scrollen.
-6. `npm run check` is groen.
+4. De rekencode staat in één module die ook S5 (controle eindsaldo) en S6 (verwachte waarden) gebruiken.
+5. Unit-tests met verzonnen boekingen: saldi per maand, doorschuiven van saldo, lege maanden, negatieve saldi, afronding pas bij weergave.
+6. axe 0 overtredingen; tabellen met `th scope` en `caption` (O21); op 390 px niets horizontaal scrollen.
+7. `npm run check` is groen.
 
 Ontwerpcriteria: O6, O13, O14, O17, O21, O22.
 
-## S4 · Btw per kwartaal (aangifte)
+## S4 · Btw per kwartaal (aangifte) (#47)
 
 **Als** Carien en de accountant **willen wij** per kwartaal zien wat ik moet betalen of terugkrijgen **zodat** de btw-aangifte klopt met de Excel.
 
+Omvang: kwartaalblok in tab Overzicht. Facturen tellen niet mee (factuurbrief, "Koppeling later").
+
 Acceptatiecriteria
-1. De app rekent precies zoals de Excel (formules uit tab "OB Aangifte" en kolommen I en J van de maandtabs), zodat app en export hetzelfde geven:
+1. De app rekent precies zoals de Excel (formules uit tab "OB Aangifte" en kolommen I en J van de maandtabs), zodat app en export (S6) hetzelfde geven:
    - af te dragen per regel = bank-ontvangst (D) / 121 × 21 als btw-code 1, anders 0 (kolom I);
    - voorbelasting per regel = bank-uitgave (E) / 121 × 21 als btw-code 2, anders 0 (kolom J);
    - per maand en kwartaal: omzet = som Verkopen (M) / 1,21, btw = omzet × 0,21, voorbelasting = som J, saldo = btw − voorbelasting.
@@ -160,53 +181,66 @@ Acceptatiecriteria
 
 Ontwerpcriteria: O5, O6, O13, O21, O22.
 
-## S5 · Boekjaar 2026 importeren uit de Excel (en het lege sjabloon)
-
-**Als** Carien **wil ik** mijn boekingen van 2026 uit de huidige Excel overnemen **zodat** ik niet opnieuw hoef te beginnen.
-
-Acceptatiecriteria
-1. **Leeg sjabloon:** `scripts/maak-sjabloon.mjs <pad naar de herstelde kopie>` maakt `src/beheer/sjabloon/administratie-sjabloon.xlsx`: alle tabbladen, opmaak, vormen en afbeeldingen (ook Q1–Q4 Belastingdienst) en formules blijven; invoercellen leeg (datum/omschrijving, D–H, K–AA in de boekingsrijen), D1 (jaar), E6 (IBAN) en C8 van januari leeg; gecachte formulewaarden weggehaald. Het script draait buiten CI door wie de Excel heeft (Carst of de hoofdsessie); het bestand met gegevens komt nooit in de repository. Unit-test R2 op het resultaat. Het sjabloon staat niet in `public/` en is niet als bestand op te vragen.
-2. **Fixture:** `tests/fixtures/administratie-voorbeeld.xlsx` = het lege sjabloon met **verzonnen** boekingen (alle btw-codes, bank en kas, een privéstorting, een verdeling over twee rubrieken, een lege maand), plus de verwachte totalen per maand en kwartaal in een JSON. De fixture wordt niet met de exportcode van S6 gemaakt.
-3. **Import** (rol `schrijven`, Overzicht → "Importeren" met bevestiging): de Worker leest alleen invoerkolommen, nooit formules: per maandtab de boekingsrijen vanaf rij 17 tot de somrij (die per maand verschilt en wordt gevonden aan de inhoud, niet aan een vast rijnummer), D1 jaar, E6 IBAN, C8 beginsaldo van januari. Lege rijen worden overgeslagen.
-4. Vóór het opslaan toont het scherm per maand het aantal gevonden boekingen en of de controle klopt: het eindsaldo dat de app berekent tegenover de gecachte waarde van C10 in het bestand, en de controlekolommen (O20). Regels die niet kloppen worden genoemd (maand en rij, zonder bedrag in logs) en niet stil overgeslagen; bij een verschil wordt pas na uitdrukkelijke bevestiging opgeslagen.
-5. Import kan alleen in een leeg boekjaar of na bevestiging "Vervang alle boekingen van <jaar>" (alles of niets, in één D1-transactie of batch).
-6. Het geüploade bestand wordt niet bewaard (niet in D1, niet in R2, niet in logs); maximaal 5 MB; alleen `.xlsx`.
-7. Unit-test op de fixture: alle verzonnen boekingen komen terug met de juiste velden en bedragen in centen; de totalen per maand en kwartaal zijn gelijk aan de JSON.
-8. e2e in testmodus met de fixture; axe 0 overtredingen op upload, voorvertoning en resultaat.
-9. `npm run check` is groen.
-
-Ontwerpcriteria: O2, O7, O18, O20, O21, O22.
-
-## S6 · Excel exporteren voor de accountant
-
-**Als** accountant (en Carien) **wil ik** de administratie als dezelfde Excel downloaden **zodat** ik werk zoals ik gewend ben.
-
-Acceptatiecriteria
-1. Tab Exporteren: keuze kwartaal of jaar; ook rol `lezen` kan exporteren (O15), tenzij V8 anders beslist. Bestandsnaam `administratie_LUX-Mini_<jaar>.xlsx` (kwartaal: `…_<jaar>_Q<n>.xlsx`).
-2. De Worker vult het lege sjabloon (xlsx = zip met XML): alleen de invoercellen van de maandtabs, D1, E6 en C8 van januari; alle andere onderdelen (tabbladen, kolommen, codes, formules, OB Aangifte, Q1–Q4 Belastingdienst met vormen en afbeeldingen, opmaak) blijven ongewijzigd. Formules blijven formules; `workbook.xml` krijgt `<calcPr fullCalcOnLoad="1"/>`; er blijven geen oude gecachte waarden staan.
-3. Tekst wordt als tekst geschreven (inline string), nooit als formule: een omschrijving die begint met `=`, `+`, `-` of `@` komt als gewone tekst in de cel (unit-test).
-4. **Meer boekingen dan rijen in een maand:** het sjabloon heeft per maand een vaste ruimte (nu ongeveer 47 rijen, per maand verschillend). Voorstel: het sjabloon krijgt in S5 bij het maken ruim extra rijen per maand (bijv. 150, in Excel zelf ingevoegd zodat alle formules en verwijzingen kloppen; zie V11). Past een maand toch niet, dan exporteert de app **niet** half, maar toont: "<Maand> heeft <n> boekingen; de Excel heeft ruimte voor <m>. Neem contact op met Carst." De export voegt zelf geen rijen in de XML in. Unit-test op beide gevallen.
-5. Kwartaalexport: dezelfde werkmap, met alleen de boekingen van dat kwartaal ingevuld (andere maanden leeg, saldi lopen door vanaf het beginsaldo van het jaar plus de eerdere maanden — zie V8 of dat de bedoeling is).
-6. **Round-trip-test:** fixture importeren → exporteren → opnieuw importeren geeft dezelfde boekingen. De export wordt in CI met LibreOffice (headless) herberekend; de kwartaalwaarden uit tab OB Aangifte en de eindsaldi per maand zijn gelijk aan wat de app toont (S3, S4). Draait LibreOffice lokaal niet, dan staat de test als "overgeslagen" zichtbaar in het validatierapport; in Gate 1 is hij verplicht (installatie in `controle.yml`).
-7. Het bestand opent zonder herstelmelding in Excel en LibreOffice (handmatig door Carst of de accountant met een export van verzonnen gegevens uit de preview of de testmodus; bevestiging in het Verloop).
-8. `Cache-Control: no-store` en `Content-Disposition: attachment` op de download; niets van de inhoud in de logs.
-9. `npm run check` is groen.
-
-Ontwerpcriteria: O15, O16, O21, O22.
-
-## S7 · Nieuw boekjaar beginnen
+## S7 · Nieuw boekjaar beginnen (#50) — 2e in de reeks (besluit Carst 29 dec., chat: direct na S2)
 
 **Als** Carien **wil ik** in januari een nieuw boekjaar beginnen **zodat** ik verder kan zoals met een nieuwe Excel per jaar.
 
+Omvang: knop "Nieuw boekjaar" onder Overzicht met bevestiging, afsluiten en heropenen. Dit is ook de manier om live het **eerste** boekjaar aan te maken.
+
 Acceptatiecriteria
-1. Overzicht → "Nieuw boekjaar" (rol `schrijven`): het scherm toont vóór bevestigen het nieuwe jaar, het beginsaldo (= eindsaldo december van het vorige jaar, aanpasbaar) en het rekeningnummer (overgenomen, aanpasbaar) (O20).
+1. Overzicht → "Nieuw boekjaar" (rol `schrijven`): het scherm toont vóór bevestigen het nieuwe jaar, het beginsaldo (= eindsaldo december van het vorige jaar uit S3, aanpasbaar) en het rekeningnummer (overgenomen, aanpasbaar) (O20). Bestaat er nog geen boekjaar, dan vult Carien jaar, beginsaldo en rekeningnummer zelf in (rekeningnummer gecontroleerd met de IBAN-controle uit `factuur.js`).
 2. Na bevestigen bestaat het nieuwe jaar, staat de jaarkeuze erop en toont Boekingen de lege staat (O17).
-3. Het vorige jaar wordt afgesloten: bekijken en exporteren kan, wijzigen niet (O16; API 403). Heropenen alleen als V5 dat toestaat.
+3. Het vorige jaar wordt afgesloten: bekijken en exporteren kan, wijzigen niet (O16; API 403). Heropenen kan door rol `schrijven` met bevestiging, niet door de accountant (V5).
 4. Een jaar dat al bestaat kan niet opnieuw worden aangemaakt (409 met melding).
-5. Unit-tests: beginsaldo uit eindsaldo, afsluiten blokkeert schrijven, dubbel jaar geweigerd.
+5. Unit-tests: beginsaldo uit eindsaldo, eerste boekjaar zonder vorig jaar, afsluiten blokkeert schrijven, heropenen, dubbel jaar geweigerd, rol `lezen` 403.
 6. axe 0 overtredingen; `npm run check` is groen.
 
 Ontwerpcriteria: O16, O17, O20, O21, O22.
+
+## S5 · Boekjaar importeren uit de Excel (#48) — 5e in de reeks
+
+**Als** Carien **wil ik** mijn boekingen uit de huidige Excel overnemen **zodat** ik niet opnieuw hoef te beginnen.
+
+Omvang: upload, voorvertoning en opslaan onder Overzicht → "Importeren". Geen leeg sjabloon meer (vervalt, 29 dec.): de Excel van Carien is voor de bouw niet beschikbaar. De import wordt gebouwd op de kolomindeling die op 7 nov. is vastgelegd (V12, R12 en de criteria hieronder) en getest met een verzonnen fixture.
+
+> **LET OP:** de import is nooit getest op de echte Excel. Vóór echt gebruik test Carst of Carien de import één keer op de echte Excel in het beheerscherm (alleen de voorvertoning; zie Voorwaarden 5). Wijkt de indeling af, dan komt er een vervolgwijziging. Het scherm moet een afwijkende indeling daarom duidelijk melden (criterium 5), nooit stil iets overslaan.
+
+Acceptatiecriteria
+1. **Fixture:** `scripts/maak-fixture.mjs` maakt `tests/fixtures/administratie-voorbeeld.xlsx` met **verzonnen** boekingen volgens de bekende indeling: per maand een tabblad (tabnamen volgens V15), D1 jaar, E6 rekeningnummer (`NL00TEST0000000000`), C8 beginsaldo januari, C10 eindsaldo met een gecachte waarde, boekingsrijen vanaf rij 17, daarna een somrij (per maand op een andere rij), kolommen A–AD zoals V12 en de rubriekkolommen volgens V15; formules in I, J, AB–AD en de somrij. Inhoud: alle btw-codes, bank en kas, een privéstorting, een verdeling over twee rubrieken, een lege maand, een omschrijving die begint met `=`, datums als Excel-datumgetal. Daarnaast `tests/fixtures/administratie-voorbeeld.json` met de verwachte boekingen en totalen per maand en kwartaal, met de hand berekend. Het script en de fixture gebruiken **niet** de exportcode van S6. De fixture valt onder R2/R3.
+2. **Import** (rol `schrijven`, Overzicht → "Importeren" met bevestiging): de Worker leest alleen invoerkolommen, nooit formules: per maandtab de boekingsrijen vanaf rij 17 tot de somrij (gevonden aan de inhoud, niet aan een vast rijnummer), D1 jaar, E6 rekeningnummer, C8 beginsaldo van januari. Lege rijen worden overgeslagen. Gedeelde en inline teksten en datums als datumgetal worden gelezen.
+3. Vóór het opslaan toont het scherm per maand het aantal gevonden boekingen en of de controle klopt: het eindsaldo dat de app berekent (S3) tegenover de gecachte waarde van C10 in het bestand, en de controlekolommen (O20). Regels die niet kloppen worden genoemd (maand en rij, zonder bedrag in logs) en niet stil overgeslagen; bij een verschil wordt pas na uitdrukkelijke bevestiging opgeslagen.
+4. Import kan alleen in een leeg of nog niet bestaand boekjaar (dan aangemaakt zoals S7, met jaar, rekeningnummer en beginsaldo uit het bestand) of na bevestiging "Vervang alle boekingen van <jaar>" (alles of niets, in één D1-batch). Niet in een afgesloten boekjaar.
+5. **Afwijkende indeling:** ontbreekt een maandtab, staat er in een rubriekkolom tekst, of ontbreken D1, rij 17 of de somrij, dan toont het scherm per maand wat er niet klopt en slaat niets op. Unit-test met een aangepaste kopie van de fixture (in de test opgebouwd, geen extra bestand).
+6. Het geüploade bestand wordt niet bewaard (niet in D1, niet in R2, niet in logs); maximaal 5 MB; alleen `.xlsx` (controle op de zip-handtekening, niet alleen op de naam).
+7. Unit-test op de fixture: alle verzonnen boekingen komen terug met de juiste velden en bedragen in centen; de omschrijving met `=` blijft tekst; de totalen per maand en kwartaal zijn gelijk aan de JSON.
+8. Geen bedragen of omschrijvingen in logs (R13).
+9. e2e in testmodus met de fixture; axe 0 overtredingen op upload, voorvertoning, afwijkende indeling en resultaat.
+10. `docs/beheer.md` beschrijft de LET OP (eenmalige test op de echte Excel).
+11. `npm run check` is groen.
+
+Ontwerpcriteria: O2, O7, O18, O20, O21, O22.
+
+## S6 · Excel exporteren voor de accountant (#49) — 6e in de reeks
+
+**Als** accountant (en Carien) **wil ik** de administratie als Excel downloaden **zodat** ik met dezelfde kolommen, codes en formules kan werken als nu.
+
+Omvang: tab Exporteren en de opbouw van de xlsx in de Worker. Geen kopie van het eigen sjabloon (vervalt, 29 dec.): geen identieke opmaak, vormen of afbeeldingen, en geen tabbladen Q1–Q4 Belastingdienst.
+
+> **LET OP:** de accountant moet bevestigen of deze zelf opgebouwde Excel volstaat (andere opmaak, geen tabbladen Q1–Q4 Belastingdienst). Tot die bevestiging is de export een hulpmiddel; het Verloop legt de bevestiging vast (V16).
+
+Acceptatiecriteria
+1. Tab Exporteren: keuze kwartaal of jaar; ook rol `lezen` kan exporteren (O15, V8), ook voor een afgesloten jaar (O16). Bestandsnaam `administratie_LUX-Mini_<jaar>.xlsx` (kwartaal: `…_<jaar>_Q<n>.xlsx`).
+2. De Worker bouwt de werkmap zelf op (xlsx = zip met XML, R18, geen sjabloonbestand): twaalf maandtabbladen (namen als V15), met D1 jaar, E6 rekeningnummer, C8 beginsaldo en C10 eindsaldo, een kopregel met de kolomnamen en rubriekcodes, de boekingen vanaf rij 17 in kolommen A–AD zoals V12, en per maand direct onder de laatste boeking een somrij. Een maand heeft zoveel rijen als boekingen (er is geen vaste ruimte meer, dus nooit "past niet").
+3. **Formules, geen vaste waarden:** I en J per rij volgens S4 criterium 1; AB = (D+F)−(K+M+Q), AC = (E+G)−(L+O+R+S..AA), AD = AB+AC per rij; de somrij = SOM per kolom; C10 = C8 + bij − af; C8 van februari t/m december = C10 van de vorige maand. Een tab **OB Aangifte** met per kwartaal en voor het jaar 1a omzet, 1a btw, 5b voorbelasting en het saldo, als formules naar de maandtabbladen (zoals S4). `workbook.xml` krijgt `<calcPr fullCalcOnLoad="1"/>`; er staan geen gecachte formulewaarden in.
+4. **Nette opmaak (eigen, eenvoudig):** bedragen in een getalnotatie met twee decimalen, datums als datum, kopregel vet en vastgezet, leesbare kolombreedtes. Verdere opmaak volgens de ontwerper (zie "Nog te leveren door de ontwerper").
+5. Tekst wordt als tekst geschreven (inline string), nooit als formule: een omschrijving die begint met `=`, `+`, `-` of `@` komt als gewone tekst in de cel (unit-test). XML-tekens worden geëscaped.
+6. Kwartaalexport: dezelfde werkmap, met alleen de boekingen van dat kwartaal ingevuld (andere maanden leeg); de saldi lopen door vanaf het beginsaldo van het jaar plus de eerdere maanden, zodat het eindsaldo van het kwartaal gelijk is aan dat in de app.
+7. **Round-trip-test:** fixture importeren (S5) → exporteren → opnieuw importeren geeft dezelfde boekingen. De export wordt in CI met LibreOffice (headless) herberekend; de kwartaalwaarden uit tab OB Aangifte en de eindsaldi per maand zijn gelijk aan wat de app toont (S3, S4) en aan de JSON van de fixture. Draait LibreOffice lokaal niet, dan staat de test als "overgeslagen" zichtbaar in het validatierapport; in Gate 1 is hij verplicht (installatie in `controle.yml`).
+8. Het bestand opent zonder herstelmelding in Excel en LibreOffice (handmatig door Carst of de accountant met een export van verzonnen gegevens uit de testmodus; bevestiging in het Verloop).
+9. `Cache-Control: no-store` en `Content-Disposition: attachment` op de download; niets van de inhoud in de logs (R13).
+10. `npm run check` is groen.
+
+Ontwerpcriteria: O15, O16, O21, O22 (plus wat de ontwerper voor het Exporteren-scherm en de opmaak van de xlsx levert).
 
 ## S8 · ING-bankafschrift importeren *(later, niet in release 1)*
 
@@ -223,7 +257,7 @@ Globale criteria (eigen brief): opslag in Cloudflare R2 (EU), alleen via de behe
 ## Ontwerprichting (website-ontwerper)
 
 1. Rustige huisstijl, maar een werkplek: zelfde kleurvariabelen en letters (--inkt, --wit, --grijsblauw, --terracotta, --salie; --sans voor alle tekst, --serif alleen voor paginatitel en kopjes). Witte achtergrond, inkt als tekst; terracotta alleen als accent (hoofdknop "Boeking opslaan" met inkt erop, actieve tab). Geen intro, pagina-overgang, kleurlaag .achtergrond, collage, vaste balk .balk, menu over het hele scherm, smooth scroll of opkomen; main.js niet laden, eigen beheer.css en beheer.js, noindex. Echte knoppen mogen hier (de pijl-linkregel geldt voor de site). Veldlabels 16 px, niet de 11 px-kapitalen van .formulier label.
-2. Schermen en volgorde: kopregel met logo (donker), "Administratie", jaarkeuze, naam ingelogde + "Uitloggen". Drie tabs: Boekingen (start; "+ Nieuwe boeking" bovenaan, boekingen per maand nieuwste eerst met begin- en eindsaldo), Overzicht (maandsaldi, kwartalen met 1a omzet/btw, 5b voorbelasting, te betalen/terug, controle), Exporteren (kwartaal of jaar). "Nieuw boekjaar" en "Importeren" onder Overzicht achter eigen knop met bevestiging.
+2. Schermen en volgorde: kopregel met logo (donker), "Administratie", jaarkeuze, naam ingelogde + "Uitloggen". Drie tabs: Boekingen (start; "+ Nieuwe boeking" bovenaan, boekingen per maand nieuwste eerst met begin- en eindsaldo), Overzicht (maandsaldi, kwartalen met 1a omzet/btw, 5b voorbelasting, te betalen/terug, controle), Exporteren (kwartaal of jaar). "Nieuw boekjaar" en "Importeren" onder Overzicht achter eigen knop met bevestiging. *(Sinds de facturen: vier tabs, Facturen is de start; factuurbrief O1.)*
 3. Mobiel invoeren (390 px), één kolom: Ontvangen/Uitgegeven (twee grote keuzeknoppen); bedrag; datum (vandaag); omschrijving; rubriek (laatst gebruikt); btw-code volgt uit rubriek, zichtbaar als uitleg, aanpasbaar via "Wijzig"; bank of kas (laatst gebruikt); dagafschrift-nr ingeklapt onder "Meer". "Opslaan" sticky onderaan. Na opslaan "Opgeslagen" + "Nog een boeking". Desktop: tabel; mobiel: kaarten (omschrijving en bedrag op één regel, daaronder datum, rubriek, btw), geen horizontaal scrollende tabel.
 4. Bedragen: € 1.234,56; uitgegeven met − en aparte kolom of label "uit", kleur nooit enige signaal; rechts uitgelijnd, tabular-nums; inputmode="decimal", komma en punt; na verlaten netjes € 12,50.
 5. Rollen: accountant ziet dezelfde schermen zonder toevoegen/wijzigen/verwijderen/nieuw boekjaar/import (niet uitgeschakeld in beeld, gewoon weg), vaste regel "Je kijkt mee (alleen lezen)". Oude boekjaren: "Boekjaar 2026 is afgesloten. Je kunt het bekijken en exporteren."
@@ -231,12 +265,19 @@ Globale criteria (eigen brief): opslag in Cloudflare R2 (EU), alleen via de behe
 
 Advies ontwerper: testmodus met vaste rol (schrijven en lezen) en voorbeeldgegevens, zodat `scripts/schermafdrukken.py` en de e2e-tests de beheerschermen kunnen fotograferen en toetsen. (Opgenomen als R14–R17.)
 
+### Nog te leveren door de ontwerper (aangevuld door de planner, 29 dec.)
+
+De planner heeft hier geen ontwerpkeuzes ingevuld. De hoofdsessie vraagt de ontwerper (rol 1) om:
+- **Vóór S2:** *geleverd 29 dec. (O3 aangepast, O23–O27, lege staat)* — (a) bevestigen dat O3 binnen de tab Boekingen geldt nu Facturen de standaardtab is; (b) de zin voor "nog geen boekjaar" (S2 criterium 10, live tot S7); (c) de plek en vorm van de jaarkeuze naast de vier tabs op 360–390 px.
+- **Vóór S5:** de schermen voor upload, voorvertoning en "afwijkende indeling" (S5 criterium 5), en of de LET OP ook in beeld staat.
+- **Vóór S6:** het Exporteren-scherm (keuze kwartaal/jaar, afgesloten jaar) en de opmaak van de xlsx (S6 criterium 4).
+
 ### Ontwerpcriteria
 
 - **O1** Geen intro, overgang, kleurlaag, balk of collage op /beheer; main.js niet geladen; meta robots noindex; niet in sitemap.
 - **O2** Alleen kleuren uit style.css-variabelen; 4,5:1 tekst, 3:1 rand/focus; nergens wit op terracotta onder 24 px (hoofdknop inkt op terracotta).
-- **O3** Na inloggen tab Boekingen; op 390×844 "+ Nieuwe boeking" zonder scrollen in beeld (Carien/Carst); bij accountant afwezig.
-- **O4** Tabs Boekingen · Overzicht · Exporteren op elke breedte op één regel, min. 44 px hoog, actieve tab aria-current="page" (of aria-selected bij echte tabs).
+- **O3** Na inloggen staat tab Facturen open (factuurbrief O1). Na het openen van tab Boekingen staat "+ Nieuwe boeking" op 390 × 844 zonder scrollen in beeld, ook met de regel "Je kijkt mee" of "Boekjaar … is afgesloten" erboven; zelfde vorm en plek als "+ Nieuwe factuur" (`.knop.knop-hoofd`, rechts in `.balkje` naast de paneelkop; op 360 px eronder als hij niet past); geen autofocus (focus blijft op de tab). Bij rol `lezen` en bij een afgesloten boekjaar geen knop. *(Bevestigd door de ontwerper, 29 dec.)*
+- **O4** Tabs Boekingen · Overzicht · Exporteren op elke breedte op één regel, min. 44 px hoog, actieve tab aria-current="page" (of aria-selected bij echte tabs). *(Nu vier tabs met aria-selected; factuurbrief O1.)*
 - **O5** Kwartaal toont precies, in aangiftevolgorde: 1a omzet, 1a btw, 5b voorbelasting, "Te betalen" of "Terug te vragen"; op 390 px zonder horizontaal scrollen.
 - **O6** Controle bovenaan Overzicht: "Alles klopt" met vinkje en tekst, of melding met wat/welke maand + link; nooit alleen kleur.
 - **O7** Invulscherm 390 px één kolom zonder horizontaal scrollen; alle tikdoelen ≥ 44×44; veldtekst en labels ≥ 16 px; zoom niet geblokkeerd.
@@ -246,59 +287,70 @@ Advies ontwerper: testmodus met vaste rol (schrijven en lezen) en voorbeeldgegev
 - **O11** Binnen 1 s "Opgeslagen" (role="status") met "Nog een boeking"; geen invoer verdwijnt zonder melding.
 - **O12** Op 390 px elke boeking een kaart; regel 1 omschrijving en bedrag, regel 2 datum · rubriek · btw · bank/kas; hele kaart tikdoel; geen tabel breder dan scherm.
 - **O13** Elk bedrag € 1.234,56, rechts uitgelijnd, tabular-nums; uitgaven met − of eigen kolom.
-- **O14** Elke maand toont beginsaldo boven en eindsaldo onder, zonder uitklappen (per bank en kas als de opslag dat onderscheidt; anders zoals de Excel één saldo — open vraag).
+- **O14** Elke maand toont beginsaldo boven en eindsaldo onder, zonder uitklappen (één saldo over bank en kas, V4).
 - **O15** Accountant: "Je kijkt mee (alleen lezen)", geen knoppen/links voor toevoegen, wijzigen, verwijderen, importeren of nieuw boekjaar; exporteren werkt.
 - **O16** Afgesloten boekjaar: bovenaan "Boekjaar 2026 is afgesloten. Je kunt het bekijken en exporteren.", geen wijzigactie.
-- **O17** Leeg jaar: "Nog geen boekingen in 2027." + "+ Nieuwe boeking" (accountant alleen de zin); lege maand: "Geen boekingen in maart" met saldi; nooit leeg scherm.
+- **O17** Leeg jaar: alleen de zin "Nog geen boekingen in 2027."; de knop "+ Nieuwe boeking" staat al in de paneelkop (accountant: geen knop) *(bijgewerkt na de ontwerpgate S2, 29 dec.)*; lege maand: "Geen boekingen in maart" met saldi; nooit leeg scherm.
 - **O18** Foutmelding direct onder veld, 16 px, met voorbeeld, aria-describedby, aria-invalid="true"; focus naar eerste fout; invoer blijft; netwerk-/serverfout: "Opslaan lukte niet. Je invoer staat er nog; probeer het opnieuw."
 - **O19** Verwijderen vraagt bevestiging met naam en bedrag van de boeking; standaardfocus op "Annuleren".
 - **O20** Nieuw boekjaar en Importeren tonen vóór bevestigen wat er gebeurt (beginsaldo uit eindsaldo vorig jaar; aantal gevonden boekingen per maand en of de controle klopt).
 - **O21** axe 0 overtredingen op alle beheerschermen (desktop, tablet, mobiel); elk veld zichtbaar label; Ontvangen/Uitgegeven en bank/kas als keuzerondjes in fieldset met legend; tabellen met th scope en caption.
 - **O22** Volledig met toetsenbord, logische tabvolgorde, focus altijd zichtbaar (2 px inkt, ≥ 3:1); focus keert terug na sluiten invulscherm/bevestiging; bij "minder beweging" alles hetzelfde.
+- **O23** Jaarkeuze: `<select>` met zichtbaar label "Boekjaar" (`label.veld`, 16 px, 600), 48 px hoog, zo breed als de inhoud (ca. 200 px), rand als de factuurvelden; in de paneelkop van Boekingen, Overzicht en Exporteren, nooit in de tabrij en niet op Facturen. Het gekozen jaar geldt voor alle drie en blijft na herladen staan (hash, bijv. `#boekingen/2027`). Nieuwste jaar bovenaan; afgesloten jaar als tekst "2026 (afgesloten)"; standaard het lopende kalenderjaar als dat bestaat, anders het nieuwste; ook bij één boekjaar zichtbaar. Mobiel (≤ 760 px): eerst `.balkje` (kop + knop), direct daaronder Boekjaar, dan eventueel O16 en de maanden. Vanaf 761 px één rij in `.balkje`: kop, Boekjaar, knop rechts. Ander jaar kiezen: lijst wisselt zonder herladen, het `<select>` wordt niet opnieuw gemaakt (focus blijft, ook met pijltjes), statusmelding "Boekjaar 2026". Op 360, 390, 768 en 1440 px blijven de vier tabs op één regel, niets scrolt horizontaal. Zonder boekjaar geen jaarkeuze.
+- **O24** Lijst per maand: kop h3 "December 2027" in `.groep-kop` (Display, 22 px), nieuwste maand bovenaan. Mobiel `.lijst-kaarten` (O12): bedrag en omschrijving 600, uitgaven met "−" en `.sr-only` "uitgegeven"; regel 2 datum · rubriek · "btw 2" · bank/kas (en dagafschrift-nr als ingevuld). Desktop `.lijst-tabel` met `caption` = de maand: Datum · Omschrijving · Rubriek · Btw · Bank/kas · Ontvangen · Uitgegeven (bedragen in `.n`-kolommen). Rol `schrijven`: kaart/rij één link naar `#boeking/<id>`; rol `lezen`: geen link, alle velden zichtbaar. In S2 alleen maanden met boekingen (lege maanden met saldi in S3, O17).
+- **O25** Invulscherm zoals "Factuur maken": `.factuur-form`, één kolom max. 720 px; bovenaan "← Boekingen" (`.terug`) en kop "Nieuwe boeking" / "Boeking wijzigen"; Ontvangen/Uitgegeven (volle breedte, 48 px) en Bank/Kas als `.segmenten` in een fieldset met legend; velden 48 px met `label.veld`; btw-code als `.hulp` ("Btw-code 2 · voorbelasting 21%") met `.knop-tekst` "Wijzig" die de segmenten 0/1/2 met uitleg opent; dagafschrift-nr in `details.inklap` "Meer"; fouten als `.fout` (O18); `scroll-margin` als de factuurvelden (O10).
+- **O26** Vaste balk `.vast` (sticky, boven het toetsenbord via `--toetsenbord`): links het bedrag kort ("Uit € 12,50" / "In € 12,50") met in dezelfde cel "Opgeslagen" (patroon `.balk-melding`, balk verspringt niet); rechts één knop: `.knop-hoofd` "Opslaan"; na opslaan staat op dezelfde plek `.knop` "Nog een boeking" (met focus), tot de volgende wijziging; dan komt "Opslaan" terug *(bijgewerkt na de ontwerpgate S2, 29 dec.)*; nooit "Verwijderen" in de balk. Na opslaan binnen 1 s "Opgeslagen"; statusmelding "Boeking opgeslagen: <omschrijving>, € 12,50."; `.knop` "Nog een boeking" krijgt de focus (Opslaan → Enter snel achter elkaar); op 390 × 664 melding en knop zonder scrollen in beeld; "Nog een boeking" opent een leeg formulier met datum, laatst gebruikte rubriek en bank/kas (O9).
+- **O27** Verwijderen onderaan het wijzigscherm in een eigen `.apart`-blok als `.knop` "Verwijder boeking", ver van "Opslaan"; bevestiging `dialog.venster` met `dl` (omschrijving, datum, bedrag; O19); knoppen "Annuleren" (focus) en `.knop-hoofd` "Verwijderen"; daarna terug naar de lijst, statusmelding "Boeking verwijderd: <omschrijving>.", focus op de kop van de maand (of de paneelkop als de maand leeg is).
+- **Lege staat "nog geen boekjaar"** (S2 criterium 10, live tot S7), in `.leeg-lijst` onder de paneelkop, zonder knop en zonder jaarkeuze. Rol `schrijven`: "Er is nog geen boekjaar. Zodra er een boekjaar is, kun je hier je boekingen invoeren." Rol `lezen`: "Er is nog geen boekjaar. Zodra er een is, zie je hier de boekingen." (In S7 komt erachter "Begin een boekjaar onder Overzicht.", pas als dat werkt.)
+- **Schermafdrukken S2:** `scripts/schermafdrukken.py` maakt voor beide rollen `beheer-boekingen-…`, `beheer-boeking-nieuw-…` en de lege staat (`x-testopslag: leeg`).
 
 ---
 
 ## Bestanden (waarschijnlijk, over alle stories)
-- `wrangler.jsonc` (binding `BEHEER_DB`, `vars`, `run_worker_first`, `previews`)
-- `src/worker.js` (routes `/beheer*`, `/api/beheer/*`)
-- `src/beheer/` (nieuw): `toegang.js` (JWT, rollen, Origin), `api.js`, `boekingen.js`, `btw.js`, `saldi.js`, `bedrag.js`, `import.js`, `export.js`, `zip.js`, `sjabloon/administratie-sjabloon.xlsx`
-- `migrations/0001_beheer.sql` (en volgende)
-- `public/beheer/index.html`, `public/beheer/beheer.css`, `public/beheer/beheer.js` (zonder gegevens; achter de Worker-controle)
-- `public/robots.txt`, `public/_headers`
-- `scripts/serveer.mjs` (testmodus), `scripts/maak-sjabloon.mjs`, `scripts/rooktest.sh`, `scripts/schermafdrukken.py`
-- `tests/beheer-*.test.js`, `tests/fixtures/administratie-voorbeeld.xlsx` (+ JSON), `tests/e2e/beheer*.spec.js`, `playwright.config.js`
+- `src/worker.js`, `src/beheer/api.js`, `src/beheer/opslag.js` (routes en opslag van boekingen en boekjaren)
+- `src/beheer/` (nieuw): `boekingen.js` (validatie, S2), `saldi.js` (S3), `btw.js` (S4), `boekjaar.js` (S7), `import.js` (S5), `export.js` (S6), `zip.js` (S5/S6)
+- `migrations/0003_…sql` alleen als een story dat echt nodig heeft
+- `public/beheer/index.html`, `public/beheer/beheer.css`, `public/beheer/beheer.js`, nieuw `public/beheer/boekingen.js` (en eventueel `overzicht.js`, `exporteren.js`); `public/beheer/reken.js` hergebruiken
+- `scripts/serveer.mjs`, `scripts/beheer-testopslag.mjs` (verzonnen boekjaren en boekingen), `scripts/schermafdrukken.py`, `scripts/maak-fixture.mjs` (S5)
+- `tests/beheer-*.test.js`, `tests/fixtures/administratie-voorbeeld.xlsx` + `.json` (S5), `tests/e2e/beheer*.spec.js`
 - `.github/workflows/controle.yml` (LibreOffice voor de round-trip in S6)
-- `.gitignore`, `CLAUDE.md` (Mappen), `docs/kwaliteit.md`, `docs/beheer.md`
+- `.gitignore` (uitzondering voor de fixture, S5), `CLAUDE.md` (Mappen), `docs/kwaliteit.md`, `docs/beheer.md`
+- Vervallen: `scripts/maak-sjabloon.mjs` en `src/beheer/sjabloon/administratie-sjabloon.xlsx`
 
 ## Buiten scope
 - ING-bankimport (S8) en bonnetjes (S9): latere releases, eigen brief.
 - Rechtstreeks aangifte doen bij de Belastingdienst; de app toont alleen de bedragen.
+- Een kopie van de huidige Excel (opmaak, vormen, afbeeldingen, tabbladen Q1–Q4 Belastingdienst) en een leeg sjabloon uit de herstelde kopie (vervallen, 29 dec.).
+- Boekingen voorstellen of maken uit betaalde facturen, en facturen meetellen in de btw (factuurbrief, "Koppeling later").
 - Wijzigingen aan de publieke pagina's, het contactformulier en de doorverwijzingen.
 - Andere btw-tarieven dan 21% en 0% (9% komt in de Excel niet voor).
-- Het domein luxmini.nl naar Cloudflare verhuizen (besluit Carien, los hiervan).
 - Een link naar `/beheer` op de publieke site.
 
 ## Open vragen
 
 ### Blokkerend
-- **V1 · Issues.** Opgelost: S1 #44, S2 #45, S3 #46, S4 #47, S5 #48, S6 #49, S7 #50 (stories S1–S7 akkoord Carst 7 nov.).
-- **V2 · Domein.** Opgelost (Claude, 7 nov.): luxmini.nl staat sinds de domeinverhuizing bij Cloudflare (custom domains op de Worker), dus Access kan direct op `luxmini.nl/beheer`.
-- **V3 · Waarden van Carst.** `database_id`, team-domein en AUD-tag (Voorwaarden 1 en 3). Zonder deze kan S1 niet live; de bouw kan wel in testmodus. Aanpak S1 (hoofdsessie, 7 nov.): de D1-binding staat als commentaar in `wrangler.jsonc` en `BEHEER_ACCESS_TEAM`/`BEHEER_ACCESS_AUD` zijn leeg. Daardoor geeft beheer live, op workers.dev en op previews altijd 403, en kan de pull request veilig gemerged worden. Na de waarden van Carst volgt een kleine pull request die ze invult (exacte stappen in `docs/beheer.md`).
+- **V1 · Issues.** Opgelost: S1 #44, S2 #45, S3 #46, S4 #47, S5 #48, S6 #49, S7 #50 (stories S1–S7 akkoord Carst 7 nov.). De planner kon de issues in deze sessie niet lezen; de hoofdsessie legt de criteria naast #45–#50 en past de issues aan als de tekst (sjabloon, kopie van de Excel) daar nog de oude afspraak noemt.
+- **V2 · Domein.** Opgelost (7 nov.).
+- **V3 · Waarden van Carst.** Opgelost (29 dec., briefs 2026-12-29-beheer-d1 en -access).
 - **V4 · Bank en kas.** Besluit Carst 7 nov.: één saldo over bank en kas samen, zoals de Excel.
-- **V5 · E-mailadressen en rollen.** Welke adressen krijgen `schrijven` en welke `lezen`? (Niet in de chat of repository; Carst zet ze zelf in Access en het secret.) Mag een afgesloten jaar worden heropend, en door wie? Besluit Carst 7 nov.: een afgesloten boekjaar mag weer geopend worden door Carien en Carst (rol schrijven), met bevestiging; de accountant niet.
-- **V10 · Btw-berekening Excel.** De Excel rekent af te dragen btw (I) en voorbelasting (J) alleen over bankbedragen (D/E), niet over kas (F/G), en de aangifte-omzet uit Verkopen (M / 1,21), ongeacht de btw-code. Is dat zo bedoeld (accountant), of moet het anders? Tot een besluit volgt de app de Excel, zodat app en export gelijk zijn.
-- **V12 · Kolommen van de Excel.** Opgelost (Claude, 7 nov.): A datum, B dagafschrift-nr, C omschrijving; N en P zijn lege tussenkolommen; AB = (D+F)−(K+M+Q), AC = (E+G)−(L+O+R+S..AA), AD = AB+AC; somrij = SOM per kolom. Claude maakt in S5 het lege sjabloon uit de herstelde kopie (buiten de repo) en levert dat aan de bouwer.
+- **V5 · E-mailadressen en rollen.** Adressen zet Carst zelf in Access en `BEHEER_ROLLEN`. Besluit Carst 7 nov.: een afgesloten boekjaar mag weer geopend worden door Carien en Carst (rol schrijven), met bevestiging; de accountant niet.
+- **V10 · Btw-berekening Excel** (blokkeert S4 niet, de app volgt de Excel; wel vóór de eerste aangifte uit de app). De Excel rekent af te dragen btw (I) en voorbelasting (J) alleen over bankbedragen (D/E), niet over kas (F/G), en de aangifte-omzet uit Verkopen (M / 1,21), ongeacht de btw-code. Is dat zo bedoeld (accountant), of moet het anders?
+- **V12 · Kolommen van de Excel.** Vastgelegd op 7 nov. (analyse van de herstelde kopie): A datum, B dagafschrift-nr, C omschrijving; D/E bank ontvangen/uitgegeven, F/G kas ontvangen/uitgegeven; I af te dragen, J voorbelasting; N en P lege tussenkolommen; AB = (D+F)−(K+M+Q), AC = (E+G)−(L+O+R+S..AA), AD = AB+AC; somrij = SOM per kolom; D1 jaar, E6 IBAN, C8 beginsaldo januari, C10 eindsaldo, boekingen vanaf rij 17. **Gewijzigd 29 dec.:** de Excel is voor de bouw niet meer beschikbaar; er komt geen leeg sjabloon. S5 en S6 bouwen op deze indeling; zie V15 voor wat niet is vastgelegd.
+- **V15 · Wat niet in de brief staat (blokkeert S5 en S6, niet S2–S4 en S7).** Op 7 nov. is niet vastgelegd: (a) de namen van de maandtabbladen; (b) welke kolom welke rubriekcode heeft (vastgelegd is alleen M = Verkopen 1300 en de groepen in AB/AC); (c) in welke kolom de btw-code staat (D–H zijn invoer, H is vermoedelijk de btw-code, niet bevestigd); (d) wat er in rij 1–16 staat behalve D1, E6, C8 en C10, en hoe de tab OB Aangifte is ingedeeld. Een afleiding die past bij de formules (K/L = 510 storting/opname, M = 1300, O = 1400, Q/R = 1500 ontvangen/betaald, S–AA = 4000–4800) is **niet bevestigd** en wordt niet zonder controle gebouwd. Voorstel: Carst of Carien kijkt in de echte Excel en geeft alleen de tabnamen en de kopregel (codes per kolom, geen bedragen), of de hoofdsessie heeft die nog uit de analyse van 7 nov. Zonder antwoord bouwt de bouwer S5/S6 op de afleiding en vangt de eenmalige test (Voorwaarden 5) een afwijking op; de hoofdsessie beslist welke van de twee.
+  **Besluit Carst 29 dec. (chat):** bouwen op de aangenomen kolomindeling (K/L = 510, M = 1300, O = 1400, Q/R = 1500, S–AA = 4000–4800); Carst of Carien doet de eenmalige test op de echte Excel (Voorwaarden 5).
+- **V16 · Accountant en de eigen Excel (vóór echt gebruik van S6).** Volstaat een zelf opgebouwde Excel met dezelfde maandtabbladen, kolommen, codes en formules en een tab OB Aangifte, maar zonder de opmaak en de tabbladen Q1–Q4 Belastingdienst van de huidige Excel? Carst vraagt dit aan de accountant.
 
 ### Niet blokkerend (wel vóór de betreffende story)
-- **V6 · Previews.** Een eigen preview-database met verzonnen gegevens (Carst maakt die), of beheer uit in previews (503)? Moet Access ook de preview-adressen beschermen, zodat Carst beheer op de preview kan bekijken?
-- **V7 · Migraties.** Past Carst migraties zelf toe (`wrangler d1 migrations apply --remote`), of komt dat in de build van Workers Builds?
+- **V6 · Previews.** Previews hebben geen D1-binding en lege Access-waarden, dus beheer geeft daar 403. Beoordelen van beheerschermen gebeurt via de schermafdrukken uit de testmodus in het validatierapport. Wil Carst beheer toch op de preview zien, dan is een eigen preview-database met verzonnen gegevens nodig (eigen brief).
+- **V7 · Migraties.** Carst past ze zelf toe (`npx wrangler d1 migrations apply luxmini-beheer --remote`, brief 2026-12-29-beheer-d1).
 - **V8 · Accountant en export.** Besluit Carst 7 nov.: de accountant mag zelf exporteren, kwartaal en jaar.
-- **V9 · Standaard btw-code per rubriek.** Voorstel uit het gebruik in 2026 (meest gebruikte code): Verkopen 1300 → 1; Inkopen 1400 → 2; Omzetbelasting 1500, Privé 510, Verzekering 4000, Porto 4100, Rente/bank 4300, Km-vergoeding 4400 → 0; Bedrijfsbenodigdheden 4200, Kantoorkosten 4500, Communicatie 4600, Representatie 4700, Overige 4800 → 2. Altijd aanpasbaar. Ter bevestiging door Carien/accountant.
-- **V11 · Ruimte per maand.** Mogen er in het sjabloon extra rijen per maand worden ingevoegd (bijv. tot 150), zodat de export nooit vastloopt? Dat verandert de rijnummers van de somrij ten opzichte van de huidige Excel; de accountant ziet verder hetzelfde.
-- **V13 · Teksten.** De korte zinnen in lege staten en meldingen komen uit de Ontwerprichting; de plaatshoudertekst in S1 ("Hier komen je boekingen") laat de bouwer door de ontwerper bevestigen.
+- **V9 · Standaard btw-code per rubriek** (S2 gebruikt dit voorstel; altijd aanpasbaar). Voorstel uit het gebruik in 2026 (meest gebruikte code): Verkopen 1300 → 1; Inkopen 1400 → 2; Omzetbelasting 1500, Privé 510, Verzekering 4000, Porto 4100, Rente/bank 4300, Km-vergoeding 4400 → 0; Bedrijfsbenodigdheden 4200, Kantoorkosten 4500, Communicatie 4600, Representatie 4700, Overige 4800 → 2. Ter bevestiging door Carien/accountant.
+- **V11 · Ruimte per maand.** Vervallen (29 dec.): de export bouwt elke maand met zoveel rijen als er boekingen zijn.
+- **V13 · Teksten.** De korte zinnen in lege staten en meldingen komen uit de Ontwerprichting; nieuwe zinnen (nog geen boekjaar, afwijkende indeling, Exporteren) levert de ontwerper.
 - **V14 · Back-up.** D1 heeft Time Travel (herstel tot een eerder moment). Is dat genoeg, of wil Carst daarnaast elke maand een export bewaren (buiten de repository)?
+- **V17 · Eerste boekjaar live.** Tot S7 live is, kan Carien live geen boekjaar aanmaken, dus zijn S2–S4 live nog niet te gebruiken. Wil Carst dat eerder (bijv. om vanaf 1 januari 2027 te boeken), dan kan S7 direct na S2 of S3 komen (het eerste boekjaar heeft geen vorig eindsaldo nodig), of een eerste boekjaar in S2 meenemen. Zonder besluit blijft de volgorde S2 → S3 → S4 → S7 → S5 → S6.
 
-## Verloop (S1, eerste pull request)
+## Verloop (S1)
 | Stap | Wie | Uitkomst |
 |---|---|---|
 | Plannen | website-planner | Brief met journey "Administratie bijhouden", S1–S9 (release 1: S1–S7), ontwerprichting en O1–O22 van website-ontwerper (7 nov.) |
@@ -307,6 +359,18 @@ Advies ontwerper: testmodus met vaste rol (schrijven en lezen) en voorbeeldgegev
 | Controleren | website-controleur | AKKOORD — ronde 1 (1b59889): criteria 1–11 en R1–R19 (npm test 92/92, sitecontrole schoon, beheer-e2e 21 groen, publieke e2e 233 groen; aangepaste wrangler-test strenger); ronde 2 (a6cd484): vijf kan-beter-punten verwerkt (94/94). Voorwaarde: axe, WebKit, Lighthouse en dry-run groen in CI |
 | Ontwerpgate | website-ontwerper | ONTWERP AKKOORD — kopregel, drie tabs (48 px, één regel tot 320 px), meekijkregel zonder schrijfknoppen en toetsenbordfocus kloppen; rolneutrale plaatshouders (V13) en focusrand paneel daarna verwerkt; nette 403-pagina naar S2 |
 | Preview bekeken | Carst | |
+| Live gezet (merge) | Carst | live (S1 en facturen werken sinds 29 dec.) |
+
+## Verloop (S2, #45)
+| Stap | Wie | Uitkomst |
+|---|---|---|
+| Plannen | website-planner | Brief bijgewerkt (29 dec.): volgorde S2 → S3 → S4 → S7 → S5 → S6, omvang S2 vastgelegd, S5 op de bekende indeling met fixture en LET OP, S6 als eigen opgebouwde xlsx met LET OP accountant, V11 vervallen, V15–V17 nieuw |
+| Ontwerprichting | website-ontwerper | geleverd 29 dec.: O3 aangepast, O23–O27 en de lege staat (jaarkeuze in de paneelkop, niet in de tabrij) |
+| Bouwen | website-bouwer | Ronde 1 (29 dec.): S2 gebouwd op `wijziging/beheer-boekingen`, zonder nieuwe migratie. Tab Boekingen (`public/beheer/boekingen.js`): lijst per maand (desktop tabel met `caption`/`th scope`, mobiel kaarten), jaarkeuze in de paneelkop (O23), invulscherm volgens O25, vaste balk met "Opgeslagen" en "Nog een boeking" (O26; na opslaan op de plek van Opslaan, omdat ze op 360 px niet naast elkaar passen), verwijderen met bevestiging (O27), lege staat zonder boekjaar, rol lezen en een afgesloten jaar zonder knoppen of links. Worker: `src/beheer/boekingen.js` (validatie, standaard btw per rubriek V9) en `boekingen-api.js` (rubrieken, boekingen; 422/409/403/503); `opslag.js`: boeking en verdeling in één batch met dezelfde voorwaarde in elk statement. Testopslag: lopend jaar open met verzonnen boekingen in drie maanden, jaar ervoor afgesloten, jaar erna leeg; `leeg` zonder boekjaren. Lokaal groen: `npm test` (278/278, waarvan 29 nieuw in `tests/beheer-boekingen.test.js`), sitecontrole (geen fouten), Playwright met Chromium op desktop, tablet, mobiel en iPhone-maat: `beheer.spec`, `beheer-factuur.spec`, `beheer-boekingen.spec` (198 groen), de stappen van `beheer-toegankelijkheid.spec` met een lege axe (56 groen), en `seo-veiligheid`, `kernpaden`, `plaatshouders`, `mobiel-ontwerp` (282 groen). Twee asserties op de oude plaatshouder "Hier komen de boekingen" (`beheer.spec.js`, `beheer-factuur.spec.js`) vervangen door een check op kop en jaarkeuze; verder zijn de factuurtests ongewijzigd. `npm run check` als geheel kan lokaal niet groen worden: alleen in CI draaien axe, WebKit/iPhone, Lighthouse en `wrangler deploy --dry-run`. |
+| Bouwen | website-bouwer | Ronde 2 (29 dec.): kleine punten na controle en ontwerpgate: DELETE zonder `versie` → 422; alleen tekst telt als omschrijving, datum of bedrag (object/lijst → melding); kolom Rubriek op tablet breekt alleen tussen woorden en na "/" (vaste breedte 176 px); "Boekjaar 2025" bij een ander jaar alleen voorgelezen (sr-only); leeg jaar zonder tweede knop; 56 px boven "Verwijder boeking" en één lijn onder "Meer". Lokaal groen: `npm test` (279/279), `beheer-boekingen.spec` (66 groen in Chromium op desktop, tablet, mobiel en iPhone-maat). |
+| Controleren | website-controleur | AKKOORD — S2-criteria en R1–R20 gecontroleerd (npm test 278/278, beheer-e2e 198 groen in Chromium, axe-stappen doorlopen met lege axe); vervangen plaatshouder-regel terecht, geen versoepeling; voorwaarde: axe, WebKit, Lighthouse en dry-run groen in CI |
+| Ontwerpgate | website-ontwerper | ONTWERP AKKOORD — lijst, invulscherm, fouten, opgeslagen, wijzigen, bevestiging en lege staat kloppen voor beide rollen op 360–1440 px; 'Nog een boeking' op de plek van 'Opslaan' goedgekeurd (O26 bijgewerkt); kleine punten daarna verwerkt |
+| Preview bekeken | Carst | validatierapport in de pull request |
 | Live gezet (merge) | Carst | |
 
-Latere stories (S2–S7) krijgen bij de start elk een eigen tabel Verloop, onderaan deze brief of in een eigen brief die naar deze verwijst.
+Latere stories (S3–S7) krijgen bij de start elk een eigen tabel Verloop onderaan deze brief.

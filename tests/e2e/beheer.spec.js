@@ -43,7 +43,9 @@ for (const { rol, email } of ROLLEN) {
       await expect(page.getByRole('tabpanel')).toHaveCount(1);
       await expect(page.getByRole('tabpanel').getByRole('heading', { level: 2, name: 'Facturen' })).toBeVisible();
       await page.getByRole('tab', { name: 'Boekingen' }).click();
-      await expect(page.getByRole('tabpanel')).toContainText('Hier komen de boekingen');
+      // sinds S2 (brief 2026-11-07-beheer-administratie) staat hier de lijst met boekingen in plaats van de plaatshouder
+      await expect(page.getByRole('tabpanel').getByRole('heading', { level: 2, name: 'Boekingen' })).toBeVisible();
+      await expect(page.getByRole('tabpanel').getByRole('combobox', { name: 'Boekjaar' })).toBeVisible();
 
       // rol (criterium 1, O15): de regel alleen bij lezen; geen schrijfknoppen
       if (rol === 'lezen') await expect(page.getByText('Je kijkt mee (alleen lezen)')).toBeVisible();

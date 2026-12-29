@@ -1,4 +1,4 @@
-// Beheer: routes voor /beheer (statische schermen) en /api/beheer/* (gegevens).
+// Beheer: routes voor /beheer (statische schermen) en /api/beheer/* (gegevens): facturen (facturen-api.js) en boekingen (boekingen-api.js, S2).
 // Brief 2026-11-07-beheer-administratie, S1.
 //
 // De logica krijgt van buitenaf mee (R14):
@@ -8,6 +8,7 @@
 // Zo blijft deze code gelijk, waar hij ook draait.
 import { eigenOrigin } from './toegang.js';
 import { facturenRoute, printRoute } from './facturen-api.js';
+import { boekingenRoute } from './boekingen-api.js';
 
 export const BEVEILIGING = {
   'Cache-Control': 'no-store',
@@ -85,6 +86,8 @@ export async function behandelBeheer(request, { wieIsHet, opslag, assets }) {
         if (!opslag) return json({ fout: 'Opslag nog niet ingesteld' }, 503);
         return json({ boekjaren: await opslag.boekjaren() });
       }
+      const boekingAntwoord = await boekingenRoute(request, route, { wie, opslag, json });
+      if (boekingAntwoord) return boekingAntwoord;
       const factuurAntwoord = await facturenRoute(request, route, { wie, opslag, json });
       if (factuurAntwoord) return factuurAntwoord;
       return json({ fout: 'Niet gevonden' }, 404);

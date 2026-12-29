@@ -66,7 +66,9 @@ test.describe('facturen: tabs en adressen (O1)', () => {
     await expect(page.getByRole('heading', { name: /Factuur 20\d\d-002/ })).toBeVisible();
     // andere tab en terug naar Facturen
     await page.getByRole('tab', { name: 'Boekingen' }).click();
-    await expect(page.getByRole('tabpanel')).toContainText('Hier komen de boekingen');
+    // sinds S2 (brief 2026-11-07-beheer-administratie) staat hier de lijst met boekingen in plaats van de plaatshouder
+    await expect(page.getByRole('tabpanel').getByRole('heading', { level: 2, name: 'Boekingen' })).toBeVisible();
+    await expect(page.getByRole('tabpanel').getByRole('combobox', { name: 'Boekjaar' })).toBeVisible();
     await page.getByRole('tab', { name: 'Facturen' }).click();
     await expect(page).toHaveURL(/#facturen$/);
     await expect(page.getByRole('heading', { name: 'Facturen', level: 2 })).toBeVisible();
