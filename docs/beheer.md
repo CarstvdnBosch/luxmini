@@ -88,7 +88,7 @@ Zonder `BEHEER_DB` geven al deze routes **503** "Opslag nog niet ingesteld" en t
 
 In de tab **Boekingen** houdt Carien haar inkomsten en uitgaven bij, per boekjaar. Saldi per maand (S3), btw per kwartaal (S4), een boekjaar aanmaken of afsluiten (S7), importeren (S5) en exporteren (S6) volgen in eigen pull requests.
 
-> **Let op:** tot S7 live is, kan in het beheerscherm nog geen boekjaar worden aangemaakt. Live toont de tab dan "Er is nog geen boekjaar. Zodra er een boekjaar is, kun je hier je boekingen invoeren." (bij de accountant: "…zie je hier de boekingen."). In de testmodus staan wel verzonnen boekjaren klaar.
+> **Let op:** tot S7 live is (besluit Carst 29 dec.: S7 komt direct na S2), kan in het beheerscherm nog geen boekjaar worden aangemaakt. Live toont de tab dan "Er is nog geen boekjaar. Zodra er een boekjaar is, kun je hier je boekingen invoeren." (bij de accountant: "…zie je hier de boekingen."). In de testmodus staan wel verzonnen boekjaren klaar.
 
 **Zo voer je een boeking in**
 1. Tab **Boekingen** → kies bovenaan het **Boekjaar** (standaard het lopende jaar; nieuwste bovenaan, een afgesloten jaar staat er als "2026 (afgesloten)"). Het gekozen jaar staat in het adres (`#boekingen/2027`) en blijft na herladen staan.
@@ -110,7 +110,7 @@ In release 1 heeft een boeking **één rubriek**; de opslag (tabel `verdeling`) 
 | `GET /api/beheer/boekingen?jaar=<jaar>` | boekingen van een boekjaar, nieuwste eerst, met `afgesloten`; onbekend jaar 404 |
 | `POST /api/beheer/boekingen` | nieuwe boeking (`jaar`, `richting`, `bedrag`, `datum`, `omschrijving`, `rubriek`, `btw_code`, `rekening`, `dagafschrift_nr`); boeking en verdeling in één D1-batch |
 | `GET · PUT /api/beheer/boekingen/<id>` | bekijken; wijzigen met `versie` (verouderd: **409**) |
-| `DELETE /api/beheer/boekingen/<id>?versie=<n>` | verwijderen (verouderd: **409**) |
+| `DELETE /api/beheer/boekingen/<id>?versie=<n>` | verwijderen; `versie` verplicht (ontbreekt: **422**, verouderd: **409**) |
 
 Ongeldige invoer geeft **422** met een melding per veld; een afgesloten boekjaar **403**; zonder `BEHEER_DB` **503** "Opslag nog niet ingesteld". **Migratie:** S2 heeft geen nieuwe migratie nodig (de tabellen staan in `0001_beheer.sql`).
 

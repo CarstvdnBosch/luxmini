@@ -5,7 +5,7 @@
 //   POST   /api/beheer/boekingen                    nieuwe boeking (jaar in de inhoud)
 //   GET    /api/beheer/boekingen/<id>               één boeking
 //   PUT    /api/beheer/boekingen/<id>               wijzigen, met versie (verouderd: 409)
-//   DELETE /api/beheer/boekingen/<id>?versie=<n>    verwijderen (verouderd: 409)
+//   DELETE /api/beheer/boekingen/<id>?versie=<n>    verwijderen; versie verplicht (ontbreekt: 422, verouderd: 409)
 // Een afgesloten boekjaar: 403 op toevoegen, wijzigen en verwijderen (criterium 9). Zonder opslag: 503.
 // Logs bevatten nooit bedragen of omschrijvingen (R13): fouten logt api.js alleen met een code en de route.
 import { leesBody, idUit, versieUit } from './facturen-api.js';
@@ -93,9 +93,10 @@ export async function boekingenRoute(request, route, { wie, opslag, json }) {
 
   if (methode === 'DELETE') {
     if (afgesloten) return json({ fout: MELDING.afgesloten(b.jaar) }, 403);
-    const gevraagd = url.searchParams.get('versie');
-    const versie = gevraagd == null ? null : versieUit(gevraagd);
-    if (gevraagd != null && versie !== b.versie) return json({ fout: MELDING.versie }, 409);
+    // de versie is verplicht, zodat je nooit een boeking verwijdert die intussen is gewijzigd
+    const versie = versieUit(url.searchParams.get('versie'));
+    if (!versie) return json({ fout: 'Niet verwijderd: de versie van de boeking ontbreekt. Laad de boeking opnieuw.', velden: { versie: 'Versie ontbreekt.' } }, 422);
+    if (versie !== b.versie) return json({ fout: MELDING.versie }, 409);
     const uit = await opslag.verwijderBoeking(id, versie);
     if (uit === 'versie') return json({ fout: MELDING.versie }, 409);
     if (uit === 'afgesloten') return json({ fout: MELDING.afgesloten(b.jaar) }, 403);

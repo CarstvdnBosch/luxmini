@@ -34,9 +34,11 @@ const NETWERKFOUT = 'Opslaan lukte niet. Je invoer staat er nog; probeer het opn
 
 // Zichtbare statusmelding onder de paginakop (zoals bij Facturen); role="status" leest hem voor.
 let meldingMeenemen = false;
-function meld(tekst, meenemen = false) {
+/** alleenVoorlezen: geen vak in beeld, wel voorgelezen (bijv. "Boekjaar 2026" bij een ander jaar). */
+function meld(tekst, meenemen = false, alleenVoorlezen = false) {
   if (!statusRegel) return;
   meldingMeenemen = meenemen;
+  statusRegel.classList.toggle('sr-only', alleenVoorlezen);
   statusRegel.textContent = '';
   setTimeout(() => { statusRegel.textContent = tekst; }, 30);
 }
@@ -261,8 +263,8 @@ async function toonLijst(versie, gevraagdJaar) {
     if (nieuw) nieuw.hidden = !schrijfbaar;
     if (afgesloten) inhoud.append(h('p', { class: 'meekijken afgesloten-regel', text: `Boekjaar ${j} is afgesloten. Je kunt het bekijken en exporteren.` }));
     if (!boekingen.length) {
-      inhoud.append(h('div', { class: 'leeg-lijst' }, h('p', { text: `Nog geen boekingen in ${j}.` }),
-        schrijfbaar ? h('a', { class: 'knop', href: '#boeking/nieuw', text: '+ Nieuwe boeking' }) : null));
+      // alleen de zin: "+ Nieuwe boeking" staat al in de paneelkop (O17)
+      inhoud.append(h('div', { class: 'leeg-lijst' }, h('p', { text: `Nog geen boekingen in ${j}.` })));
       return true;
     }
     const perMaand = new Map();
@@ -279,7 +281,7 @@ async function toonLijst(versie, gevraagdJaar) {
     const j = Number(keuze.value);
     gekozenJaar = j;
     if (history.replaceState) history.replaceState(null, '', `#boekingen/${j}`);
-    if (await tekenJaar(j)) meld(`Boekjaar ${j}`);
+    if (await tekenJaar(j)) meld(`Boekjaar ${j}`, false, true);
   });
 
   await tekenJaar(jaar);
@@ -306,7 +308,7 @@ function maandBlok(jm, boekingen, schrijfbaar) {
     const rij = h('tr', {},
       h('td', { class: 'datum', text: toonDatum(b.datum) }),
       h('td', { class: 'oms' }, schrijfbaar ? h('a', { href: `#boeking/${b.id}`, text: b.omschrijving }) : b.omschrijving),
-      h('td', { text: rubriekNaam(b.rubriek) }),
+      h('td', { class: 'rubriek', text: rubriekNaam(b.rubriek).replace(/\//g, '/\u200B') }), // mag na "/" breken, nooit midden in een woord
       h('td', { text: String(b.btw_code) }),
       h('td', { text: rekeningTekst(b.rekening) }),
       h('td', { class: 'n', text: uit ? '' : toonBedrag(b.bedrag_cent) }),

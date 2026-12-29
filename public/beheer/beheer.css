@@ -331,11 +331,14 @@ dl.gegevens dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .boekingen .lijst-tabel th:nth-child(5) { width: 96px; }
 .boekingen .lijst-tabel th:nth-child(6), .boekingen .lijst-tabel th:nth-child(7) { width: 120px; }
 .boekingen .lijst-tabel td { overflow-wrap: break-word; hyphens: auto; }
+.boekingen .lijst-tabel td.rubriek { overflow-wrap: normal; hyphens: manual; } /* breekt alleen tussen woorden en na "/" */
 @media (max-width: 1024px) {
-  .boekingen .lijst-tabel th:nth-child(1) { width: 104px; }
-  .boekingen .lijst-tabel th:nth-child(4) { width: 44px; }
-  .boekingen .lijst-tabel th:nth-child(5) { width: 84px; }
-  .boekingen .lijst-tabel th:nth-child(6), .boekingen .lijst-tabel th:nth-child(7) { width: 108px; }
+  /* Rubriek krijgt een vaste breedte waarin het langste woord (Bedrijfsbenodigdheden) past */
+  .boekingen .lijst-tabel th:nth-child(1) { width: 96px; }
+  .boekingen .lijst-tabel th:nth-child(3) { width: 176px; }
+  .boekingen .lijst-tabel th:nth-child(4) { width: 40px; }
+  .boekingen .lijst-tabel th:nth-child(5) { width: 76px; }
+  .boekingen .lijst-tabel th:nth-child(6), .boekingen .lijst-tabel th:nth-child(7) { width: 100px; }
 }
 .lijst-tabel tbody tr.lees { cursor: default; }
 .lijst-tabel tbody tr.lees:hover td { background: none; }
@@ -357,8 +360,8 @@ dl.gegevens dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .boekingen fieldset.onder-elkaar { margin: 4px 0 0; }
 .btw-regel { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: 8px 0 0; }
 .boeking-form .veld-blok { margin-bottom: 16px; }
-.boeking-form details.inklap { margin-top: 4px; }
-.boeking-form .apart { margin-top: 32px; }
+.boeking-form details.inklap { margin-top: 4px; border-bottom: 0; } /* één lijn eronder: die van .apart of van de vaste balk */
+.boeking-form .apart { margin-top: 56px; }
 
 @media (max-width: 760px) {
   /* eerst kop + knop, direct daaronder Boekjaar (O23) */

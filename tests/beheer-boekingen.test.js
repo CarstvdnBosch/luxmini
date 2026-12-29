@@ -144,6 +144,14 @@ describe('validatie (criterium 3)', () => {
     assert.ok(kijk({ rekening: 'spaarpot' }).fouten.rekening);
     assert.ok(kijk({ richting: 'geleend' }).fouten.richting);
   });
+  test('alleen tekst telt: een object, lijst of getal als omschrijving, datum of bedrag geeft een melding', () => {
+    for (const fout of [{ a: 1 }, ['Verzonnen'], 12, true]) {
+      assert.ok(kijk({ omschrijving: fout }).fouten.omschrijving, `omschrijving ${JSON.stringify(fout)}`);
+      assert.ok(kijk({ datum: fout }).fouten.datum, `datum ${JSON.stringify(fout)}`);
+      assert.ok(kijk({ bedrag: fout }).fouten.bedrag, `bedrag ${JSON.stringify(fout)}`);
+    }
+    assert.ok(kijk({ dagafschrift_nr: { a: 1 } }).boeking.dagafschrift_nr === null);
+  });
   test('omschrijving verplicht, max. 200; dagafschrift-nr optioneel, max. 20', () => {
     assert.ok(kijk({ omschrijving: '   ' }).fouten.omschrijving);
     assert.ok(kijk({ omschrijving: 'x'.repeat(201) }).fouten.omschrijving);
@@ -239,11 +247,17 @@ for (const [naam, maak, skip] of OPSLAGEN) {
       const { opslag, open, db } = maak();
       const b = await nieuw(opslag, open);
       assert.equal((await vraag(opslag, `/api/beheer/boekingen/${b.id}?versie=9`, { methode: 'DELETE' })).status, 409);
+      for (const zonder of ['', '?versie=', '?versie=x']) {
+        const r0 = await jsonVan(await vraag(opslag, `/api/beheer/boekingen/${b.id}${zonder}`, { methode: 'DELETE' }));
+        assert.equal(r0.status, 422, `zonder versie ${zonder}`);
+        assert.ok(r0.data.velden.versie);
+      }
+      assert.ok(await opslag.boeking(b.id), 'zonder versie niet verwijderd');
       const r = await jsonVan(await vraag(opslag, `/api/beheer/boekingen/${b.id}?versie=1`, { methode: 'DELETE' }));
       assert.equal(r.status, 200);
       assert.equal(await opslag.boeking(b.id), null);
       if (db) assert.equal(db.prepare('SELECT count(*) AS n FROM verdeling WHERE boeking_id = ?').get(b.id).n, 0);
-      assert.equal((await vraag(opslag, `/api/beheer/boekingen/${b.id}`, { methode: 'DELETE' })).status, 404);
+      assert.equal((await vraag(opslag, `/api/beheer/boekingen/${b.id}?versie=1`, { methode: 'DELETE' })).status, 404);
       assert.equal((await vraag(opslag, `/api/beheer/boekingen/${b.id}`)).status, 404);
     });
 

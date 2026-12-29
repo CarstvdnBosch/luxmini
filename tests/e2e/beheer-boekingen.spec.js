@@ -93,6 +93,7 @@ test.describe('boekingen: tab en jaarkeuze', () => {
     await keuze.selectOption(String(J - 1));
     await expect(page).toHaveURL(new RegExp(`#boekingen/${J - 1}$`));
     await expect(page.locator('#boeking-status')).toHaveText(`Boekjaar ${J - 1}`);
+    await expect(page.locator('#boeking-status'), 'alleen voorgelezen, geen vak in beeld').toHaveClass(/sr-only/);
     await expect(paneel(page)).toContainText(`Boekjaar ${J - 1} is afgesloten. Je kunt het bekijken en exporteren.`);
     await expect(paneel(page).getByRole('heading', { level: 3 }).first()).toHaveText(`December ${J - 1}`);
     await expect(keuze).toHaveAttribute('data-zelfde', 'ja');
@@ -108,7 +109,8 @@ test.describe('boekingen: tab en jaarkeuze', () => {
     // leeg jaar (O17): de zin en de knop
     await page.getByRole('combobox', { name: 'Boekjaar' }).selectOption(String(J + 1));
     await expect(paneel(page).locator('.leeg-lijst')).toContainText(`Nog geen boekingen in ${J + 1}.`);
-    await expect(paneel(page).locator('.leeg-lijst').getByRole('link', { name: '+ Nieuwe boeking' })).toBeVisible();
+    await expect(paneel(page).locator('.leeg-lijst a')).toHaveCount(0);
+    await expect(paneel(page).locator('.balkje').getByRole('link', { name: '+ Nieuwe boeking' })).toBeVisible();
   });
 
   test('jaarkeuze met het toetsenbord: pijltje wisselt het jaar en de focus blijft op de keuze', async ({ page }, info) => {
@@ -160,6 +162,20 @@ test.describe('boekingen: lijst', () => {
       // de kolommen staan in elke maand op dezelfde plek
       const linkerranden = await paneel(page).locator('table.lijst-tabel').evaluateAll((ts) => ts.map((t) => [...t.querySelectorAll('thead th')].map((th) => Math.round(th.getBoundingClientRect().left)).join(',')));
       expect(new Set(linkerranden).size).toBe(1);
+      // de kolom Rubriek breekt nooit midden in een woord (wel na "/")
+      const gebroken = await paneel(page).locator('td.rubriek').evaluateAll((tds) => tds.filter((td) => {
+        const r = document.createRange();
+        const tekst = td.firstChild;
+        let vorige = null;
+        for (let i = 0; i < tekst.length; i++) {
+          r.setStart(tekst, i); r.setEnd(tekst, i + 1);
+          const top = Math.round(r.getBoundingClientRect().top);
+          if (vorige !== null && top > vorige && !/[\s/\u200B]/.test(tekst.data[i - 1])) return true;
+          vorige = top;
+        }
+        return false;
+      }).map((td) => td.textContent));
+      expect(gebroken, 'rubriek midden in een woord gebroken').toEqual([]);
     }
     expect(await geenHorizontaalScrollen(page)).toBe(true);
   });
@@ -234,6 +250,7 @@ test.describe('boekingen: invoeren', () => {
     await expect(page.locator('.vast .balk-melding')).toBeVisible({ timeout: 1000 });
     expect(Date.now() - voor).toBeLessThan(1500);
     await expect(page.locator('#boeking-status')).toHaveText('Boeking opgeslagen: Verzonnen e2e-stof, € 12,50.');
+    await expect(page.locator('#boeking-status')).not.toHaveClass(/sr-only/);
     await expect(page.locator('#boeking-status')).toHaveAttribute('role', 'status');
     const nog = page.getByRole('button', { name: 'Nog een boeking' });
     await expect(nog).toBeFocused();
@@ -369,6 +386,12 @@ test.describe('boekingen: wijzigen en verwijderen', () => {
     const weg = page.getByRole('button', { name: 'Verwijder boeking' });
     await expect(weg).toBeVisible();
     expect(await weg.evaluate((e) => !!e.closest('.apart') && !e.closest('.vast'))).toBe(true);
+    // 48–64 px ruimte boven het blok; onder "Meer" één lijn (die van het blok)
+    const ruimte = await weg.evaluate((e) => { const a = e.closest('.apart'); const d = a.previousElementSibling; return { marge: parseFloat(getComputedStyle(a).marginTop), onderMeer: getComputedStyle(d).borderBottomWidth, d: d.tagName }; });
+    expect(ruimte.d).toBe('DETAILS');
+    expect(ruimte.marge).toBeGreaterThanOrEqual(48);
+    expect(ruimte.marge).toBeLessThanOrEqual(64);
+    expect(ruimte.onderMeer).toBe('0px');
     await weg.click();
     const dlg = page.getByRole('dialog', { name: 'Boeking verwijderen?' });
     await expect(dlg).toBeVisible();

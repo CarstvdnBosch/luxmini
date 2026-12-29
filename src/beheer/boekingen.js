@@ -34,7 +34,8 @@ export const STANDAARD_BTW = {
 };
 export const standaardBtw = (code) => (Object.prototype.hasOwnProperty.call(STANDAARD_BTW, code) ? STANDAARD_BTW[code] : 0);
 
-const tekst = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v)).replace(/\s+/g, ' ').trim();
+// alleen tekst telt als invoer: een getal, object of lijst als omschrijving of datum geldt als leeg (en geeft dus een melding)
+const tekst = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
 const geheel = (v) => (typeof v === 'number' && Number.isInteger(v) ? v : /^[0-9]{1,6}$/.test(tekst(v)) ? Number(tekst(v)) : null);
 const VB_DATUM = (jaar) => `bijvoorbeeld 12-03-${jaar}`;
 
