@@ -46,7 +46,11 @@ test('beheer: Access-waarden als vars (geen geheimen), ook in previews; rollen n
     assert.equal(typeof vars.BEHEER_ACCESS_AUD, 'string');
     assert.equal(vars.BEHEER_ROLLEN, undefined, 'BEHEER_ROLLEN is een secret, niet in wrangler.jsonc');
     if (vars.BEHEER_ACCESS_TEAM) assert.match(vars.BEHEER_ACCESS_TEAM, /^[a-z0-9-]+\.cloudflareaccess\.com$/);
+    if (vars.BEHEER_ACCESS_AUD) assert.match(vars.BEHEER_ACCESS_AUD, /^[0-9a-f]{64}$/, 'AUD-tag: 64 tekens hex');
   }
+  // Previews nooit achter de echte Access-applicatie (brief 2026-12-29-beheer-access).
+  assert.equal(config.previews.vars.BEHEER_ACCESS_TEAM, '');
+  assert.equal(config.previews.vars.BEHEER_ACCESS_AUD, '');
 });
 
 test('beheer: D1-binding BEHEER_DB alleen met een echte database_id; previews nooit de echte database (R11)', () => {

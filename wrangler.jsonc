@@ -28,9 +28,10 @@
     "AFZENDER": "website@luxmini.nl",
     "ONTVANGER": "info.luxmini@gmail.com",
     // Cloudflare Access voor /beheer (geen geheimen). Zolang deze leeg zijn, geeft beheer altijd 403.
-    // Carst vult in: team-domein "<team>.cloudflareaccess.com" en de AUD-tag van de Access-applicatie.
-    "BEHEER_ACCESS_TEAM": "",
-    "BEHEER_ACCESS_AUD": "",
+    // Team-domein en AUD-tag van de Access-applicatie "luxmini.nl" (Carst, 29 dec. 2026; brief 2026-12-29-beheer-access).
+    // De AUD is geen geheim (hij staat in elk inlogtoken). In previews blijven beide leeg, dus daar altijd 403.
+    "BEHEER_ACCESS_TEAM": "black-violet-6e2a.cloudflareaccess.com",
+    "BEHEER_ACCESS_AUD": "d2079931d1ad89fa41e7936ea83fbe695ec157297064675fea61233a9dbceb31",
     // Turnstile (brief 2026-11-14-formulier-botbescherming, docs/formulier-beveiliging.md): de site key is publiek en staat
     // ook als data-sitekey in public/contact.html (een test bewaakt dat ze gelijk zijn). Leeg = Turnstile uit.
     // Het secret heet TURNSTILE_SECRET en is een Worker-secret dat Carst zelf instelt: NOOIT hier of ergens in de repo.

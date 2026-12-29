@@ -20,7 +20,7 @@ Korte handleiding bij de brief `docs/wijzigingen/2026-11-07-beheer-administratie
 
 | Situatie | Gevolg |
 |---|---|
-| `BEHEER_ACCESS_TEAM` of `BEHEER_ACCESS_AUD` leeg (zo staat het nu in `wrangler.jsonc`) | Beheer geeft **altijd 403**, ook op previews en op workers.dev. De publieke site en het formulier werken gewoon. |
+| `BEHEER_ACCESS_TEAM` of `BEHEER_ACCESS_AUD` leeg (zo staat het in `previews.vars`; in productie ingevuld sinds 29 dec. 2026) | Beheer geeft **altijd 403**, ook op previews en op workers.dev. De publieke site en het formulier werken gewoon. |
 | Team en AUD ingevuld, geldige inlog, maar geen `BEHEER_DB` | `/beheer` en `/api/beheer/ik` werken; routes die opslag nodig hebben geven **503** "Opslag nog niet ingesteld". |
 | Alles ingevuld | Beheer werkt. |
 
@@ -95,10 +95,10 @@ Claude heeft geen Cloudflare-token. Deze stappen doe jij in het Cloudflare-dashb
    npx wrangler d1 migrations apply luxmini-beheer --remote
    ```
    Of laat Workers Builds dit doen (V7).
-3. **Cloudflare Access instellen** (Zero Trust, Free).
+3. **Cloudflare Access instellen** (Zero Trust, Free). Gedaan (29 dec. 2026): team `black-violet-6e2a`, applicatie "luxmini.nl" voor `/beheer` en `/api/beheer` op `luxmini.nl` en `www.luxmini.nl`, beleid "Carien en Carst"; team-domein en AUD staan in `wrangler.jsonc` (brief 2026-12-29-beheer-access). Het workers.dev-adres staat niet in de applicatie: daar komt geen inlogtoken mee, dus beheer geeft daar altijd 403.
    - Maak een team aan. Inlogmethode: **One-time PIN** (code per mail).
-   - Maak een self-hosted applicatie voor de paden `/beheer`, `/beheer/*` en `/api/beheer/*`, op `luxmini.nl`, `www.luxmini.nl` en het workers.dev-adres van `luxmini`.
-   - Beleid: "Allow" voor de drie e-mailadressen.
+   - Maak een self-hosted applicatie voor de paden `/beheer` en `/api/beheer` (subpaden vallen eronder), op `luxmini.nl` en `www.luxmini.nl`.
+   - Beleid: "Allow" voor dezelfde e-mailadressen als in `BEHEER_ROLLEN`.
    - Geef het **team-domein** (`<team>.cloudflareaccess.com`) en de **AUD-tag** van de applicatie door. De bouwer zet ze in `wrangler.jsonc` bij `vars` → `BEHEER_ACCESS_TEAM` en `BEHEER_ACCESS_AUD`. Voor previews blijven ze leeg, tenzij V6 anders beslist.
 4. **Secret `BEHEER_ROLLEN` zetten.** Ga naar Workers & Pages → luxmini → Settings → Variables and Secrets → Add. Kies type **Secret** (niet "Text": een gewone variabele wordt bij de volgende deploy overschreven). Naam: `BEHEER_ROLLEN`. Waarde (vul de echte adressen alleen in het dashboard in):
    ```
