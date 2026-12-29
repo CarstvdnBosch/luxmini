@@ -1,5 +1,6 @@
 // Beheer S1 in testmodus (scripts/serveer.mjs, header x-testrol): eerste scherm, rollen, headers en veiligheid.
 // Brief 2026-11-07-beheer-administratie: S1 criteria 1–5 en 9, O1, O4, O15, O22, R7–R10, R16.
+// Sinds brief 2026-12-28-beheer-factuur (O1) is Facturen de eerste en standaardtab; de schermen van Facturen staan in beheer-factuur.spec.js.
 // De axe-toets van deze schermen staat in beheer-toegankelijkheid.spec.js.
 import { readFile, readdir } from 'node:fs/promises';
 import { test, expect, wachtOpRust } from './hulp.js';
@@ -8,7 +9,7 @@ const ROLLEN = [
   { rol: 'schrijven', email: 'schrijver@voorbeeld.test' },
   { rol: 'lezen', email: 'meekijker@voorbeeld.test' },
 ];
-const TABS = ['Boekingen', 'Overzicht', 'Exporteren'];
+const TABS = ['Facturen', 'Boekingen', 'Overzicht', 'Exporteren'];
 
 for (const { rol, email } of ROLLEN) {
   test.describe(`beheer, rol ${rol}`, () => {
@@ -31,15 +32,17 @@ for (const { rol, email } of ROLLEN) {
       // criterium 2: Uitloggen gaat naar Access
       await expect(page.getByRole('link', { name: 'Uitloggen' })).toHaveAttribute('href', '/cdn-cgi/access/logout');
 
-      // tabs (O4): drie, op één regel, min. 44 px hoog, Boekingen actief
+      // tabs (O4; factuurbrief O1): vier, op één regel, min. 44 px hoog, Facturen actief
       const tabs = page.getByRole('tab');
       await expect(tabs).toHaveText(TABS);
       const vakken = await tabs.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), h: r.height, right: r.right }; }));
       const breedte = await page.evaluate(() => document.documentElement.clientWidth);
       expect(new Set(vakken.map((v) => v.top)).size, 'tabs op één regel').toBe(1);
       for (const v of vakken) { expect(v.h, 'tab min. 44 px hoog').toBeGreaterThanOrEqual(44); expect(v.right).toBeLessThanOrEqual(breedte); }
-      await expect(page.getByRole('tab', { name: 'Boekingen' })).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByRole('tab', { name: 'Facturen' })).toHaveAttribute('aria-selected', 'true');
       await expect(page.getByRole('tabpanel')).toHaveCount(1);
+      await expect(page.getByRole('tabpanel').getByRole('heading', { level: 2, name: 'Facturen' })).toBeVisible();
+      await page.getByRole('tab', { name: 'Boekingen' }).click();
       await expect(page.getByRole('tabpanel')).toContainText('Hier komen de boekingen');
 
       // rol (criterium 1, O15): de regel alleen bij lezen; geen schrijfknoppen
@@ -67,10 +70,12 @@ for (const { rol, email } of ROLLEN) {
       await expect(page.getByRole('tab', { name: 'Exporteren' })).toBeFocused();
       await expect(page.getByRole('tab', { name: 'Exporteren' })).toHaveAttribute('aria-selected', 'true');
       await page.keyboard.press('ArrowRight');
-      await expect(page.getByRole('tab', { name: 'Boekingen' })).toBeFocused();
+      await expect(page.getByRole('tab', { name: 'Facturen' })).toBeFocused();
       await page.keyboard.press('End');
       await expect(page.getByRole('tab', { name: 'Exporteren' })).toBeFocused();
       await page.keyboard.press('Home');
+      await expect(page.getByRole('tab', { name: 'Facturen' })).toBeFocused();
+      await page.keyboard.press('ArrowRight');
       await expect(page.getByRole('tab', { name: 'Boekingen' })).toBeFocused();
       // focus zichtbaar (O22): 2 px inkt
       const rand = await page.getByRole('tab', { name: 'Boekingen' }).evaluate((e) => { const s = getComputedStyle(e); return [s.outlineStyle, s.outlineWidth, s.outlineColor]; });

@@ -1,0 +1,127 @@
+/* LUX mini — printweergave van een factuur (luxmini.nl/beheer/print/<id>; brief 2026-12-28-beheer-factuur,
+   Ontwerprichting 4 en 5, O14–O18). Op papier: A4, alleen inkt op wit, dunne lijnen, één terracotta lijn onder de kop.
+   Op een telefoon (scherm tot 760 px) volgt het blad de schermbreedte met tekst van 16 px; de print blijft altijd A4.
+   De kleuren zijn dezelfde waarden als in assets/css/style.css. */
+@font-face { font-family: 'Libre Caslon Display'; src: url('/assets/fonts/libre-caslon-display-400.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Source Sans 3'; src: url('/assets/fonts/source-sans-3-var.woff2') format('woff2'); font-weight: 400 700; font-style: normal; font-display: swap; }
+
+:root {
+  --terracotta: #BC8565;
+  --grijsblauw: #E0E6E7;
+  --wit: #FFFFFF;
+  --inkt: #202020;
+  --lijn: color-mix(in srgb, var(--inkt) 30%, var(--wit));
+  --display: 'Libre Caslon Display', Georgia, 'Times New Roman', serif;
+  --sans: 'Source Sans 3', 'Source Sans Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+@page { size: A4; margin: 16mm 18mm 18mm; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; background: var(--grijsblauw); }
+body { margin: 0; font-family: var(--sans); color: var(--inkt); font-size: 10pt; line-height: 1.35; font-variant-numeric: tabular-nums; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--inkt); outline-offset: 2px; }
+.blad:focus { outline: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: absolute; left: -999px; top: 8px; z-index: 5; display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; background: var(--wit); padding: 10px 16px; font-size: 16px; }
+.skip:focus { left: 8px; }
+
+/* ---------- Boven het blad (alleen op het scherm) ---------- */
+.scherm.boven { max-width: 210mm; margin: 0 auto; padding: 16px 16px 0; font-size: 16px; }
+.scherm-rij { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.terug { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; box-sizing: border-box; font-weight: 600; font-size: 16px; text-underline-offset: 4px; }
+.knop-hoofd {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 20px;
+  font: 600 16px var(--sans); color: var(--inkt); background: var(--terracotta); border: 1px solid var(--terracotta); cursor: pointer;
+}
+.hulp { margin: 0; font-size: 16px; line-height: 1.4; }
+
+/* ---------- Het blad ---------- */
+.blad { display: block; max-width: 210mm; min-height: 297mm; margin: 16px auto 32px; background: var(--wit); padding: 16mm 18mm 18mm; }
+.blad.fout { min-height: 0; font-size: 16px; }
+.blad.fout h1 { font-family: var(--display); font-weight: 400; font-size: 28px; margin: 0 0 12px; }
+
+.fkop { display: flex; justify-content: space-between; align-items: flex-start; gap: 8mm; padding-bottom: 4mm; border-bottom: 0.75pt solid var(--terracotta); }
+.fkop img { width: 32mm; max-width: 32mm; height: auto; display: block; }
+.fkop .soort { text-align: right; }
+.fkop h1 { font-family: var(--display); font-weight: 400; font-size: 26pt; line-height: 1; margin: 0 0 2mm; letter-spacing: .01em; }
+.fkop .nr { font-size: 12pt; font-weight: 700; margin: 0; }
+.credit-ref { margin: 1mm 0 0; font-size: 10pt; }
+.concept { border: 1.5pt solid var(--inkt); padding: 2mm 4mm; font-weight: 700; font-size: 11pt; margin: 5mm 0 0; text-align: center; letter-spacing: .04em; }
+
+.partijen { display: grid; grid-template-columns: 1fr 1fr .9fr; gap: 8mm; margin-top: 4mm; }
+.partijen h2, .blok h2, .kopje { font-size: 8pt; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; margin: 0 0 1.5mm; }
+.partijen h2.sub { margin-top: 3mm; }
+.partijen p { margin: 0; overflow-wrap: anywhere; }
+dl.feiten { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: .6mm 4mm; }
+dl.feiten dd { margin: 0; text-align: right; font-weight: 600; white-space: nowrap; }
+
+.titel { margin: 4mm 0 2mm; font-family: var(--display); font-weight: 400; font-size: 14pt; overflow-wrap: anywhere; }
+.partijen + .regels { margin-top: 8mm; }
+
+table { width: 100%; border-collapse: collapse; }
+.regels thead { display: table-header-group; }
+.regels thead th { font-size: 8pt; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; text-align: left; padding: 0 0 2mm; border-bottom: 0.75pt solid var(--inkt); }
+.regels tbody td { padding: 1mm 0; border-bottom: 0.5pt solid var(--lijn); vertical-align: top; }
+.regels tr { break-inside: avoid; page-break-inside: avoid; }
+.regels td.oms { overflow-wrap: anywhere; white-space: pre-line; }
+.regels th.n, .regels td.n { text-align: right; white-space: nowrap; padding-left: 2.5mm; }
+.regels thead th.kol { letter-spacing: .05em; }
+.regels th.n:last-child, .regels td.n:last-child { padding-left: 3.5mm; } /* 1 mm extra tussen btw en totaal */
+.regel-detail { display: none; }
+
+.slot { display: grid; grid-template-columns: 1fr 80mm; gap: 10mm; margin-top: 3mm; break-inside: avoid; page-break-inside: avoid; align-items: start; }
+.slot.zonder-betalen { grid-template-columns: 1fr; justify-items: end; }
+.slot.zonder-betalen .tot-kolom { width: 80mm; }
+.totalen th, .totalen td { padding: 1mm 0; font-weight: 400; text-align: left; border: 0; }
+.totalen td { text-align: right; white-space: nowrap; padding-left: 4mm; }
+.totalen tr.som th, .totalen tr.som td { border-top: 0.75pt solid var(--inkt); padding-top: 2mm; font-weight: 700; font-size: 11pt; }
+.totalen tr.open th, .totalen tr.open td { border-top: 1.5pt solid var(--inkt); border-bottom: 1.5pt solid var(--inkt); padding: 2mm 0; font-weight: 700; font-size: 12pt; }
+.totalen tr.open td { padding-left: 4mm; }
+.reden { margin: 3mm 0 0; font-size: 10pt; overflow-wrap: anywhere; }
+.reden .kopje { display: block; }
+
+.blok p { margin: 0 0 1mm; }
+.blok dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: .6mm 4mm; }
+.blok dt { white-space: nowrap; }
+.blok dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.blok dt.link-kop { grid-column: 1 / -1; }
+.blok dd.link { grid-column: 1 / -1; font-weight: 400; word-break: break-all; margin-top: -.4mm; line-height: 1.25; }
+.leeg { font-weight: 400; font-style: italic; }
+.betaalzin { margin-top: 3mm !important; }
+.onder { margin-top: 3mm; max-width: 120mm; break-inside: avoid; page-break-inside: avoid; }
+.opm { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.25; }
+
+/* ---------- Op een telefoon: het blad volgt het scherm (O18) ---------- */
+@media screen and (max-width: 760px) {
+  html { background: var(--wit); }
+  body { font-size: 16px; line-height: 1.5; }
+  .scherm.boven { padding: 12px min(32px, 8.2vw) 0; }
+  .scherm-rij { justify-content: flex-start; }
+  .blad { min-height: 0; margin: 16px 0 32px; padding: 0 min(32px, 8.2vw); border-top: 1px solid var(--grijsblauw); padding-top: 20px; }
+  .fkop { gap: 16px; }
+  .fkop img { width: 96px; }
+  .fkop h1 { font-size: 30px; }
+  .fkop .nr, .credit-ref, .concept { font-size: 16px; }
+  .partijen { grid-template-columns: 1fr; gap: 16px; margin-top: 20px; }
+  .partijen h2, .blok h2, .kopje, .regels thead th { font-size: 16px; letter-spacing: .06em; }
+  .titel { font-size: 22px; margin: 24px 0 8px; }
+  .regels .kol { display: none; }
+  .regels tbody td { padding: 10px 0; }
+  .regel-detail { display: block; margin-top: 2px; white-space: nowrap; }
+  .slot { display: flex; flex-direction: column; gap: 24px; margin-top: 24px; }
+  .slot.zonder-betalen .tot-kolom, .tot-kolom { width: 100%; }
+  .totalen tr.som th, .totalen tr.som td, .totalen tr.open th, .totalen tr.open td, .reden { font-size: 16px; }
+  .totalen th, .totalen td { padding: 4px 0; }
+  .onder { max-width: none; margin-top: 24px; }
+  .opm, .blok dd.link { line-height: 1.5; }
+}
+
+/* ---------- Papier ---------- */
+@media print {
+  html { background: var(--wit); }
+  body { font-size: 10pt; }
+  .scherm, .skip { display: none !important; }
+  .blad { max-width: none; width: auto; min-height: 0; margin: 0; padding: 0; }
+}

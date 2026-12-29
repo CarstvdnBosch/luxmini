@@ -8,6 +8,7 @@
   <link rel="icon" href="/assets/img/logo-luxmini.png">
   <link rel="stylesheet" href="/beheer/beheer.css">
   <script src="/beheer/beheer.js" defer></script>
+  <script src="/beheer/facturen.js" type="module"></script>
 </head>
 <body>
   <a class="skip" href="#inhoud">Naar de inhoud</a>
@@ -26,13 +27,22 @@
     <p class="melding" id="melding" role="alert" hidden></p>
     <noscript><p class="melding">Zet JavaScript aan om de administratie te gebruiken.</p></noscript>
 
+    <p class="status-melding" id="factuur-status" role="status" aria-live="polite"></p>
+
     <div class="tabs" role="tablist" aria-label="Onderdelen van de administratie">
-      <button class="tab" type="button" role="tab" id="tab-boekingen" aria-controls="paneel-boekingen" aria-selected="true">Boekingen</button>
+      <button class="tab" type="button" role="tab" id="tab-facturen" aria-controls="paneel-facturen" aria-selected="true">Facturen</button>
+      <button class="tab" type="button" role="tab" id="tab-boekingen" aria-controls="paneel-boekingen" aria-selected="false" tabindex="-1">Boekingen</button>
       <button class="tab" type="button" role="tab" id="tab-overzicht" aria-controls="paneel-overzicht" aria-selected="false" tabindex="-1">Overzicht</button>
       <button class="tab" type="button" role="tab" id="tab-exporteren" aria-controls="paneel-exporteren" aria-selected="false" tabindex="-1">Exporteren</button>
     </div>
 
-    <section class="paneel" role="tabpanel" id="paneel-boekingen" aria-labelledby="tab-boekingen" tabindex="0">
+    <section class="paneel" role="tabpanel" id="paneel-facturen" aria-labelledby="tab-facturen" tabindex="0">
+      <div id="facturen-app" class="facturen">
+        <h2 class="paneel-kop">Facturen</h2>
+        <p>De facturen worden geladen…</p>
+      </div>
+    </section>
+    <section class="paneel" role="tabpanel" id="paneel-boekingen" aria-labelledby="tab-boekingen" tabindex="0" hidden>
       <h2 class="paneel-kop">Boekingen</h2>
       <p>Hier komen de boekingen, per maand.</p>
     </section>

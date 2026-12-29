@@ -8,6 +8,12 @@
 // maar met een nep-verificatie met vaste rol en een opslag in het geheugen met verzonnen gegevens.
 //   rol per verzoek:      header  x-testrol: schrijven | lezen | geen   (geen = niet ingelogd → 403)
 //   rol voor de server:   BEHEER_TESTROL=lezen node scripts/serveer.mjs   (standaard: schrijven)
+//   opslag per verzoek:   header  x-testopslag: geen | leeg | zonder-instellingen
+//                         geen = opslag null (zoals zonder BEHEER_DB → 503); leeg = geen klanten en facturen;
+//                         zonder-instellingen = btw-id, IBAN en tenaamstelling nog leeg. Zonder header: verzonnen testgegevens
+//                         (scripts/beheer-testopslag.mjs: vier klanten, ingevulde testinstellingen, één concept, twee definitieve facturen).
+//   eigen opslag:         header  x-testsessie: <naam>   elke naam krijgt een eigen, verse opslag in het geheugen, zodat tests
+//                         die facturen maken elkaar niet storen (brief 2026-12-28-beheer-factuur, criterium 19).
 //
 // TESTMODUS FORMULIER (alleen hier, nooit in src/ of wrangler.jsonc; brief 2026-11-11-formulier-foutmelding):
 // POST /api/contact gaat door de echte afhandeling (verwerkContact uit src/contact.js, met echte 303-doorverwijzingen),
@@ -36,6 +42,7 @@ import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { behandelBeheer, isBeheerPad } from '../src/beheer/api.js';
 import { verwerkContact } from '../src/contact.js';
 import { bouwMail } from '../src/formulier.js';
+import { maakTestOpslag } from './beheer-testopslag.mjs';
 
 const ROOT = fileURLToPath(new URL('../public/', import.meta.url));
 const POORT = Number(process.argv[2] || process.env.POORT || 4173);
@@ -69,9 +76,17 @@ function headersVoor(pad) {
 const TESTROL = process.env.BEHEER_TESTROL || 'schrijven';
 // Verzonnen testgegevens (R1): geen echte adressen of bedragen.
 const TESTGEBRUIKERS = { schrijven: 'schrijver@voorbeeld.test', lezen: 'meekijker@voorbeeld.test' };
-const testOpslag = {
-  boekjaren: async () => [{ jaar: 2026, afgesloten: false }],
-};
+const testOpslagen = new Map(); // "<sessie>|<soort>" → opslag in het geheugen
+function testOpslagVoor(request) {
+  const soort = request.headers.get('x-testopslag') || 'gewoon';
+  if (soort === 'geen') return null;
+  const sleutel = `${(request.headers.get('x-testsessie') || '').slice(0, 80)}|${soort}`;
+  if (!testOpslagen.has(sleutel)) {
+    if (testOpslagen.size > 500) testOpslagen.clear(); // nooit onbeperkt groeien
+    testOpslagen.set(sleutel, maakTestOpslag({ leeg: soort === 'leeg', zonderInstellingen: soort === 'zonder-instellingen' }));
+  }
+  return testOpslagen.get(sleutel);
+}
 async function nepIdentiteit(request) {
   const rol = request.headers.get('x-testrol') || TESTROL;
   return TESTGEBRUIKERS[rol] ? { email: TESTGEBRUIKERS[rol], rol } : null;
@@ -106,7 +121,7 @@ async function stuurTerug(res, antwoord, methode) {
 }
 async function beheerVerzoek(req, res) {
   const request = await alsRequest(req);
-  const antwoord = await behandelBeheer(request, { wieIsHet: nepIdentiteit, opslag: testOpslag, assets: testAssets });
+  const antwoord = await behandelBeheer(request, { wieIsHet: nepIdentiteit, opslag: testOpslagVoor(request), assets: testAssets });
   await stuurTerug(res, antwoord, request.method);
 }
 

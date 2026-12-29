@@ -1,0 +1,178 @@
+// TESTMODUS BEHEER (alleen in scripts/, nooit in src/ of op Cloudflare): opslag in het geheugen met verzonnen gegevens.
+// Zelfde functies en uitkomsten als maakD1Opslag (src/beheer/opslag.js), zodat scripts/serveer.mjs en de unit-tests
+// door precies dezelfde beheerlogica gaan. Elke schrijfactie gebeurt in één stap zonder await ertussen, zoals een D1-batch:
+// zo kan "definitief maken" ook hier nooit twee keer hetzelfde nummer geven (brief 2026-12-28-beheer-factuur, criterium 3).
+//
+// Alle gegevens zijn verzonnen (criterium 18): adressen op voorbeeld.test, IBAN alleen NL00TEST0000000000, btw-id NL000000000B00.
+
+const kloon = (v) => JSON.parse(JSON.stringify(v));
+const nu = () => new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+const vandaag = () => new Date().toISOString().slice(0, 10);
+const plus = (iso, d) => { const [j, m, dag] = iso.split('-').map(Number); return new Date(Date.UTC(j, m - 1, dag + d)).toISOString().slice(0, 10); };
+
+export const TEST_INSTELLINGEN = {
+  bedrijfsnaam: 'LUX mini', straat: 'Sperwerstraat 10', postcode: '6035 GH', plaats: 'Ospel', land: 'Nederland',
+  email: 'facturen@voorbeeld.test', telefoon: '06 – 43 79 16 18', kvk: '78234654',
+  btw_id: 'NL000000000B00', iban: 'NL00TEST0000000000', tenaamstelling: 'Test Tenaamstelling', betaaltermijn_dagen: 30,
+};
+const LEGE_INSTELLINGEN = { ...TEST_INSTELLINGEN, email: '', btw_id: '', iban: '', tenaamstelling: '' };
+
+const KLANT_LEEG = { email: '', telefoon: '', straat: '', postcode: '', plaats: '', land: 'Nederland', verzend_straat: '', verzend_postcode: '', verzend_plaats: '', verzend_land: '' };
+export const TEST_KLANTEN = [
+  { naam: 'Testklant Jansen', straat: 'Teststraat 1', postcode: '1234 AB', plaats: 'Voorbeelddorp', email: 'jansen@voorbeeld.test' },
+  { naam: 'Testklant Bakker', straat: 'Proefweg 22', postcode: '2345 BC', plaats: 'Teststad', telefoon: '06 – 00 00 00 01',
+    verzend_straat: 'Andere Proefweg 5', verzend_postcode: '3456 CD', verzend_plaats: 'Verzenddorp', verzend_land: 'Nederland' },
+  { naam: 'Testklant Smit', straat: 'Voorbeeldlaan 3', postcode: '4567 DE', plaats: 'Nergenshuizen', email: 'smit@voorbeeld.test' },
+  { naam: 'Testklant de Vries', straat: 'Fictiefplein 8', postcode: '5678 EF', plaats: 'Verzinstad' },
+].map((k) => ({ ...KLANT_LEEG, ...k }));
+
+const KLANT_VELDEN = ['naam', 'straat', 'postcode', 'plaats', 'land', 'email', 'telefoon', 'verzend_straat', 'verzend_postcode', 'verzend_plaats', 'verzend_land'];
+const kopieKlant = (k) => Object.fromEntries(KLANT_VELDEN.map((v) => [v, k[v] || '']));
+
+/**
+ * @param {{ leeg?: boolean, zonderInstellingen?: boolean }} opties
+ *   leeg: geen klanten en facturen (voor de unit-tests van de nummering en de lege lijst)
+ *   zonderInstellingen: btw-id, IBAN en tenaamstelling nog niet ingevuld
+ */
+export function maakTestOpslag({ leeg = false, zonderInstellingen = false } = {}) {
+  let instellingen = { ...(zonderInstellingen ? LEGE_INSTELLINGEN : TEST_INSTELLINGEN), gewijzigd_door: '', gewijzigd_op: '' };
+  const klanten = new Map();
+  const facturen = new Map();
+  const tellers = new Map();
+  let klantId = 0;
+  let factuurId = 0;
+
+  const nieuweKlantNu = (k, wie) => {
+    const id = ++klantId;
+    klanten.set(id, { ...KLANT_LEEG, ...kloon(k), id, versie: 1, aangemaakt_door: wie, aangemaakt_op: nu() });
+    return id;
+  };
+  const leegFactuur = () => ({
+    status: 'concept', soort: 'factuur', nummer: null, nummer_jaar: null, volgnummer: null, credit_bij_id: null, credit_bij_nummer: null,
+    klant_id: null, titel: '', uitgiftedatum: '', vervaldatum: '', leverdatum: '', opmerkingen: '', reden_nul: '', betaallink: '',
+    al_betaald_cent: 0, betaald_op: '', betaling_door: '', betaling_vastgelegd_op: '', klant_kopie: null, bedrijf_kopie: null,
+    boeking_id: null, versie: 1, aangemaakt_door: '', aangemaakt_op: nu(), gewijzigd_door: '', gewijzigd_op: '', definitief_door: '', definitief_op: '', regels: [],
+  });
+  const nieuweFactuurNu = (f, wie) => {
+    const id = ++factuurId;
+    facturen.set(id, { ...leegFactuur(), ...kloon(f), id, versie: 1, aangemaakt_door: wie, aangemaakt_op: nu() });
+    return id;
+  };
+  const definitiefNu = (id, versie, { jaar, klant_kopie, bedrijf_kopie }, wie) => {
+    const f = facturen.get(id);
+    if (!f) return { uitkomst: 'niet-gevonden' };
+    if (f.status === 'definitief') return { uitkomst: 'definitief' };
+    if (f.versie !== versie) return { uitkomst: 'versie' };
+    const volg = (tellers.get(jaar) || 0) + 1;
+    const nummer = `${jaar}-${String(volg).padStart(3, '0')}`;
+    for (const ander of facturen.values()) if (ander.nummer === nummer) throw new Error('UNIQUE constraint failed: facturen.nummer');
+    tellers.set(jaar, volg);
+    Object.assign(f, { status: 'definitief', nummer, nummer_jaar: jaar, volgnummer: volg, klant_kopie: kloon(klant_kopie), bedrijf_kopie: kloon(bedrijf_kopie),
+      definitief_door: wie, definitief_op: nu(), gewijzigd_door: wie, gewijzigd_op: nu(), versie: f.versie + 1 });
+    return { uitkomst: 'ok', nummer };
+  };
+
+  if (!leeg) {
+    const wie = 'schrijver@voorbeeld.test';
+    const ids = TEST_KLANTEN.map((k) => nieuweKlantNu(k, wie));
+    const bedrijf = { ...TEST_INSTELLINGEN };
+    const d = vandaag();
+    // 1: definitief en betaald (één box)
+    const een = nieuweFactuurNu({ klant_id: ids[2], titel: 'Kraamcadeau', uitgiftedatum: plus(d, -40), vervaldatum: plus(d, -10),
+      regels: [{ omschrijving: 'Kraamcadeaubox € 80 (knuffel, swaddle, broekje, sjaaltje, shirtje, douchehandschoen, bijtring of speenkoord), thema Giraf, kledingmaat 56', aantal: 1, prijs_cent: 8000, tarief: 21 }] }, wie);
+    definitiefNu(een, 1, { jaar: Number(plus(d, -40).slice(0, 4)), klant_kopie: kopieKlant(TEST_KLANTEN[2]), bedrijf_kopie: bedrijf }, wie);
+    Object.assign(facturen.get(een), { al_betaald_cent: 8000, betaald_op: plus(d, -38), betaling_door: wie, betaling_vastgelegd_op: nu() });
+    // 2: definitief, open, met 9 % en korting, deels betaald, apart verzendadres; acht regels (passen op één A4)
+    const twee = nieuweFactuurNu({ klant_id: ids[1], titel: 'Kraamcadeau voor baby Test', uitgiftedatum: plus(d, -5), vervaldatum: plus(d, 25), leverdatum: plus(d, 2),
+      opmerkingen: 'Testopmerking: de box wordt binnen 7 werkdagen verzonden.', betaallink: 'https://betalen.voorbeeld.test/LUX-test-002', al_betaald_cent: 10000,
+      regels: [
+        { omschrijving: 'Kraamcadeaubox € 65 (knuffel, swaddle, broekje, sjaaltje, shirtje, douchehandschoen), thema Vos, kledingmaat 56', aantal: 1, prijs_cent: 6500, tarief: 21 },
+        { omschrijving: 'Testproduct bijtring', aantal: 1, prijs_cent: 1250, tarief: 21 },
+        { omschrijving: 'Testproduct speenkoord', aantal: 2, prijs_cent: 995, tarief: 21 },
+        { omschrijving: 'Testproduct prematuurpakje', aantal: 1, prijs_cent: 3900, tarief: 21 },
+        { omschrijving: 'Testproduct babynest', aantal: 1, prijs_cent: 10500, tarief: 21 },
+        { omschrijving: 'Verzendkosten', aantal: 1, prijs_cent: 695, tarief: 21 },
+        { omschrijving: 'Testproduct tegen 9 %', aantal: 1, prijs_cent: 1090, tarief: 9 },
+        { omschrijving: 'Korting', aantal: 1, prijs_cent: -500, tarief: 21 },
+      ] }, wie);
+    definitiefNu(twee, 1, { jaar: Number(plus(d, -5).slice(0, 4)), klant_kopie: kopieKlant(TEST_KLANTEN[1]), bedrijf_kopie: bedrijf }, wie);
+    Object.assign(facturen.get(twee), { betaald_op: plus(d, -5), betaling_door: wie, betaling_vastgelegd_op: nu() });
+    // 3: concept
+    nieuweFactuurNu({ klant_id: ids[3], uitgiftedatum: d, vervaldatum: plus(d, 30),
+      regels: [{ omschrijving: 'Kraamcadeaubox € 50 (knuffel, swaddle, broekje, sjaaltje), thema Tulp', aantal: 1, prijs_cent: 5000, tarief: 21 }] }, wie);
+  }
+
+  const lijstRij = (f) => {
+    const k = f.klant_kopie || klanten.get(f.klant_id) || {};
+    const credit = [...facturen.values()].find((c) => c.credit_bij_id === f.id);
+    return {
+      id: f.id, status: f.status, soort: f.soort, nummer: f.nummer, uitgiftedatum: f.uitgiftedatum, vervaldatum: f.vervaldatum, al_betaald_cent: f.al_betaald_cent,
+      credit_bij_id: f.credit_bij_id, credit_bij_nummer: f.credit_bij_nummer, klant_naam: k.naam || '', klant_plaats: k.plaats || '',
+      totaal: f.regels.reduce((s, r) => s + r.aantal * r.prijs_cent, 0), credit_id: credit ? credit.id : null,
+    };
+  };
+
+  return {
+    async boekjaren() { return [{ jaar: 2026, afgesloten: false }]; },
+
+    async instellingen() { return kloon(instellingen); },
+    async bewaarInstellingen(i, wie) { instellingen = { ...instellingen, ...kloon(i), gewijzigd_door: wie, gewijzigd_op: nu() }; },
+    async heeftDefinitief() { return [...facturen.values()].some((f) => f.status === 'definitief'); },
+
+    async klanten() {
+      return [...klanten.values()].sort((a, b) => a.naam.localeCompare(b.naam, 'nl') || a.id - b.id).map((k) => kloon(k));
+    },
+    async klant(id) { const k = klanten.get(Number(id)); return k ? kloon(k) : null; },
+    async nieuweKlant(k, wie) { return nieuweKlantNu(k, wie); },
+    async wijzigKlant(id, k, wie) {
+      const oud = klanten.get(Number(id));
+      if (!oud) return 'niet-gevonden';
+      klanten.set(oud.id, { ...oud, ...kloon(k), id: oud.id, versie: oud.versie + 1, gewijzigd_door: wie, gewijzigd_op: nu() });
+      return 'ok';
+    },
+    async verwijderKlant(id) {
+      if (!klanten.has(Number(id))) return 'niet-gevonden';
+      if ([...facturen.values()].some((f) => f.klant_id === Number(id))) return 'in-gebruik';
+      klanten.delete(Number(id));
+      return 'ok';
+    },
+
+    async facturen() {
+      return [...facturen.values()]
+        .sort((a, b) => (b.uitgiftedatum || b.aangemaakt_op.slice(0, 10)).localeCompare(a.uitgiftedatum || a.aangemaakt_op.slice(0, 10)) || b.id - a.id)
+        .map(lijstRij);
+    },
+    async factuur(id) {
+      const f = facturen.get(Number(id));
+      if (!f) return null;
+      const credit = [...facturen.values()].find((c) => c.credit_bij_id === f.id);
+      return { ...kloon(f), credit_id: credit ? credit.id : null };
+    },
+    async nieuweFactuur(f, wie) { return nieuweFactuurNu(f, wie); },
+    async wijzigFactuur(id, nieuw, versie, wie) {
+      const f = facturen.get(Number(id));
+      if (!f) return 'niet-gevonden';
+      if (f.status === 'definitief') return 'definitief';
+      if (f.versie !== versie) return 'versie';
+      const { soort, credit_bij_id, credit_bij_nummer, ...inhoud } = kloon(nieuw);
+      Object.assign(f, inhoud, { versie: f.versie + 1, gewijzigd_door: wie, gewijzigd_op: nu() });
+      return 'ok';
+    },
+    async verwijderFactuur(id) {
+      const f = facturen.get(Number(id));
+      if (!f) return 'niet-gevonden';
+      if (f.status === 'definitief') return 'definitief';
+      facturen.delete(f.id);
+      return 'ok';
+    },
+    async maakDefinitief(id, versie, kopie, wie) { return definitiefNu(Number(id), versie, kopie, wie); },
+    async legBetalingVast(id, { al_betaald_cent, betaald_op }, versie, wie) {
+      const f = facturen.get(Number(id));
+      if (!f) return 'niet-gevonden';
+      if (f.status !== 'definitief' || f.soort !== 'factuur') return 'concept';
+      if (f.versie !== versie) return 'versie';
+      Object.assign(f, { al_betaald_cent, betaald_op: betaald_op || '', betaling_door: wie, betaling_vastgelegd_op: nu(), versie: f.versie + 1 });
+      return 'ok';
+    },
+  };
+}
