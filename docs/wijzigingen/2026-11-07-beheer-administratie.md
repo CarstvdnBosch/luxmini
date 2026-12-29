@@ -181,6 +181,40 @@ Acceptatiecriteria
 
 Ontwerpcriteria: O5, O6, O13, O21, O22.
 
+### Ontwerprichting S3 · Maandoverzicht en S4 · Btw per kwartaal (website-ontwerper, 29 dec.)
+
+1. **Opbouw Overzicht** (boven → beneden): `.balkje` (kop "Overzicht" + Boekjaar, O23); `.status-melding`; zo nodig "Je kijkt mee (alleen lezen)" (O15) of de O16-regel; dan drie `section`s met `h3.groep-kop`: **Controle** (S3), **Btw per kwartaal** (S4, tussen Controle en Saldi), **Saldi per maand** (S3); onderaan "Boekjaren" (`section.apart`, alleen `schrijven`, zoals S7). De plaatshouderzin gaat in S3 weg. Alles open, zonder uitklappen (O14).
+2. **Saldi per maand**, januari → december. Desktop (≥ 761 px): `.lijst-tabel` Maand · Beginsaldo · Bij · Af · Eindsaldo (`.n`-kolommen, Af zonder minteken), `caption` "Saldi per maand 2027" (sr-only), `th scope`, `tfoot` "Heel 2027" (begin 1 jan, totaal bij, totaal af, eind dec). Mobiel: per maand een kaart zonder link, maandnaam (600) en `dl` met vier regels (label links, bedrag rechts, tabular-nums); daarna een kaart "Heel 2027".
+3. **Lege maanden (O17).** Zichtbare maanden (Boekingen én Overzicht): voorbij jaar alle twaalf; lopend jaar januari t/m de huidige maand (of t/m de laatste maand met boekingen als die later is); geen toekomstige maanden. Jaar zonder boekingen: Boekingen alleen "Nog geen boekingen in 2027."; Overzicht die zin + "Beginsaldo op 1 januari 2027: € …", zonder controle en saldi. Lege maand op Boekingen: kop h3, "Geen boekingen in maart." en één `.saldo-regel` "Beginsaldo € … · Eindsaldo € …". Op Overzicht mobiel één regel "Maart · geen boekingen" met het saldo rechts; desktop een gewone rij met Bij en Af € 0,00.
+4. **Saldi in Boekingen (O14).** Direct onder de maandkop `.saldo-regel` "Beginsaldo 1 maart" (bedrag rechts); onder de maand "Bij", "Af" en "Eindsaldo 31 maart" (600). Desktop: `tfoot` "Totaal" (th scope row) met bij in Ontvangen en af in Uitgegeven, daaronder buiten de tabel de eindsaldoregel rechts op de tabelrand. Mobiel: dezelfde regels als `dl` onder de kaarten; beginsaldo bóven de kaarten. Negatief saldo "− € 12,50" (nooit alleen kleur).
+5. **Controle (O6).** Alles klopt: vlak op salie, tekst inkt, vinkje (`aria-hidden`) en "Alles klopt in 2027. Vergelijk het eindsaldo met je bankafschrift." Iets klopt niet: `.melding` (rand 2 px inkt) "Niet alles klopt in 2027. Bekijk de maanden hieronder." + `ul` met per maand één regel in de woorden van de Worker (bijv. "Maart 2027: bij 1 boeking telt de verdeling over de rubrieken niet op tot het bedrag.") en de link "Naar maart 2027" (44 px, `.terug`-stijl, geen pijl) → `#boekingen/2027/03`: tab Boekingen op 2027, de kop "Maart 2027" krijgt focus en staat bovenaan (`scroll-margin`); de afwijkende boeking draagt het tekstlabel "Verdeling klopt niet". Rol `lezen`: zelfde melding en link.
+6. **Btw per kwartaal (S4, O5).** `.hulp` "Zoals in de Excel (tab OB Aangifte). Facturen tellen hier nog niet mee." Desktop: tabel max. 720 px, rijen (th scope row) "1a omzet", "1a btw", "5b voorbelasting", "Saldo"; kolommen "1e kwartaal" t/m "4e kwartaal" en "Heel 2027"; Saldo-cel "Te betalen € …" / "Terug te vragen € …" / "€ 0,00 · niets te betalen of terug te vragen". Mobiel: per kwartaal een kaart met h4 "1e kwartaal (januari–maart)" en `dl` met dezelfde vier regels, de laatste 600 met het label "Te betalen"/"Terug te vragen"; daarna "Heel 2027". Lopend kwartaal: "(loopt nog)" achter de kop; nog niet begonnen: desktop "–" per cel (sr-only "nog niet begonnen"), mobiel "Dit kwartaal is nog niet begonnen."
+7. **Rollen en afgesloten jaar.** `lezen` ziet Controle, Btw en Saldi gelijk aan `schrijven`, zonder "Boekjaren" en zonder links naar `#boeking/<id>`. Afgesloten jaar: O16-regel erboven, verder gelijk. Ander jaar kiezen: blokken opnieuw getekend zonder herladen, het `<select>` blijft (O23).
+
+**Besluiten hoofdsessie (29 dec.) op de open punten van de ontwerper:**
+- De controle toetst (a) per maand boekingen waarvan de verdeling niet optelt (kan door oude of geïmporteerde gegevens, S5) en (b) januari: beginsaldo wijkt af van het eindsaldo december van het vorige jaar (bestaat dat jaar), met de regel "Januari <jaar>: het beginsaldo wijkt af van het eindsaldo van december <vorig jaar>." en de link "Naar januari <jaar>". Dit vangt ook een heropend en daarna gewijzigd vorig jaar op.
+- Btw-saldo € 0,00: "€ 0,00 · niets te betalen of terug te vragen".
+- "Alles klopt" betekent: de administratie klopt in zichzelf; daarom de toevoeging "Vergelijk het eindsaldo met je bankafschrift."
+
+### Ontwerpcriteria S3 en S4
+
+**S3 (#46):**
+- **O33** Op 390 × 844 staat na het openen van Overzicht de kop "Controle" met de uitslag (vinkje + zin, of de melding met minstens de eerste maandregel) zonder scrollen in beeld, ook met "Je kijkt mee" of O16 erboven. Volgorde Controle → (S4 Btw) → Saldi per maand → Boekjaren.
+- **O34** Saldi per maand januari → december. Desktop tabel Maand · Beginsaldo · Bij · Af · Eindsaldo, `caption`, `th scope`, `tfoot` "Heel <jaar>", max. 720 px. Op 390/360 kaarten met `dl`, geen horizontaal scrollen. Bedragen O13; negatief "− € …".
+- **O35** Boekingen en Overzicht tonen dezelfde maanden (punt 3), geen toekomstige. Lege maand op Boekingen: kop, "Geen boekingen in <maand>." en "Beginsaldo € … · Eindsaldo € …", op 390 px ≤ 120 px hoog. Leeg jaar alleen de zin van O17.
+- **O36** Op Boekingen bij elke maand met boekingen het beginsaldo boven de eerste boeking; onder de laatste Bij, Af en Eindsaldo (desktop `tfoot` + regel buiten de tabel). Eindsaldo van een maand = beginsaldo van de volgende; Overzicht en Boekingen gelijk voor dezelfde maand.
+- **O37** Een maandlink in de controlemelding opent binnen 1 s tab Boekingen (`aria-selected`) op het juiste jaar en de juiste maand; de h3 van die maand heeft focus en staat in beeld onder de tabrij; de afwijkende boeking draagt "Verdeling klopt niet"; link ≥ 44 px, ook voor `lezen`.
+- **O38** De testopslag krijgt (eigen jaar of eigen `x-testopslag`-waarde) één verzonnen boeking waarvan de verdeling niet optelt en een jaar waarvan het beginsaldo afwijkt, zodat foutstaat en link te fotograferen en te testen zijn. Alle bedragen verzonnen.
+- Schermafdrukken S3 (360, 390, 768, 1440; beide rollen): Overzicht "Alles klopt", Overzicht met melding, Overzicht leeg jaar, Boekingen met saldi en een lege maand, Boekingen na de maandlink.
+
+**S4 (#47):**
+- **O39** Btw per kwartaal tussen Controle en Saldi. Desktop rijen 1a omzet · 1a btw · 5b voorbelasting · Saldo, kolommen 1e–4e kwartaal en Heel <jaar>, max. 720 px, `caption`, `th scope`. Mobiel kaarten per kwartaal in dezelfde volgorde, laatste regel "Te betalen"/"Terug te vragen" (600). Op 360/390 niets horizontaal. Bedragen O13.
+- **O40** Lopend kwartaal "(loopt nog)"; nog niet begonnen "–" (desktop, met sr-only) of "Dit kwartaal is nog niet begonnen." (mobiel), nooit € 0,00. De hulpregel noemt de Excel en dat facturen niet meetellen.
+- **O41** Met S4 blijft O33 gelden. Rol `lezen` ziet het btw-blok helemaal.
+- Schermafdrukken S4 (360, 390, 768, 1440; beide rollen): kwartaal "Te betalen", "Terug te vragen", lopend en nog niet begonnen kwartaal, afgesloten jaar.
+
+Verdeling: **S3** = punten 1 (zonder btw-blok), 2, 3, 4, 5, 7 + verwijderen plaatshouderzin + adres `#boekingen/<jaar>/<mm>` + afwijkende testgegevens. **S4** = punt 6 (btw-blok ingevoegd tussen Controle en Saldi). Ontwerpcriteria in S3: O6, O13–O17, O21–O23, O33–O38. In S4: O5, O6, O13, O15, O16, O21–O23, O39–O41.
+
 ## S7 · Nieuw boekjaar beginnen (#50) — 2e in de reeks (besluit Carst 29 dec., chat: direct na S2)
 
 **Als** Carien **wil ik** in januari een nieuw boekjaar beginnen **zodat** ik verder kan zoals met een nieuwe Excel per jaar.
