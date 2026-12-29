@@ -38,7 +38,7 @@ async function tikdoelen(page, sel = '#paneel-overzicht') {
 
 // ---------- Overzicht met boekjaren (punt 1; O23, O28) ----------
 test.describe('overzicht: blok Boekjaren', () => {
-  test('tab Overzicht: kop, jaarkeuze, de zin voor S3 en het blok Boekjaren; "+ Nieuw boekjaar" zonder scrollen in beeld (O28)', async ({ page }, info) => {
+  test('tab Overzicht: kop, jaarkeuze, Controle en Saldi (S3) en onderaan het blok Boekjaren; de controle zonder scrollen in beeld (O28, O33)', async ({ page }, info) => {
     if (MOBIEL.includes(info.project.name)) await page.setViewportSize({ width: 390, height: 844 });
     await open(page, '/beheer');
     await page.getByRole('tab', { name: 'Overzicht' }).click();
@@ -46,15 +46,17 @@ test.describe('overzicht: blok Boekjaren', () => {
     const p = paneel(page);
     await expect(p.getByRole('heading', { level: 2, name: 'Overzicht' })).toBeVisible();
     await expect(p.getByRole('combobox', { name: 'Boekjaar' })).toHaveValue(String(J));
-    await expect(p).toContainText('Hier komen de saldi per maand en de btw per kwartaal.');
-    await expect(p.getByRole('heading', { level: 3, name: 'Boekjaren' })).toBeVisible();
+    // S3: de plaatshouderzin is weg; Controle → Saldi per maand → Boekjaren (onderaan)
+    await expect(p).not.toContainText('Hier komen de saldi');
+    await expect(p.getByRole('heading', { level: 3 })).toHaveText(['Controle', 'Saldi per maand', 'Boekjaren']);
     const nieuw = p.getByRole('link', { name: '+ Nieuw boekjaar' });
     await expect(nieuw).toHaveClass(/knop-hoofd/);
     await expect(nieuw).toHaveAttribute('href', '#boekjaar/nieuw');
     await expect(p.getByRole('button', { name: `Sluit ${J} af` })).toBeVisible();
     // geen knop in het balkje (punt 1)
     await expect(p.locator('.balkje a, .balkje button')).toHaveCount(0);
-    if (MOBIEL.includes(info.project.name)) expect(await inBeeld(nieuw, page), '+ Nieuw boekjaar op 390 × 844 zonder scrollen in beeld').toBe(true);
+    // vanaf S3 staat het blok Boekjaren onderaan (O28); de controle staat zonder scrollen in beeld (O33)
+    if (MOBIEL.includes(info.project.name)) expect(await inBeeld(p.locator('.controle-blok'), page), 'Controle op 390 × 844 zonder scrollen in beeld').toBe(true);
     // de focus blijft op de tab
     if (info.project.name === 'desktop') await expect(page.getByRole('tab', { name: 'Overzicht' })).toBeFocused();
     expect(await tikdoelen(page)).toEqual([]);
@@ -76,7 +78,10 @@ test.describe('overzicht: blok Boekjaren', () => {
       expect(b.y >= a.y + a.height - 1 || b.x >= a.x + a.width, 'naast of onder elkaar, niet over elkaar').toBe(true);
       const heropen = await paneel(page).locator('.acties').evaluate((e) => e.scrollWidth <= e.clientWidth);
       expect(heropen, 'de rij past binnen de kolom').toBe(true);
-      if (breedte <= 390) expect(await inBeeld(nieuw, page), 'zonder scrollen in beeld').toBe(true);
+      // vanaf S3 staat het blok Boekjaren onderaan (O28): na scrollen in beeld; de controle zonder scrollen (O33)
+      if (breedte <= 390) expect(await inBeeld(paneel(page).locator('.controle-blok'), page), 'Controle zonder scrollen in beeld').toBe(true);
+      await nieuw.scrollIntoViewIfNeeded();
+      expect(await inBeeld(nieuw, page), '+ Nieuw boekjaar na scrollen in beeld').toBe(true);
       const tabs = await page.getByRole('tab').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
       expect(new Set(tabs).size, 'vier tabs op één regel').toBe(1);
       expect(await geenHorizontaalScrollen(page)).toBe(true);

@@ -2,7 +2,7 @@
 // S1: tabs en de ingelogde (GET /api/beheer/ik). Facturen (brief 2026-12-28-beheer-factuur, O1): Facturen is de eerste
 // en standaardtab; de schermen van Facturen staan in facturen.js en hebben adressen achter # (#facturen, #factuur/nieuw,
 // #factuur/<id>, #facturen/instellingen), waarbij de tab Facturen actief blijft. Boekingen (S2) staat in boekingen.js:
-// #boekingen/<jaar>, #boeking/nieuw en #boeking/<id>, met de tab Boekingen actief. Overzicht (S7) staat in overzicht.js:
+// #boekingen/<jaar>[/<mm>], #boeking/nieuw en #boeking/<id>, met de tab Boekingen actief. Overzicht (S7) staat in overzicht.js:
 // #overzicht, #overzicht/<jaar> en #boekjaar/nieuw, met de tab Overzicht actief.
 (function () {
   'use strict';
@@ -26,7 +26,7 @@
       if (location.hash !== doel) location.hash = doel;
     } else if (doel === '#boekingen') {
       // terug naar de lijst van het gekozen boekjaar; boekingen.js luistert naar hashchange (S2)
-      if (!/^#boekingen(\/[0-9]{4})?$/.test(location.hash)) location.hash = doel;
+      if (!/^#boekingen(\/[0-9]{4}(\/[0-9]{2})?)?$/.test(location.hash)) location.hash = doel;
     } else if (doel === '#overzicht') {
       // terug naar het overzicht van het gekozen boekjaar; overzicht.js luistert naar hashchange (S7)
       if (!/^#overzicht(\/[0-9]{4})?$/.test(location.hash)) location.hash = doel;

@@ -1,7 +1,8 @@
 // Beheer: routes voor boekingen en rubrieken (brief 2026-11-07-beheer-administratie, S2).
 // Wordt aangeroepen vanuit behandelBeheer (api.js), dus ná de controle van inlog, rol en Origin (R5–R8).
 //   GET    /api/beheer/rubrieken                    rubrieken met de standaard btw-code (V9)
-//   GET    /api/beheer/boekingen?jaar=<jaar>        boekingen van een boekjaar (nieuwste eerst)
+//   GET    /api/beheer/boekingen?jaar=<jaar>        boekingen van een boekjaar (nieuwste eerst), met het maandoverzicht (S3:
+//                                                   saldi per maand en welke boekingen een verdeling hebben die niet optelt)
 //   POST   /api/beheer/boekingen                    nieuwe boeking (jaar in de inhoud)
 //   GET    /api/beheer/boekingen/<id>               één boeking
 //   PUT    /api/beheer/boekingen/<id>               wijzigen, met versie (verouderd: 409)
@@ -10,6 +11,7 @@
 // Logs bevatten nooit bedragen of omschrijvingen (R13): fouten logt api.js alleen met een code en de route.
 import { leesBody, idUit, versieUit } from './facturen-api.js';
 import { controleerBoeking, standaardBtw, BTW_UITLEG, BTW_CODES } from './boekingen.js';
+import { laadOverzicht } from './overzicht-api.js';
 
 export const MELDING = {
   velden: 'Niet opgeslagen. Kijk de gemarkeerde velden na.',
@@ -49,7 +51,9 @@ export async function boekingenRoute(request, route, { wie, opslag, json }) {
       if (!jaar) return json({ fout: MELDING.kiesJaar }, 400);
       const bj = await opslag.boekjaar(jaar);
       if (!bj) return json({ fout: MELDING.geenJaar }, 404);
-      return json({ jaar, afgesloten: bj.afgesloten, boekingen: await opslag.boekingen(jaar) });
+      const lijst = await opslag.boekingen(jaar);
+      const uit = await laadOverzicht(opslag, jaar, lijst);
+      return json({ jaar, afgesloten: bj.afgesloten, boekingen: lijst, overzicht: uit ? uit.overzicht : null });
     }
     if (methode !== 'POST') return nietToegestaan();
     const body = await leesBody(request);

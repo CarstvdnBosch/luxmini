@@ -64,7 +64,8 @@ for (const { rol, email } of ROLLEN) {
       await page.goto('/beheer');
       await page.getByRole('tab', { name: 'Overzicht' }).click();
       await expect(page.getByRole('tab', { name: 'Overzicht' })).toHaveAttribute('aria-selected', 'true');
-      await expect(page.getByRole('tabpanel')).toContainText('saldi per maand');
+      // S3: de plaatshouderzin is vervangen door het blok Saldi per maand
+      await expect(page.getByRole('tabpanel')).toContainText('Saldi per maand');
       expect(new URL(page.url()).hash).toBe('#overzicht');
       if (info.project.name !== 'desktop') return; // toetsenbord: één keer is genoeg
       await page.getByRole('tab', { name: 'Overzicht' }).focus();

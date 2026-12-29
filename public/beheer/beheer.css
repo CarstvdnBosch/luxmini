@@ -373,7 +373,6 @@ dl.gegevens dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
    #overzicht-app heeft ook de klasse .boekingen: zelfde balkje, jaarkeuze, velden, .acties, .apart en dialog.venster.
    ===================================================================== */
 .leeg-lijst .leeg-verder { flex-basis: 100%; } /* "Begin een boekjaar onder Overzicht" op een eigen regel (O32) */
-.overzicht-zin { margin: 0; }
 .boekjaren-blok .groep-kop { margin-bottom: 0; }
 .boekjaren-blok .acties { margin-top: 12px; }
 .boekjaren-blok .melding { margin-top: 16px; }
@@ -381,3 +380,63 @@ dl.gegevens.boekjaar-gegevens { margin: 0 0 20px; }
 .boekjaar-form .afwijking { margin: 6px 0 0; font-weight: 600; }
 .boekjaar-zin { margin: 4px 0 0; }
 .boekjaar-form .acties { margin-top: 20px; }
+
+/* =====================================================================
+   Saldi en controle (brief 2026-11-07-beheer-administratie, S3; Ontwerprichting S3 punt 1–5; O6, O13, O14, O17, O33–O37)
+   Hergebruikt .groep-kop, .lijst-tabel, .melding, .terug en dl.gegevens-achtige regels; bedragen rechts in tabular-nums.
+   ===================================================================== */
+/* Saldoregel: label links, bedrag rechts */
+.saldo-regel { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 8px; font-variant-numeric: tabular-nums; }
+.saldo-regel .n { white-space: nowrap; }
+.saldo-regel.kort { justify-content: flex-start; flex-wrap: wrap; }
+.maand .groep-kop { scroll-margin-top: 16px; }
+.maand-zin { margin: 0 0 4px; }
+.maand-leeg .groep-kop { margin-bottom: 4px; }
+.maand-leeg .saldo-regel { margin: 0; }
+/* Bij, Af en Eindsaldo onder de maand */
+dl.maand-saldi { margin: 8px 0 0; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+dl.maand-saldi > div { display: flex; justify-content: space-between; gap: 12px; }
+dl.maand-saldi dt, dl.maand-saldi dd { margin: 0; }
+dl.maand-saldi .eind { font-weight: 600; }
+.lijst-tabel tfoot th, .lijst-tabel tfoot td { font-weight: 600; border-bottom: 0; border-top: 1px solid var(--inkt); }
+/* "Verdeling klopt niet": een tekstlabel met rand, niet alleen kleur (O37) */
+.label-fout {
+  display: inline-block; justify-self: start; grid-column: 1 / -1; margin: 2px 0 0; padding: 1px 8px;
+  font: 600 16px/1.4 var(--sans); border: 1px solid var(--inkt); border-left: 3px solid var(--terracotta); white-space: nowrap;
+}
+.lijst-tabel td.oms .label-fout { display: table; margin-top: 4px; }
+
+/* Overzicht: Controle bovenaan, daarna Saldi per maand, onderaan Boekjaren */
+.overzicht-inhoud > section { margin: 0 0 32px; max-width: 720px; }
+.overzicht-inhoud .groep-kop { margin-bottom: 12px; }
+.overzicht-leeg { margin: 0 0 16px; }
+.overzicht-leeg p { margin: 0 0 4px; }
+.controle-klopt { display: flex; gap: 12px; align-items: baseline; margin: 0; padding: 12px 14px; background: var(--salie); color: var(--inkt); }
+.controle-klopt .vink { font-weight: 700; flex: none; }
+.controle-fout { margin: 0; }
+.controle-fout > p { margin: 0 0 8px; font-weight: 600; }
+.controle-punten { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.controle-punten li { display: grid; gap: 0; }
+.saldi-tabel { max-width: 720px; }
+.saldi-tabel tbody th { font-weight: 400; border-bottom-color: var(--grijsblauw); }
+.saldi-tabel th.n { text-align: right; padding-right: 0; }
+.saldi-tabel td.n { padding-left: 12px; }
+.saldo-kaarten { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--grijsblauw); }
+.saldo-kaart { padding: 10px 0; border-bottom: 1px solid var(--grijsblauw); }
+.saldo-kaart .saldo-regel { margin: 0; }
+.s-maand { margin: 0 0 4px; font-weight: 600; }
+dl.s-regels { margin: 0; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+dl.s-regels > div { display: flex; justify-content: space-between; gap: 12px; }
+dl.s-regels dt, dl.s-regels dd { margin: 0; }
+dl.s-regels .eind { font-weight: 600; }
+.saldo-kaart.heel { border-bottom: 0; border-top: 1px solid var(--inkt); margin-top: -1px; }
+
+@media (min-width: 761px) {
+  .saldo-kaarten { display: none; }
+  dl.maand-saldi .alleen-smal { display: none; }
+  dl.maand-saldi { margin-top: 8px; }
+  dl.maand-saldi > div { justify-content: flex-end; gap: 24px; }
+}
+/* gelijke kolommen voor de vier bedragen */
+.saldi-tabel { table-layout: fixed; }
+.saldi-tabel thead th:first-child { width: 28%; }

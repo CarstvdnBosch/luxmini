@@ -4,6 +4,8 @@
 // met fouten, snelpaneel open), bevestiging "Definitief maken", definitieve factuur met de betaling uitgeklapt,
 // creditfactuur, instellingen en printweergave.
 // Boekingen (brief 2026-11-07-beheer-administratie, S2): lijst, invulscherm, foutmeldingen, bevestiging en lege staat, onderaan.
+// Saldi en controle (S3): overzicht met "Alles klopt", met de melding (testopslag afwijkend) en leeg jaar; boekingen met saldi
+// en na de maandlink, onderaan.
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, wachtOpRust } from './hulp.js';
 
@@ -243,3 +245,26 @@ test.describe('overzicht, rol schrijven: nieuw boekjaar, afsluiten en heropenen'
     await axe(page, 'boekingen leeg met de link');
   });
 });
+
+// ---------- Saldi en controle (S3, #46; O21, O33–O38) ----------
+for (const rol of ['schrijven', 'lezen']) {
+  test.describe(`saldi en controle, rol ${rol}`, () => {
+    test(`toegankelijkheid: overzicht alles klopt, met melding en leeg jaar; boekingen met saldi en na de maandlink (${rol})`, async ({ page }) => {
+      await openOverzicht(page, '/beheer#overzicht', rol);
+      await expect(page.locator('#paneel-overzicht .controle-klopt')).toBeVisible();
+      await axe(page, `overzicht alles klopt ${rol}`);
+      await page.locator('#paneel-overzicht select').selectOption(String(JAAR + 1));
+      await expect(page.locator('#paneel-overzicht .overzicht-leeg')).toBeVisible();
+      await axe(page, `overzicht leeg jaar ${rol}`);
+      await openOverzicht(page, '/beheer#overzicht', rol, { 'x-testopslag': 'afwijkend' });
+      await expect(page.locator('#paneel-overzicht .controle-fout')).toBeVisible();
+      await axe(page, `overzicht met melding ${rol}`);
+      await page.getByRole('link', { name: `Naar maart ${JAAR}` }).click();
+      await expect(page.locator(`#bk-maand-${JAAR}-03`)).toBeFocused();
+      await axe(page, `boekingen na de maandlink ${rol}`);
+      await openBoekingen(page, '/beheer#boekingen', rol);
+      await expect(page.locator('#paneel-boekingen .saldo-regel').first()).toBeVisible();
+      await axe(page, `boekingen met saldi en lege maanden ${rol}`);
+    });
+  });
+}

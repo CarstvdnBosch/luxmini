@@ -167,7 +167,11 @@ for (const [naam, maak, skip] of OPSLAGEN) {
       assert.equal(r.data.vorig, null);
       assert.deepEqual((await jsonVan(await vraag(o.opslag, '/api/beheer/boekjaren'))).data.boekjaren, [{ jaar: 2030, afgesloten: false }]);
       const lijst = await jsonVan(await vraag(o.opslag, '/api/beheer/boekingen?jaar=2030'));
-      assert.deepEqual(lijst.data, { jaar: 2030, afgesloten: false, boekingen: [] });
+      // S3: de lijst krijgt ook het maandoverzicht mee; verder dezelfde velden als in S7
+      const { overzicht, ...rest } = lijst.data;
+      assert.deepEqual(rest, { jaar: 2030, afgesloten: false, boekingen: [] });
+      assert.deepEqual(overzicht.totaal, { begin_cent: -1234, bij_cent: 0, af_cent: 0, eind_cent: -1234 });
+      assert.equal(overzicht.controle.klopt, true, 'eerste boekjaar: geen vorig jaar om mee te vergelijken');
       // en meteen boeken
       assert.equal((await post(o.opslag, '/api/beheer/boekingen', boeking(2030))).status, 201);
     });

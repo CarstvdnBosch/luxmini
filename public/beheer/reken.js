@@ -134,3 +134,28 @@ export function factuurnummer(jaar, volgnummer) {
 export function toonIban(iban) {
   return String(iban || '').replace(/\s+/g, '').toUpperCase().replace(/(.{4})(?=.)/g, '$1 ');
 }
+
+/**
+ * Hoeveel maanden het maandoverzicht toont (brief 2026-11-07-beheer-administratie, S3, Ontwerprichting punt 3; O35):
+ * een voorbij jaar alle twaalf; het lopende jaar januari t/m de huidige maand, of t/m de laatste maand met boekingen als die
+ * later is; een toekomstig jaar alleen t/m de laatste maand met boekingen. Nooit toekomstige maanden zonder boekingen.
+ * laatsteMetBoekingen: 0 (geen boekingen) of 1–12. Geeft 0–12 (januari t/m die maand).
+ */
+export function zichtbareMaanden(jaar, laatsteMetBoekingen, nu = new Date()) {
+  const laatste = Math.max(0, Math.min(12, Math.trunc(Number(laatsteMetBoekingen) || 0)));
+  const dit = nu.getFullYear();
+  if (jaar < dit) return 12;
+  if (jaar === dit) return Math.max(nu.getMonth() + 1, laatste);
+  return laatste;
+}
+
+/** Laatste dag van een maand (maand 1–12): (2027, 2) → 28. */
+export function laatsteDag(jaar, maand) {
+  return new Date(Date.UTC(jaar, maand, 0)).getUTCDate();
+}
+
+/** Maandnaam (maand 1–12), met hoofdletter als groot = true: (3) → "maart", (3, true) → "Maart". */
+export function maandNaam(maand, groot = false) {
+  const n = MAANDEN[maand - 1] || '';
+  return groot ? n.charAt(0).toUpperCase() + n.slice(1) : n;
+}
