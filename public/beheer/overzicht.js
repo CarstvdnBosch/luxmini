@@ -6,8 +6,10 @@
 // S3 (#46; Ontwerprichting S3 punt 1–5 en 7, O33–O38): bovenaan de Controle ("Alles klopt in <jaar>." of per maand wat niet
 // klopt, met een link naar #boekingen/<jaar>/<mm>), daaronder de Saldi per maand; het blok "Boekjaren" blijft onderaan.
 // Alle bedragen en de woorden van de controle komen van de Worker (GET /api/beheer/overzicht, src/beheer/saldi.js).
+// S4 (#47; Ontwerprichting S3/S4 punt 6, O5, O39–O41): tussen Controle en Saldi het blok "Btw per kwartaal" (1a omzet, 1a btw,
+// 5b voorbelasting, Te betalen / Terug te vragen); de bedragen rekent de Worker (src/beheer/btw.js), het scherm rondt niets af.
 import { h, leeg, api, bevestig, toonFouten, gekozenBoekjaar, kiesBoekjaar, standaardJaar, naarNieuwBoekjaar } from './boekingen.js';
-import { naarCenten, toonBedrag, toonIban, zichtbareMaanden, maandNaam } from './reken.js';
+import { naarCenten, toonBedrag, toonIban, zichtbareMaanden, maandNaam, kwartaalStand } from './reken.js';
 
 const app = document.getElementById('overzicht-app');
 const statusRegel = document.getElementById('overzicht-status');
@@ -213,7 +215,7 @@ function jaarBlokken(jaar, data) {
       h('p', { text: `Nog geen boekingen in ${jaar}.` }),
       h('p', { text: `Beginsaldo op 1 januari ${jaar}: ${saldoTekst(data.beginsaldo_cent)}` }))].filter(Boolean);
   }
-  return [controleBlok(jaar, o.controle), saldiBlok(jaar, o)];
+  return [controleBlok(jaar, o.controle), data.btw ? btwBlok(jaar, data.btw, o.laatste_maand) : null, saldiBlok(jaar, o)].filter(Boolean);
 }
 
 function controleBlok(jaar, controle) {
@@ -264,6 +266,69 @@ function saldiBlok(jaar, o) {
   kaarten.lastElementChild.classList.add('heel');
 
   return h('section', { class: 'saldi-blok', 'aria-labelledby': kopId }, h('h3', { class: 'groep-kop', id: kopId, text: 'Saldi per maand' }), tabel, kaarten);
+}
+
+// ---------- Btw per kwartaal (S4; Ontwerprichting S3/S4 punt 6; O5, O13, O21, O39–O41) ----------
+const KWARTAAL_NAAM = ['1e kwartaal', '2e kwartaal', '3e kwartaal', '4e kwartaal'];
+const KWARTAAL_MAANDEN = ['januari–maart', 'april–juni', 'juli–september', 'oktober–december'];
+const LOOPT = ' (loopt nog)';
+const NIET_BEGONNEN = 'Dit kwartaal is nog niet begonnen.';
+
+// Het saldo in woorden (besluit hoofdsessie 29 dec.): positief = te betalen, negatief = terug te vragen, nul = niets
+function saldoSoort(cent) {
+  if (cent > 0) return { label: 'Te betalen', bedrag: toonBedrag(cent) };
+  if (cent < 0) return { label: 'Terug te vragen', bedrag: toonBedrag(-cent) };
+  return { label: null, bedrag: toonBedrag(0) };
+}
+const NUL_ZIN = ' · niets te betalen of terug te vragen';
+
+// Tabelcel van het saldo: "Te betalen € …" / "Terug te vragen € …" / "€ 0,00 · niets te betalen of terug te vragen"
+function saldoCel(cent) {
+  const s = saldoSoort(cent);
+  return s.label
+    ? [h('span', { class: 'btw-soort', text: s.label + ' ' }), h('span', { class: 'btw-bedrag', text: s.bedrag })]
+    : [h('span', { class: 'btw-bedrag', text: s.bedrag }), h('span', { class: 'btw-nul', text: NUL_ZIN })];
+}
+const nietBegonnenCel = () => [h('span', { 'aria-hidden': 'true', text: '–' }), h('span', { class: 'sr-only', text: 'nog niet begonnen' })];
+
+function btwBlok(jaar, btw, laatsteMaand) {
+  const kopId = 'ov-btw-kop';
+  const hulpId = 'ov-btw-hulp';
+  const nu = new Date();
+  const kwartalen = btw.kwartalen.map((k) => ({ ...k, stand: kwartaalStand(jaar, k.kwartaal, laatsteMaand, nu) }));
+  const j = btw.jaar;
+  const RIJEN = [['1a omzet', 'omzet_cent'], ['1a btw', 'btw_cent'], ['5b voorbelasting', 'voorbelasting_cent']];
+
+  // Desktop (≥ 761 px): rijen 1a omzet · 1a btw · 5b voorbelasting · Saldo; kolommen 1e–4e kwartaal en Heel <jaar> (O39)
+  const cel = (k, inhoud) => h('td', { class: 'n' + (k && k.stand === 'nog-niet' ? ' btw-leeg' : '') }, k && k.stand === 'nog-niet' ? nietBegonnenCel() : inhoud);
+  const tabel = h('table', { class: 'lijst-tabel btw-tabel', 'aria-describedby': hulpId },
+    h('caption', { class: 'sr-only', text: `Btw per kwartaal ${jaar}` }),
+    h('thead', {}, h('tr', {}, h('td', {}),
+      kwartalen.map((k) => h('th', { scope: 'col', class: 'n' }, KWARTAAL_NAAM[k.kwartaal - 1], k.stand === 'lopend' ? h('span', { class: 'btw-loopt', text: LOOPT }) : null)),
+      h('th', { scope: 'col', class: 'n', text: `Heel ${jaar}` }))),
+    h('tbody', {},
+      RIJEN.map(([label, veld]) => h('tr', { class: 'lees' }, h('th', { scope: 'row', text: label }),
+        kwartalen.map((k) => cel(k, toonBedrag(k[veld]))), cel(null, toonBedrag(j[veld])))),
+      h('tr', { class: 'lees btw-saldo' }, h('th', { scope: 'row', text: 'Saldo' }),
+        kwartalen.map((k) => cel(k, saldoCel(k.saldo_cent))), cel(null, saldoCel(j.saldo_cent)))));
+
+  // Telefoon: per kwartaal een kaart met h4 en dl in dezelfde volgorde; de laatste regel "Te betalen"/"Terug te vragen" (600)
+  const regelsBtw = (w) => {
+    const s = saldoSoort(w.saldo_cent);
+    return h('dl', { class: 's-regels' },
+      RIJEN.map(([label, veld]) => h('div', {}, h('dt', { text: label }), h('dd', { class: 'n', text: toonBedrag(w[veld]) }))),
+      h('div', { class: 'eind' }, h('dt', { text: s.label || 'Saldo' }), h('dd', { class: 'n' }, s.label ? s.bedrag : saldoCel(0))));
+  };
+  const kaarten = h('ul', { class: 'btw-kaarten' },
+    kwartalen.map((k) => h('li', { class: 'btw-kaart' + (k.stand === 'nog-niet' ? ' leeg' : '') },
+      h('h4', { class: 's-maand' }, `${KWARTAAL_NAAM[k.kwartaal - 1]} (${KWARTAAL_MAANDEN[k.kwartaal - 1]})`, k.stand === 'lopend' ? LOOPT : ''),
+      k.stand === 'nog-niet' ? h('p', { class: 'btw-niet-begonnen', text: NIET_BEGONNEN }) : regelsBtw(k))),
+    h('li', { class: 'btw-kaart heel' }, h('h4', { class: 's-maand', text: `Heel ${jaar}` }), regelsBtw(j)));
+
+  return h('section', { class: 'btw-blok', 'aria-labelledby': kopId },
+    h('h3', { class: 'groep-kop', id: kopId, text: 'Btw per kwartaal' }),
+    h('p', { class: 'hulp', id: hulpId, text: 'Zoals in de Excel (tab OB Aangifte). Facturen tellen hier nog niet mee.' }),
+    tabel, kaarten);
 }
 
 // ---------- Nieuw boekjaar (punt 2 en 3; O20, O29, O30) ----------

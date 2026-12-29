@@ -107,6 +107,11 @@ export function maakTestOpslag({ leeg = false, zonderInstellingen = false, afwij
 
   // ---------- Boekjaren en boekingen (brief 2026-11-07-beheer-administratie, S2; alles verzonnen) ----------
   // Het lopende jaar (open, boekingen in meerdere maanden), het jaar ervoor (afgesloten) en het jaar erna (open en leeg).
+  // Btw (S4; met de hand: zie tests/beheer-btw.test.js): het lopende jaar heeft een 1e kwartaal "Te betalen" (€ 11,46; verkopen
+  // bank € 35,00 en kas € 50,00, voorbelasting op de stof), een 2e kwartaal "Terug te vragen" (€ 4,25; alleen voorbelasting op de
+  // inkoop, de privé-storting telt niet) en daarna geen boekingen; het jaar ervoor 1e–3e kwartaal € 0,00 en 4e "Te betalen" (€ 9,20).
+  // Welk kwartaal loopt of nog niet begonnen is, volgt uit de datum: e2e en schermafdrukken zetten de browserklok op 15 mei,
+  // dan loopt het 2e kwartaal en zijn het 3e en 4e nog niet begonnen.
   // S7: een nieuw boekjaar komt na het nieuwste (het jaar erna), afsluiten en heropenen werken op elk jaar.
   // leeg: geen boekjaren (de lege staat "Er is nog geen boekjaar", live tot S7).
   const boekjaren = new Map();

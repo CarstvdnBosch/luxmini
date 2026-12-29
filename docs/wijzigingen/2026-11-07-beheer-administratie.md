@@ -462,3 +462,14 @@ Latere stories (S3–S7) krijgen bij de start elk een eigen tabel Verloop ondera
 | Ontwerpgate | website-ontwerper | |
 | Preview bekeken | Carst | |
 | Live gezet (merge) | Carst | |
+
+## Verloop (S4, #47)
+| Stap | Wie | Uitkomst |
+|---|---|---|
+| Plannen | website-planner / hoofdsessie | S4-criteria 1–5 met de verschillen uit V10; besluit hoofdsessie 29 dec.: saldo € 0,00 = "€ 0,00 · niets te betalen of terug te vragen" |
+| Ontwerprichting | website-ontwerper | geleverd 29 dec.: Ontwerprichting S3/S4 punt 1 en 6, O39–O41 |
+| Bouwen | website-bouwer | Ronde 1 (29 dec.): S4 gebouwd op `wijziging/beheer-btw-kwartaal` (bovenop S3 en S7), **zonder nieuwe migratie**. Worker: nieuw `src/beheer/btw.js` (gedeelde module, ook voor S6): kolom I = bank-ontvangst / 121 × 21 bij code 1, J = bank-uitgave / 121 × 21 bij code 2 (kas telt niet mee), M = rubriek 1300 bij een ontvangst (bank en kas, elke btw-code); per maand, kwartaal en jaar 1a omzet = M / 1,21, 1a btw = omzet × 0,21, 5b = som J, saldo = btw − 5b. Exact in 1/121 cent (`*_121`), één keer afgerond per getal (`*_cent`; een teller / 121 komt nooit op een halve cent uit). `GET /api/beheer/overzicht` geeft `btw` mee (ook rol lezen). Scherm: blok "Btw per kwartaal" tussen Controle en Saldi met de hulpregel; desktop tabel (`caption`, `th scope`, rijen 1a omzet · 1a btw · 5b voorbelasting · Saldo, kolommen 1e–4e kwartaal en "Heel <jaar>"), mobiel een kaart per kwartaal met h4 en `dl`, laatste regel "Te betalen"/"Terug te vragen" (600); "(loopt nog)"; nog niet begonnen "–" met sr-only of "Dit kwartaal is nog niet begonnen."; de stand via `kwartaalStand` in `reken.js` (zelfde maanden als `zichtbareMaanden`). Geen btw-blok in een jaar zonder boekingen. Testopslag: bestaande verzonnen boekingen geven al een kwartaal te betalen (€ 11,46), terug te vragen (€ 4,25), € 0,00 (jaar ervoor) en te betalen (€ 9,20); lopend en nog niet begonnen via de browserklok op 15 mei (e2e en `schermafdrukken.py`, `beheer-overzicht-btw-…`). Lokaal groen: `npm test` (334/334, waarvan 15 nieuw in `tests/beheer-btw.test.js`, verwachte waarden met de hand), sitecontrole (geen fouten), alle beheer-specs in Chromium op desktop, tablet, mobiel en iPhone-maat (418 groen, waarvan nieuw `beheer-btw.spec.js`), axe-stappen met een lege axe; `seo-veiligheid`, `kernpaden`, `plaatshouders`, `mobiel-ontwerp` groen (de linkcontrole eenmaal over de 60 s onder parallelle belasting, los opnieuw groen). Twee toetsen bijgewerkt omdat S4 een kop invoegt: de koppenvolgorde in `beheer-overzicht.spec` en `beheer-boekjaar.spec` is nu Controle · Btw per kwartaal · Saldi per maand (· Boekjaren). `npm run check` als geheel kan lokaal niet groen worden: alleen in CI draaien axe, WebKit/iPhone, Lighthouse en `wrangler deploy --dry-run`. |
+| Controleren | website-controleur | |
+| Ontwerpgate | website-ontwerper | |
+| Preview bekeken | Carst | |
+| Live gezet (merge) | Carst | |

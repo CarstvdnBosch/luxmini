@@ -46,9 +46,9 @@ test.describe('overzicht: blok Boekjaren', () => {
     const p = paneel(page);
     await expect(p.getByRole('heading', { level: 2, name: 'Overzicht' })).toBeVisible();
     await expect(p.getByRole('combobox', { name: 'Boekjaar' })).toHaveValue(String(J));
-    // S3: de plaatshouderzin is weg; Controle → Saldi per maand → Boekjaren (onderaan)
+    // S3: de plaatshouderzin is weg; Controle → Btw per kwartaal (S4) → Saldi per maand → Boekjaren (onderaan)
     await expect(p).not.toContainText('Hier komen de saldi');
-    await expect(p.getByRole('heading', { level: 3 })).toHaveText(['Controle', 'Saldi per maand', 'Boekjaren']);
+    await expect(p.getByRole('heading', { level: 3 })).toHaveText(['Controle', 'Btw per kwartaal', 'Saldi per maand', 'Boekjaren']);
     const nieuw = p.getByRole('link', { name: '+ Nieuw boekjaar' });
     await expect(nieuw).toHaveClass(/knop-hoofd/);
     await expect(nieuw).toHaveAttribute('href', '#boekjaar/nieuw');

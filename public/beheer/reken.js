@@ -149,6 +149,21 @@ export function zichtbareMaanden(jaar, laatsteMetBoekingen, nu = new Date()) {
   return laatste;
 }
 
+/**
+ * Stand van een kwartaal (1–4) voor het btw-blok (S4, Ontwerprichting S3/S4 punt 6; O40), op dezelfde maanden als het
+ * maandoverzicht (zichtbareMaanden): 'nog-niet' als de eerste maand van het kwartaal nog niet zichtbaar is (nooit € 0,00 tonen),
+ * 'klaar' als het kwartaal helemaal voorbij is (eerder jaar, of het lopende jaar na de laatste maand van het kwartaal),
+ * anders 'lopend' ("(loopt nog)"; ook een kwartaal met boekingen in de toekomst, want dat is nog niet af).
+ */
+export function kwartaalStand(jaar, kwartaal, laatsteMetBoekingen, nu = new Date()) {
+  const eerste = 3 * kwartaal - 2;
+  const laatste = 3 * kwartaal;
+  if (eerste > zichtbareMaanden(jaar, laatsteMetBoekingen, nu)) return 'nog-niet';
+  const dit = nu.getFullYear();
+  if (jaar < dit || (jaar === dit && laatste < nu.getMonth() + 1)) return 'klaar';
+  return 'lopend';
+}
+
 /** Laatste dag van een maand (maand 1–12): (2027, 2) → 28. */
 export function laatsteDag(jaar, maand) {
   return new Date(Date.UTC(jaar, maand, 0)).getUTCDate();

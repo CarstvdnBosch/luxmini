@@ -27,6 +27,9 @@ Saldi en controle (S3): "beheer-overzicht-<rol>" toont nu "Alles klopt" en de sa
 (testopslag "afwijkend": de controle met de maandregels), "beheer-overzicht-leeg-jaar-<rol>" (jaar zonder boekingen),
 "beheer-boekingen-<rol>" de saldi en lege maanden en "beheer-boekingen-maandlink-<rol>" (Boekingen na "Naar maart …").
 Ook deze schermen op 360 px.
+Btw per kwartaal (S4): "beheer-overzicht-btw-<rol>" met de klok van de browser op 15 mei van het lopende jaar (1e kwartaal
+te betalen, 2e terug te vragen en "(loopt nog)", 3e en 4e nog niet begonnen); het afgesloten jaar ("€ 0,00 · niets te
+betalen of terug te vragen" en te betalen) staat op "beheer-overzicht-afgesloten-<rol>". Ook op 360 px.
 """
 import sys, pathlib, threading, functools, subprocess, socket, time, datetime
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -54,6 +57,8 @@ for _rol in ("schrijven", "lezen"):
     BEHEER[f"beheer-overzicht-melding-{_rol}"] = (_rol, "beheer#overzicht", "afwijkend")
     BEHEER[f"beheer-overzicht-leeg-jaar-{_rol}"] = (_rol, f"beheer#overzicht/{datetime.date.today().year + 1}")
     BEHEER[f"beheer-boekingen-maandlink-{_rol}"] = (_rol, "beheer#overzicht", "afwijkend", "maandlink")
+    # btw per kwartaal (S4): klok op 15 mei, zodat er een lopend en een nog niet begonnen kwartaal is
+    BEHEER[f"beheer-overzicht-btw-{_rol}"] = (_rol, "beheer#overzicht", None, "klok-mei")
 # alleen rol schrijven (rol lezen heeft geen nieuw boekjaar en geen afsluiten/heropenen): (rol, pad, testopslag, actie)
 BEHEER["beheer-boekjaar-nieuw-schrijven"] = ("schrijven", "beheer#boekjaar/nieuw")
 BEHEER["beheer-boekjaar-eerste-schrijven"] = ("schrijven", "beheer#boekjaar/nieuw", "leeg")
@@ -127,6 +132,9 @@ def main():
                     if opslag:
                         koppen["x-testopslag"] = opslag
                     page.set_extra_http_headers(koppen)
+                    if actie == "klok-mei":  # S4: vaste datum in de browser vóór het laden
+                        page.clock.set_fixed_time(datetime.datetime(datetime.date.today().year, 5, 15, 10, 0))
+                        actie = None
                     page.goto(beheer_basis + pad, wait_until="networkidle")
                     if actie:
                         page.wait_for_timeout(500)
