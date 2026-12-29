@@ -400,3 +400,14 @@ De planner heeft hier geen ontwerpkeuzes ingevuld. De hoofdsessie vraagt de ontw
 | Live gezet (merge) | Carst | |
 
 Latere stories (S3–S7) krijgen bij de start elk een eigen tabel Verloop onderaan deze brief.
+
+## Verloop (S7, #50)
+| Stap | Wie | Uitkomst |
+|---|---|---|
+| Plannen | website-planner / hoofdsessie | S7 naar voren gehaald (besluit Carst 29 dec., chat: direct na S2); criteria S7 1–6, besluiten hoofdsessie (eindsaldo in de Worker uit één gedeelde functie, negatief beginsaldo, IBAN eerste jaar uit Instellingen) |
+| Ontwerprichting | website-ontwerper | geleverd 29 dec.: Ontwerprichting S7 punt 1–5 en O28–O32 |
+| Bouwen | website-bouwer | Ronde 1 (29 dec.): S7 gebouwd op `wijziging/beheer-nieuw-boekjaar` (bovenop S2), **zonder nieuwe migratie** (kolommen `iban`, `beginsaldo_cent`, `afgesloten` staan in `0001_beheer.sql`). Worker: `src/beheer/saldi.js` (gedeelde rekenmodule: eindsaldo = begin + ontvangen − uitgegeven, bank en kas samen), `boekjaar.js` (validatie; IBAN-controle en -melding van `factuur.js`; beginsaldo mag negatief, verplicht IBAN) en `boekjaar-api.js` (`GET /api/beheer/boekjaren[/voorstel\|/<jaar>]`, `POST /api/beheer/boekjaren`, `POST …/<jaar>/afsluiten\|heropenen`; 409 als het jaar bestaat, 422 als het niet het jaar na het nieuwste is, rol lezen 403); `opslag.js`: vorig jaar afsluiten en nieuw jaar aanmaken in één D1-batch met dezelfde voorwaarde in beide statements. Scherm: `public/beheer/overzicht.js` (tab Overzicht met jaarkeuze gedeeld met Boekingen, blok "Boekjaren", bevestigingen afsluiten/heropenen, `#boekjaar/nieuw` voor een eerste en een volgend jaar, daarna tab Boekingen op het nieuwe jaar met focus en statusmelding); lege staat Boekingen (schrijven) met de link "Begin een boekjaar onder Overzicht". Testopslag: beginsaldi lopen door (€ 253,00 → € 383,10). `scripts/schermafdrukken.py`: de S7-schermen, ook op 360 px. Lokaal groen: `npm test` (300/300, waarvan 21 nieuw in `tests/beheer-boekjaar.test.js`), Playwright met Chromium op desktop, tablet, mobiel en iPhone-maat: `beheer.spec`, `beheer-factuur.spec`, `beheer-boekingen.spec`, `beheer-boekjaar.spec` (254 groen), de stappen van `beheer-toegankelijkheid.spec` met een lege axe (68 groen), en `seo-veiligheid`, `kernpaden`, `plaatshouders`, `mobiel-ontwerp` (281 groen; de linkcontrole liep één keer tegen de time-out van 60 s onder parallelle belasting en is los opnieuw groen). Eén S2-toets aangepast op de nieuwe lege staat (O32): de zin en nu precies één link naar `#overzicht`, verder geen knop of jaarkeuze (strenger, niet losser). `npm run check` als geheel kan lokaal niet groen worden: alleen in CI draaien axe, WebKit/iPhone, Lighthouse en `wrangler deploy --dry-run`. |
+| Controleren | website-controleur | |
+| Ontwerpgate | website-ontwerper | |
+| Preview bekeken | Carst | |
+| Live gezet (merge) | Carst | |

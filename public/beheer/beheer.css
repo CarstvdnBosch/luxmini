@@ -367,3 +367,17 @@ dl.gegevens dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
   /* eerst kop + knop, direct daaronder Boekjaar (O23) */
   .boekingen > .balkje .jaarkeuze { order: 3; flex: 1 1 100%; margin-right: 0; }
 }
+
+/* =====================================================================
+   Overzicht en nieuw boekjaar (brief 2026-11-07-beheer-administratie, S7; O16, O17, O20, O23, O28–O32)
+   #overzicht-app heeft ook de klasse .boekingen: zelfde balkje, jaarkeuze, velden, .acties, .apart en dialog.venster.
+   ===================================================================== */
+.leeg-lijst .leeg-verder { flex-basis: 100%; } /* "Begin een boekjaar onder Overzicht" op een eigen regel (O32) */
+.overzicht-zin { margin: 0; }
+.boekjaren-blok .groep-kop { margin-bottom: 0; }
+.boekjaren-blok .acties { margin-top: 12px; }
+.boekjaren-blok .melding { margin-top: 16px; }
+dl.gegevens.boekjaar-gegevens { margin: 0 0 20px; }
+.boekjaar-form .afwijking { margin: 6px 0 0; font-weight: 600; }
+.boekjaar-zin { margin: 4px 0 0; }
+.boekjaar-form .acties { margin-top: 20px; }

@@ -39,11 +39,13 @@ BEHEER_TESTROL=lezen node scripts/serveer.mjs    # rol lezen
 python3 scripts/schermafdrukken.py beheer-schrijven beheer-lezen
 python3 scripts/schermafdrukken.py beheer-facturen-schrijven beheer-factuur-nieuw-schrijven beheer-instellingen-lezen beheer-print-lezen
 python3 scripts/schermafdrukken.py beheer-boekingen-schrijven beheer-boeking-nieuw-schrijven beheer-boekingen-lezen beheer-boekingen-leeg-schrijven beheer-boekingen-leeg-lezen
+# nieuw boekjaar (S7), ook op 360 px:
+python3 scripts/schermafdrukken.py beheer-overzicht-schrijven beheer-overzicht-lezen beheer-overzicht-afgesloten-schrijven beheer-overzicht-afgesloten-lezen beheer-overzicht-leeg-schrijven beheer-overzicht-leeg-lezen beheer-boekjaar-nieuw-schrijven beheer-boekjaar-eerste-schrijven beheer-boekjaar-afsluiten-schrijven beheer-boekjaar-heropenen-schrijven beheer-boekingen-nieuw-jaar-schrijven
 ```
 
-De verzonnen testgegevens staan in `scripts/beheer-testopslag.mjs`: vier testklanten (één met een apart verzendadres), testinstellingen (IBAN `NL00TEST0000000000`, btw-id `NL000000000B00`, tenaamstelling "Test Tenaamstelling"), één concept en twee definitieve facturen (één betaald, één deels betaald met 9 % en korting). Boekjaren (S2): het lopende jaar (open, met verzonnen boekingen in januari, maart en juni), het jaar ervoor (afgesloten, twee boekingen) en het jaar erna (open en leeg). Met `x-testopslag: leeg` zijn er ook geen boekjaren.
+De verzonnen testgegevens staan in `scripts/beheer-testopslag.mjs`: vier testklanten (één met een apart verzendadres), testinstellingen (IBAN `NL00TEST0000000000`, btw-id `NL000000000B00`, tenaamstelling "Test Tenaamstelling"), één concept en twee definitieve facturen (één betaald, één deels betaald met 9 % en korting). Boekjaren (S2): het lopende jaar (open, met verzonnen boekingen in januari, maart en juni), het jaar ervoor (afgesloten, twee boekingen) en het jaar erna (open en leeg). De beginsaldi lopen door (S7): elk beginsaldo is het eindsaldo van december van het jaar ervoor, dus "Nieuw boekjaar" stelt in de testmodus € 383,10 voor. Met `x-testopslag: leeg` zijn er ook geen boekjaren.
 
-Tests: `tests/beheer-*.test.js` (JWT met een zelf gemaakt sleutelpaar, de echte Worker, migraties, testmodus nooit in `src/`, facturen), `tests/e2e/beheer.spec.js`, `tests/e2e/beheer-factuur.spec.js`, `tests/e2e/beheer-boekingen.spec.js` en `tests/e2e/beheer-toegankelijkheid.spec.js` (axe). De rooktest (`scripts/rooktest.sh`) controleert live dat `/beheer` en `/api/beheer/boekingen` zonder inlog nooit 200 geven.
+Tests: `tests/beheer-*.test.js` (JWT met een zelf gemaakt sleutelpaar, de echte Worker, migraties, testmodus nooit in `src/`, facturen), `tests/e2e/beheer.spec.js`, `tests/e2e/beheer-factuur.spec.js`, `tests/e2e/beheer-boekingen.spec.js`, `tests/e2e/beheer-boekjaar.spec.js` (S7) en `tests/e2e/beheer-toegankelijkheid.spec.js` (axe). De rooktest (`scripts/rooktest.sh`) controleert live dat `/beheer` en `/api/beheer/boekingen` zonder inlog nooit 200 geven.
 
 ## Facturen (brief 2026-12-28-beheer-factuur)
 
@@ -86,9 +88,9 @@ Zonder `BEHEER_DB` geven al deze routes **503** "Opslag nog niet ingesteld" en t
 
 ## Boekingen (S2, issue #45)
 
-In de tab **Boekingen** houdt Carien haar inkomsten en uitgaven bij, per boekjaar. Saldi per maand (S3), btw per kwartaal (S4), een boekjaar aanmaken of afsluiten (S7), importeren (S5) en exporteren (S6) volgen in eigen pull requests.
+In de tab **Boekingen** houdt Carien haar inkomsten en uitgaven bij, per boekjaar. Saldi per maand (S3), btw per kwartaal (S4), importeren (S5) en exporteren (S6) volgen in eigen pull requests. Een boekjaar beginnen, afsluiten en heropenen staat onder **Overzicht** (S7, hieronder).
 
-> **Let op:** tot S7 live is (besluit Carst 29 dec.: S7 komt direct na S2), kan in het beheerscherm nog geen boekjaar worden aangemaakt. Live toont de tab dan "Er is nog geen boekjaar. Zodra er een boekjaar is, kun je hier je boekingen invoeren." (bij de accountant: "…zie je hier de boekingen."). In de testmodus staan wel verzonnen boekjaren klaar.
+> **Let op:** zonder boekjaar toont de tab "Er is nog geen boekjaar. Zodra er een boekjaar is, kun je hier je boekingen invoeren." met de link **Begin een boekjaar onder Overzicht** (bij de accountant: "…zie je hier de boekingen.", zonder link).
 
 **Zo voer je een boeking in**
 1. Tab **Boekingen** → kies bovenaan het **Boekjaar** (standaard het lopende jaar; nieuwste bovenaan, een afgesloten jaar staat er als "2026 (afgesloten)"). Het gekozen jaar staat in het adres (`#boekingen/2027`) en blijft na herladen staan.
@@ -113,6 +115,26 @@ In release 1 heeft een boeking **één rubriek**; de opslag (tabel `verdeling`) 
 | `DELETE /api/beheer/boekingen/<id>?versie=<n>` | verwijderen; `versie` verplicht (ontbreekt: **422**, verouderd: **409**) |
 
 Ongeldige invoer geeft **422** met een melding per veld; een afgesloten boekjaar **403**; zonder `BEHEER_DB` **503** "Opslag nog niet ingesteld". **Migratie:** S2 heeft geen nieuwe migratie nodig (de tabellen staan in `0001_beheer.sql`).
+
+## Nieuw boekjaar, afsluiten en heropenen (S7, issue #50)
+
+Onder **Overzicht** staat het blok **Boekjaren** (alleen voor `schrijven`). De saldi per maand en de btw per kwartaal komen er later boven (S3, S4).
+
+**Het eerste boekjaar** (live is er nog geen): Overzicht → **+ Nieuw boekjaar**. Vul het **jaar** in (staat op het lopende jaar), het **beginsaldo op 1 januari** (bank en kas samen; rood staan mag, met een minteken: `-50,00`) en het **rekeningnummer (IBAN)**, vooraf ingevuld uit Instellingen voor facturen als dat er is. **Begin boekjaar 2027** maakt het jaar; daarna staat tab Boekingen open op dat jaar en kun je meteen boeken.
+
+**Een volgend jaar** (in januari): Overzicht → **+ Nieuw boekjaar**. Het scherm toont het nieuwe en het vorige jaar (altijd het jaar na het nieuwste), het **beginsaldo** = het eindsaldo van december van het vorige jaar (beginsaldo + alle ontvangsten − alle uitgaven; aan te passen, een afwijking geeft alleen een melding) en het overgenomen **IBAN**. Met **Begin boekjaar 2028** wordt het nieuwe jaar gemaakt en het vorige jaar **afgesloten**, in één keer (alles of niets).
+
+**Afsluiten en heropenen:** onder Overzicht, voor het gekozen boekjaar: **Sluit 2027 af** of **Heropen 2027**, altijd met een bevestiging. Een afgesloten jaar kun je bekijken en exporteren, maar niet wijzigen (de Worker geeft 403). Heropenen kan alleen met rol `schrijven` (Carien en Carst, besluit V5), niet door de accountant.
+
+| Route | Wat |
+|---|---|
+| `GET /api/beheer/boekjaren` | boekjaren, nieuwste eerst (`jaar`, `afgesloten`) |
+| `GET /api/beheer/boekjaren/voorstel` | wat "Nieuw boekjaar" vooraf invult: `eerste` (lopend jaar, IBAN uit de instellingen) of `volgend` (jaar na het nieuwste, eindsaldo december, IBAN van het vorige jaar) |
+| `GET /api/beheer/boekjaren/<jaar>` | één boekjaar met `iban`, `beginsaldo_cent`, `aantal_boekingen` en `eindsaldo_cent` |
+| `POST /api/beheer/boekjaren` | nieuw boekjaar (`jaar`, `beginsaldo`, `iban`); sluit het vorige af in dezelfde D1-batch; bestaat het jaar al: **409**; niet het jaar na het nieuwste of ongeldig: **422** met een melding per veld |
+| `POST /api/beheer/boekjaren/<jaar>/afsluiten` · `/heropenen` | afsluiten of heropenen; onbekend jaar **404** |
+
+Rol `lezen` krijgt **403** op alle POST-routes. Het eindsaldo van december komt uit `src/beheer/saldi.js`, de gedeelde rekenmodule die S3 hergebruikt. **Migratie:** S7 heeft geen nieuwe migratie nodig (de kolommen `iban`, `beginsaldo_cent` en `afgesloten` staan al in `0001_beheer.sql`).
 
 ## Voorwaarden voor Carst
 
