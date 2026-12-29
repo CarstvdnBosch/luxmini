@@ -65,7 +65,7 @@ async function route() {
   eersteKeer = false;
   const kop = a.scherm === 'nieuw' ? await toonNieuw(versie) : await toonOverzicht(versie, a.jaar);
   if (versie !== schermVersie) return;
-  if (focus && kop) kop.focus();
+  if (focus && kop) kop.focus({ preventScroll: true });
 }
 
 function scherm(versie, ...inhoud) {

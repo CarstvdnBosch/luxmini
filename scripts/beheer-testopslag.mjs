@@ -104,7 +104,7 @@ export function maakTestOpslag({ leeg = false, zonderInstellingen = false } = {}
 
   // ---------- Boekjaren en boekingen (brief 2026-11-07-beheer-administratie, S2; alles verzonnen) ----------
   // Het lopende jaar (open, boekingen in meerdere maanden), het jaar ervoor (afgesloten) en het jaar erna (open en leeg).
-// S7: een nieuw boekjaar komt na het nieuwste (het jaar erna), afsluiten en heropenen werken op elk jaar.
+  // S7: een nieuw boekjaar komt na het nieuwste (het jaar erna), afsluiten en heropenen werken op elk jaar.
   // leeg: geen boekjaren (de lege staat "Er is nog geen boekjaar", live tot S7).
   const boekjaren = new Map();
   const boekingen = new Map();
