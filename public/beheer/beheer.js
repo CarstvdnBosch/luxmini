@@ -3,7 +3,7 @@
 // en standaardtab; de schermen van Facturen staan in facturen.js en hebben adressen achter # (#facturen, #factuur/nieuw,
 // #factuur/<id>, #facturen/instellingen), waarbij de tab Facturen actief blijft. Boekingen (S2) staat in boekingen.js:
 // #boekingen/<jaar>[/<mm>], #boeking/nieuw en #boeking/<id>, met de tab Boekingen actief. Overzicht (S7) staat in overzicht.js:
-// #overzicht, #overzicht/<jaar> en #boekjaar/nieuw, met de tab Overzicht actief.
+// #overzicht, #overzicht/<jaar> en #boekjaar/nieuw, met de tab Overzicht actief; de import (S5, import.js) staat op #import.
 (function () {
   'use strict';
 
@@ -54,7 +54,7 @@
     var naam = (location.hash || '').slice(1);
     if (/^(facturen|factuur)(\/|$)/.test(naam)) naam = 'facturen';
     else if (/^(boekingen|boeking)(\/|$)/.test(naam)) naam = 'boekingen';
-    else if (/^(overzicht|boekjaar)(\/|$)/.test(naam)) naam = 'overzicht';
+    else if (/^(overzicht|boekjaar)(\/|$)/.test(naam) || /^import(-maand-[0-9]{2})?$/.test(naam)) naam = 'overzicht';
     var tab = document.getElementById('tab-' + naam);
     if (tab && tabs.indexOf(tab) >= 0) kies(tab, false, false);
   }

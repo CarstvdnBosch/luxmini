@@ -196,6 +196,20 @@ export function maakTestOpslag({ leeg = false, zonderInstellingen = false, afwij
       Object.assign(b, { afgesloten: !!afgesloten, gewijzigd_door: wie, gewijzigd_op: nu() });
       return 'ok';
     },
+    // ---------- Import (S5), zoals de D1-batch: in één stap, alles of niets, alleen als de toestand nog klopt ----------
+    async importeerBoekjaar(b, wie) {
+      const jaar = Number(b.jaar);
+      const bj = boekjaren.get(jaar);
+      const aantal = [...boekingen.values()].filter((x) => x.jaar === jaar).length;
+      const zelfde = b.verwacht.bestaat ? !!bj && !bj.afgesloten && aantal === b.verwacht.aantal : !bj;
+      if (!zelfde) return 'gewijzigd';
+      for (const x of b.boekingen) for (const v of x.verdeling || []) if (!RUBRIEKEN.some((r) => r.code === v.rubriekcode)) throw new Error('FOREIGN KEY constraint failed');
+      if (bj) Object.assign(bj, { iban: b.iban, beginsaldo_cent: b.beginsaldo_cent, gewijzigd_door: wie, gewijzigd_op: nu() });
+      else boekjaren.set(jaar, { jaar, afgesloten: false, iban: b.iban, beginsaldo_cent: b.beginsaldo_cent, aangemaakt_door: wie, aangemaakt_op: nu() });
+      for (const [id, x] of [...boekingen]) if (x.jaar === jaar) boekingen.delete(id);
+      for (const x of b.boekingen) nieuweBoekingNu({ ...x, jaar }, wie);
+      return 'ok';
+    },
     async rubrieken() { return kloon(RUBRIEKEN); },
     async boekingen(jaar) {
       return [...boekingen.values()].filter((b) => b.jaar === Number(jaar))

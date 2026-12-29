@@ -1,6 +1,6 @@
 // Beheer: routes voor /beheer (statische schermen) en /api/beheer/* (gegevens): facturen (facturen-api.js), boekingen
 // (boekingen-api.js, S2), boekjaren (boekjaar-api.js, S7: nieuw boekjaar, afsluiten en heropenen) en het maandoverzicht
-// (overzicht-api.js, S3: saldi per maand en controle).
+// (overzicht-api.js, S3: saldi per maand en controle) en de import van een boekjaar uit de Excel (import-api.js, S5).
 // Brief 2026-11-07-beheer-administratie, S1.
 //
 // De logica krijgt van buitenaf mee (R14):
@@ -13,6 +13,7 @@ import { facturenRoute, printRoute } from './facturen-api.js';
 import { boekingenRoute } from './boekingen-api.js';
 import { boekjaarRoute } from './boekjaar-api.js';
 import { overzichtRoute } from './overzicht-api.js';
+import { importRoute } from './import-api.js';
 
 export const BEVEILIGING = {
   'Cache-Control': 'no-store',
@@ -87,6 +88,8 @@ export async function behandelBeheer(request, { wieIsHet, opslag, assets }) {
       }
       const overzichtAntwoord = await overzichtRoute(request, route, { opslag, json });
       if (overzichtAntwoord) return overzichtAntwoord;
+      const importAntwoord = await importRoute(request, route, { wie, opslag, json });
+      if (importAntwoord) return importAntwoord;
       const boekjaarAntwoord = await boekjaarRoute(request, route, { wie, opslag, json });
       if (boekjaarAntwoord) return boekjaarAntwoord;
       const boekingAntwoord = await boekingenRoute(request, route, { wie, opslag, json });

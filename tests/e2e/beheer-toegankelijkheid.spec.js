@@ -7,8 +7,11 @@
 // Btw per kwartaal (S4): het btw-blok in een lopend en een afgesloten jaar (klok op 15 mei).
 // Saldi en controle (S3): overzicht met "Alles klopt", met de melding (testopslag afwijkend) en leeg jaar; boekingen met saldi
 // en na de maandlink, onderaan.
+// Importeren (S5): upload leeg en met fout, bezig, voorvertoning "Alles klopt" en met afwijkingen, vervangen met dialoog,
+// afgesloten jaar, afwijkende indeling, Overzicht na importeren, en Overzicht leeg met de importlink; onderaan.
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, wachtOpRust } from './hulp.js';
+import { bouwXlsx, fixtureModel, FIXTURE, metJaar, metAfwijkingen, metAndereIndeling, bestand } from './import-hulp.js';
 
 const REGELS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const samenvatting = (v) => v.map((o) => `${o.id}: ${o.help}\n` + o.nodes.slice(0, 5).map((n) => `    ${n.target.join(' ')}`).join('\n')).join('\n');
@@ -287,3 +290,58 @@ for (const rol of ['schrijven', 'lezen']) {
     });
   });
 }
+
+// ---------- Importeren (S5, #48; criterium 9, O21, O22, O42–O48) ----------
+test.describe('importeren, rol schrijven', () => {
+  test('toegankelijkheid: upload leeg, met fout en bezig; voorvertoning alles klopt, met afwijkingen, vervangen, afgesloten; andere indeling; resultaat', async ({ page }) => {
+    const kies = async (buffer) => {
+      await page.locator('#imp-bestand').setInputFiles(bestand(buffer));
+      await page.getByRole('button', { name: 'Bekijk de voorvertoning' }).click();
+    };
+    await openOverzicht(page, '/beheer#overzicht', 'schrijven', { 'x-testopslag': 'leeg' });
+    await expect(page.getByRole('link', { name: 'Of importeer een boekjaar uit je Excel' })).toBeVisible();
+    await axe(page, 'overzicht leeg met de importlink');
+
+    await openOverzicht(page, '/beheer#import', 'schrijven');
+    await expect(page.getByRole('heading', { name: 'Boekjaar importeren' })).toBeVisible();
+    await axe(page, 'upload leeg');
+    await page.getByRole('button', { name: 'Bekijk de voorvertoning' }).click();
+    await expect(page.locator('#paneel-overzicht .fout')).toBeVisible();
+    await axe(page, 'upload met fout');
+    let vrij;
+    const wacht = new Promise((r) => { vrij = r; });
+    await page.route('**/api/beheer/import/voorvertoning', async (r) => { await wacht; await r.continue(); });
+    await kies(FIXTURE);
+    await expect(page.getByRole('button', { name: 'Bezig met lezen…' })).toBeDisabled();
+    await axe(page, 'upload bezig');
+    vrij();
+    await expect(page.locator('#paneel-overzicht .controle-klopt')).toBeVisible();
+    await axe(page, 'voorvertoning alles klopt');
+    await page.getByRole('button', { name: 'Importeer 23 boekingen in 2024' }).click();
+    await expect(page.locator('#overzicht-status')).toHaveText('Boekjaar 2024 is geïmporteerd: 23 boekingen.');
+    await axe(page, 'overzicht na importeren');
+
+    await openOverzicht(page, '/beheer#import', 'schrijven');
+    await kies(bouwXlsx(metJaar(metAfwijkingen(), JAAR)));
+    await expect(page.locator('#paneel-overzicht .import-uitslag .controle-fout')).toBeVisible();
+    await axe(page, 'voorvertoning met afwijkingen en rijmeldingen');
+    await page.getByRole('button', { name: `Vervang alle boekingen van ${JAAR}` }).click();
+    await expect(page.locator('#paneel-overzicht .import-akkoord .fout')).toBeVisible();
+    await axe(page, 'voorvertoning zonder vinkje');
+    await page.getByLabel('Ik heb gezien wat er afwijkt en wil toch importeren').check();
+    await page.getByRole('button', { name: `Vervang alle boekingen van ${JAAR}` }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await axe(page, 'vervangen met dialoog');
+    await page.keyboard.press('Escape');
+
+    await openOverzicht(page, '/beheer#import', 'schrijven');
+    await kies(bouwXlsx(metJaar(fixtureModel(), JAAR - 1)));
+    await expect(page.getByRole('heading', { name: `Voorvertoning boekjaar ${JAAR - 1}` })).toBeVisible();
+    await axe(page, 'voorvertoning afgesloten jaar');
+
+    await openOverzicht(page, '/beheer#import', 'schrijven');
+    await kies(bouwXlsx(metAndereIndeling()));
+    await expect(page.getByRole('heading', { name: 'Dit bestand heeft een andere indeling' })).toBeVisible();
+    await axe(page, 'afwijkende indeling');
+  });
+});

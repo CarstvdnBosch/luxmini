@@ -1,0 +1,52 @@
+{
+  "_uitleg": "VERZONNEN verwachte uitkomst van tests/fixtures/administratie-voorbeeld.xlsx (brief 2026-11-07-beheer-administratie, S5 criterium 1 en 7). Met de hand berekend, niet met de app- of exportcode. Bedragen in centen. Btw zoals de Excel (S4): omzet = som Verkopen 1300 bij ontvangsten / 1,21; btw = omzet x 0,21; voorbelasting = bank-uitgaven met btw-code 2 / 121 x 21; saldo = btw - voorbelasting; afgerond pas per uitkomst.",
+  "jaar": 2024,
+  "iban": "NL00TEST0000000000",
+  "beginsaldo_cent": 50000,
+  "boekingen": [
+    { "datum": "2024-01-03", "omschrijving": "Verzonnen verkoop kraamcadeaubox", "dagafschrift_nr": "1", "rekening": "bank", "richting": "ontvangen", "bedrag_cent": 6500, "btw_code": 1, "verdeling": [{ "rubriekcode": 1300, "bedrag_cent": 6500 }] },
+    { "datum": "2024-01-10", "omschrijving": "Verzonnen stof en garen", "dagafschrift_nr": "2", "rekening": "bank", "richting": "uitgegeven", "bedrag_cent": 2420, "btw_code": 2, "verdeling": [{ "rubriekcode": 4200, "bedrag_cent": 2420 }] },
+    { "datum": "2024-01-28", "omschrijving": "Verzonnen bankkosten", "dagafschrift_nr": null, "rekening": "bank", "richting": "uitgegeven", "bedrag_cent": 350, "btw_code": 0, "verdeling": [{ "rubriekcode": 4300, "bedrag_cent": 350 }] },
+    { "datum": "2024-02-05", "omschrijving": "Verzonnen privéstorting", "dagafschrift_nr": "4", "rekening": "bank", "richting": "ontvangen", "bedrag_cent": 20000, "btw_code": 0, "verdeling": [{ "rubriekcode": 510, "bedrag_cent": 20000 }] },
+    { "datum": "2024-02-14", "omschrijving": "=verzonnen tekst, geen formule", "dagafschrift_nr": null, "rekening": "kas", "richting": "ontvangen", "bedrag_cent": 3000, "btw_code": 1, "verdeling": [{ "rubriekcode": 1300, "bedrag_cent": 3000 }] },
+    { "datum": "2024-03-01", "omschrijving": "Verzonnen inkoop en telefoon", "dagafschrift_nr": "7", "rekening": "bank", "richting": "uitgegeven", "bedrag_cent": 6050, "btw_code": 2, "verdeling": [{ "rubriekcode": 1400, "bedrag_cent": 5000 }, { "rubriekcode": 4600, "bedrag_cent": 1050 }] },
+    { "datum": "2024-03-20", "omschrijving": "Verzonnen inkoop kralen", "dagafschrift_nr": null, "rekening": "kas", "richting": "uitgegeven", "bedrag_cent": 1210, "btw_code": 2, "verdeling": [{ "rubriekcode": 1400, "bedrag_cent": 1210 }] },
+    { "datum": "2024-03-29", "omschrijving": "Verzonnen verkoop markt", "dagafschrift_nr": null, "rekening": "kas", "richting": "ontvangen", "bedrag_cent": 4500, "btw_code": 1, "verdeling": [{ "rubriekcode": 1300, "bedrag_cent": 4500 }] },
+    { "datum": "2024-04-02", "omschrijving": "Verzonnen btw terug", "dagafschrift_nr": "9a", "rekening": "bank", "richting": "ontvangen", "bedrag_cent": 1500, "btw_code": 0, "verdeling": [{ "rubriekcode": 1500, "bedrag_cent": 1500 }] },
+    { "datum": "2024-04-15", "omschrijving": "Verzonnen porto", "dagafschrift_nr": "10", "rekening": "bank", "richting": "uitgegeven", "bedrag_cent": 895, "btw_code": 0, "verdeling": [{ "rubriekcode": 4100, "bedrag_cent": 895 }] },
+    { "datum": "2024-04-30", "omschrijving": "Verzonnen verkoop", "dagafschrift_nr": "11", "rekening": "bank", "richting": "ontvangen", "bedrag_cent": 4840, "btw_code": 1, "verdeling": [{ "rubriekcode": 1300, "bedrag_cent": 4840 }] },
+    { "datum": "2024-05-10", "omschrijving": "Verzonnen privéopname", "dagafschrift_nr": "13", "rekening": "bank", "richting": "uitgegeven", "bedrag_cent": 10000, "btw_code": 0, "verdeling": [{ "rubriekcode": 510, "bedrag_cent": 10000 }] },
+    { "datum": "2024-06-03", "omschrijving": "Verzonnen verzekering", "dagafschrift_nr": "15", "rekening": "bank", "richting": "uitgegeven", "bedrag_cent": 1800, "btw_code": 0, "verdeling": [{ "rubriekcode": 4000, "bedrag_cent": 1800 }] },
+    { "datum": "2024-06-12", "omschrijving": "Verzonnen km-vergoeding", "dagafschrift_nr": "15", "rekening": "bank", "richting": "uitgegeven", "bedrag_cent": 2280, "btw_code": 0, "verdeling": [{ "rubriekcode": 4400, "bedrag_cent": 2280 }] },
+    { "datum": "2024-06-25", "omschrijving": "Verzonnen verkoop", "dagafschrift_nr": "16", "rekening": "bank", "richting": "ontvangen", "bedrag_cent": 9680, "btw_code": 1, "verdeling": [{ "rubriekcode": 1300, "bedrag_cent": 9680 }] },
+    { "datum": "2024-08-08", "omschrijving": "Verzonnen kantoorartikelen", "dagafschrift_nr": "20", "rekening": "bank", "richting": "uitgegeven", "bedrag_cent": 3630, "btw_code": 2, "verdeling": [{ "rubriekcode": 4500, "bedrag_cent": 3630 }] },
+    { "datum": "2024-09-09", "omschrijving": "Verzonnen telefoon", "dagafschrift_nr": "22", "rekening": "bank", "richting": "uitgegeven", "bedrag_cent": 3025, "btw_code": 2, "verdeling": [{ "rubriekcode": 4600, "bedrag_cent": 3025 }] },
+    { "datum": "2024-09-19", "omschrijving": "Verzonnen verkoop", "dagafschrift_nr": "23", "rekening": "bank", "richting": "ontvangen", "bedrag_cent": 7260, "btw_code": 1, "verdeling": [{ "rubriekcode": 1300, "bedrag_cent": 7260 }] },
+    { "datum": "2024-10-01", "omschrijving": "Verzonnen btw betaald", "dagafschrift_nr": "25", "rekening": "bank", "richting": "uitgegeven", "bedrag_cent": 2500, "btw_code": 0, "verdeling": [{ "rubriekcode": 1500, "bedrag_cent": 2500 }] },
+    { "datum": "2024-11-11", "omschrijving": "Verzonnen lunch", "dagafschrift_nr": null, "rekening": "kas", "richting": "uitgegeven", "bedrag_cent": 1452, "btw_code": 2, "verdeling": [{ "rubriekcode": 4700, "bedrag_cent": 1452 }] },
+    { "datum": "2024-11-20", "omschrijving": "Verzonnen overige kosten", "dagafschrift_nr": "28", "rekening": "bank", "richting": "uitgegeven", "bedrag_cent": 605, "btw_code": 2, "verdeling": [{ "rubriekcode": 4800, "bedrag_cent": 605 }] },
+    { "datum": "2024-12-02", "omschrijving": "Verzonnen verkoop", "dagafschrift_nr": "30", "rekening": "bank", "richting": "ontvangen", "bedrag_cent": 12100, "btw_code": 1, "verdeling": [{ "rubriekcode": 1300, "bedrag_cent": 12100 }] },
+    { "datum": "2024-12-30", "omschrijving": "Verzonnen verkoop zonder btw", "dagafschrift_nr": null, "rekening": "kas", "richting": "ontvangen", "bedrag_cent": 2000, "btw_code": 0, "verdeling": [{ "rubriekcode": 1300, "bedrag_cent": 2000 }] }
+  ],
+  "maanden": [
+    { "maand": 1, "aantal": 3, "begin_cent": 50000, "bij_cent": 6500, "af_cent": 2770, "eind_cent": 53730 },
+    { "maand": 2, "aantal": 2, "begin_cent": 53730, "bij_cent": 23000, "af_cent": 0, "eind_cent": 76730 },
+    { "maand": 3, "aantal": 3, "begin_cent": 76730, "bij_cent": 4500, "af_cent": 7260, "eind_cent": 73970 },
+    { "maand": 4, "aantal": 3, "begin_cent": 73970, "bij_cent": 6340, "af_cent": 895, "eind_cent": 79415 },
+    { "maand": 5, "aantal": 1, "begin_cent": 79415, "bij_cent": 0, "af_cent": 10000, "eind_cent": 69415 },
+    { "maand": 6, "aantal": 3, "begin_cent": 69415, "bij_cent": 9680, "af_cent": 4080, "eind_cent": 75015 },
+    { "maand": 7, "aantal": 0, "begin_cent": 75015, "bij_cent": 0, "af_cent": 0, "eind_cent": 75015 },
+    { "maand": 8, "aantal": 1, "begin_cent": 75015, "bij_cent": 0, "af_cent": 3630, "eind_cent": 71385 },
+    { "maand": 9, "aantal": 2, "begin_cent": 71385, "bij_cent": 7260, "af_cent": 3025, "eind_cent": 75620 },
+    { "maand": 10, "aantal": 1, "begin_cent": 75620, "bij_cent": 0, "af_cent": 2500, "eind_cent": 73120 },
+    { "maand": 11, "aantal": 2, "begin_cent": 73120, "bij_cent": 0, "af_cent": 2057, "eind_cent": 71063 },
+    { "maand": 12, "aantal": 2, "begin_cent": 71063, "bij_cent": 14100, "af_cent": 0, "eind_cent": 85163 }
+  ],
+  "kwartalen": [
+    { "kwartaal": 1, "omzet_cent": 11570, "btw_cent": 2430, "voorbelasting_cent": 1470, "saldo_cent": 960 },
+    { "kwartaal": 2, "omzet_cent": 12000, "btw_cent": 2520, "voorbelasting_cent": 0, "saldo_cent": 2520 },
+    { "kwartaal": 3, "omzet_cent": 6000, "btw_cent": 1260, "voorbelasting_cent": 1155, "saldo_cent": 105 },
+    { "kwartaal": 4, "omzet_cent": 11653, "btw_cent": 2447, "voorbelasting_cent": 105, "saldo_cent": 2342 }
+  ],
+  "heel_jaar": { "aantal": 23, "bij_cent": 71380, "af_cent": 36217, "eind_cent": 85163, "omzet_cent": 41223, "btw_cent": 8657, "voorbelasting_cent": 2730, "saldo_cent": 5927 }
+}
