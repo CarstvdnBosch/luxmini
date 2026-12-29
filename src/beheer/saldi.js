@@ -4,11 +4,19 @@
 // Zoals de Excel: één saldo over bank en kas samen (V4); bij = alle ontvangsten (D en F), af = alle uitgaven (E en G);
 // eindsaldo = begin + bij − af. Alles in gehele centen (R12), afronden alleen bij weergave.
 
-/** Totaal ontvangen (bij) en uitgegeven (af) van een lijst boekingen ({ richting, bedrag_cent }). */
+/**
+ * Telt een boeking mee in de saldi? Alleen met een leesbare datum "jjjj-mm-dd" (maand 1–12). Eén gedeeld filter voor
+ * totalen, eindsaldo en maandSaldi, zodat het eindsaldo van december altijd gelijk is aan eindsaldo() (S3, ronde 2).
+ * De validatie (S2) laat zo'n boeking niet toe; oude of geïmporteerde gegevens (S5) kunnen hem wel hebben.
+ */
+export const teltMee = (b) => maandVan(b) > 0;
+
+/** Totaal ontvangen (bij) en uitgegeven (af) van een lijst boekingen ({ datum, richting, bedrag_cent }). */
 export function totalen(boekingen = []) {
   let bij = 0;
   let af = 0;
   for (const b of boekingen) {
+    if (!teltMee(b)) continue;
     const bedrag = Math.trunc(Number(b && b.bedrag_cent) || 0);
     if (b && b.richting === 'ontvangen') bij += bedrag;
     else if (b && b.richting === 'uitgegeven') af += bedrag;
@@ -55,7 +63,7 @@ export function verdelingKlopt(b) {
  */
 export function maandSaldi(beginsaldoCent, boekingen = []) {
   const perMaand = Array.from({ length: 12 }, () => []);
-  for (const b of boekingen) { const m = maandVan(b); if (m) perMaand[m - 1].push(b); }
+  for (const b of boekingen) if (teltMee(b)) perMaand[maandVan(b) - 1].push(b);
   let saldo = Math.trunc(Number(beginsaldoCent) || 0);
   return perMaand.map((lijst, i) => {
     const { bij, af } = totalen(lijst);

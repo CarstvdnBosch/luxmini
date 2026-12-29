@@ -206,11 +206,12 @@ const regels = (paren) => h('dl', { class: 's-regels' }, paren.map(([dt, cent, k
 
 function jaarBlokken(jaar, data) {
   const o = data.overzicht;
-  // Jaar zonder boekingen (punt 3): de zin en het beginsaldo, zonder controle en saldi
+  // Jaar zonder boekingen (punt 3): de zin en het beginsaldo, zonder saldi; de controle alleen als het beginsaldo afwijkt
+  // (regel b; regel a kan zonder boekingen niet voorkomen)
   if (!o.aantal) {
-    return [h('div', { class: 'overzicht-leeg' },
+    return [o.controle.klopt ? null : controleBlok(jaar, o.controle), h('div', { class: 'overzicht-leeg' },
       h('p', { text: `Nog geen boekingen in ${jaar}.` }),
-      h('p', { text: `Beginsaldo op 1 januari ${jaar}: ${saldoTekst(data.beginsaldo_cent)}` }))];
+      h('p', { text: `Beginsaldo op 1 januari ${jaar}: ${saldoTekst(data.beginsaldo_cent)}` }))].filter(Boolean);
   }
   return [controleBlok(jaar, o.controle), saldiBlok(jaar, o)];
 }

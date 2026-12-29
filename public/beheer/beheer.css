@@ -324,21 +324,21 @@ dl.gegevens dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .b-oms { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
 .lijst-tabel td.oms { overflow-wrap: break-word; }
 .lijst-tabel td.datum { white-space: nowrap; }
-/* dezelfde kolombreedtes in elke maand */
-.boekingen .lijst-tabel { table-layout: fixed; }
-.boekingen .lijst-tabel th:nth-child(1) { width: 112px; }
-.boekingen .lijst-tabel th:nth-child(4) { width: 56px; }
-.boekingen .lijst-tabel th:nth-child(5) { width: 96px; }
-.boekingen .lijst-tabel th:nth-child(6), .boekingen .lijst-tabel th:nth-child(7) { width: 120px; }
-.boekingen .lijst-tabel td { overflow-wrap: break-word; hyphens: auto; }
-.boekingen .lijst-tabel td.rubriek { overflow-wrap: normal; hyphens: manual; } /* breekt alleen tussen woorden en na "/" */
+/* dezelfde kolombreedtes in elke maand (alleen Boekingen; de saldi-tabel van Overzicht heeft eigen breedtes, S3) */
+#boekingen-app .lijst-tabel { table-layout: fixed; }
+#boekingen-app .lijst-tabel th:nth-child(1) { width: 112px; }
+#boekingen-app .lijst-tabel th:nth-child(4) { width: 56px; }
+#boekingen-app .lijst-tabel th:nth-child(5) { width: 96px; }
+#boekingen-app .lijst-tabel th:nth-child(6), #boekingen-app .lijst-tabel th:nth-child(7) { width: 120px; }
+#boekingen-app .lijst-tabel td { overflow-wrap: break-word; hyphens: auto; }
+#boekingen-app .lijst-tabel td.rubriek { overflow-wrap: normal; hyphens: manual; } /* breekt alleen tussen woorden en na "/" */
 @media (max-width: 1024px) {
   /* Rubriek krijgt een vaste breedte waarin het langste woord (Bedrijfsbenodigdheden) past */
-  .boekingen .lijst-tabel th:nth-child(1) { width: 96px; }
-  .boekingen .lijst-tabel th:nth-child(3) { width: 176px; }
-  .boekingen .lijst-tabel th:nth-child(4) { width: 40px; }
-  .boekingen .lijst-tabel th:nth-child(5) { width: 76px; }
-  .boekingen .lijst-tabel th:nth-child(6), .boekingen .lijst-tabel th:nth-child(7) { width: 100px; }
+  #boekingen-app .lijst-tabel th:nth-child(1) { width: 96px; }
+  #boekingen-app .lijst-tabel th:nth-child(3) { width: 176px; }
+  #boekingen-app .lijst-tabel th:nth-child(4) { width: 40px; }
+  #boekingen-app .lijst-tabel th:nth-child(5) { width: 76px; }
+  #boekingen-app .lijst-tabel th:nth-child(6), #boekingen-app .lijst-tabel th:nth-child(7) { width: 100px; }
 }
 .lijst-tabel tbody tr.lees { cursor: default; }
 .lijst-tabel tbody tr.lees:hover td { background: none; }
@@ -390,6 +390,8 @@ dl.gegevens.boekjaar-gegevens { margin: 0 0 20px; }
 .saldo-regel .n { white-space: nowrap; }
 .saldo-regel.kort { justify-content: flex-start; flex-wrap: wrap; }
 .maand .groep-kop { scroll-margin-top: 16px; }
+/* na de maandlink: de focus op de maandkop is zichtbaar bij het toetsenbord (O22: 2 px inkt, zoals overal) */
+.maand .groep-kop:focus-visible { outline: 2px solid var(--inkt); outline-offset: 4px; }
 .maand-zin { margin: 0 0 4px; }
 .maand-leeg .groep-kop { margin-bottom: 4px; }
 .maand-leeg .saldo-regel { margin: 0; }
@@ -411,6 +413,7 @@ dl.maand-saldi .eind { font-weight: 600; }
 .overzicht-inhoud .groep-kop { margin-bottom: 12px; }
 .overzicht-leeg { margin: 0 0 16px; }
 .overzicht-leeg p { margin: 0 0 4px; }
+.controle-blok > .controle-klopt, .controle-blok > .controle-fout { max-width: 720px; box-sizing: border-box; } /* ook boven .boekingen .melding (60ch) */
 .controle-klopt { display: flex; gap: 12px; align-items: baseline; margin: 0; padding: 12px 14px; background: var(--salie); color: var(--inkt); }
 .controle-klopt .vink { font-weight: 700; flex: none; }
 .controle-fout { margin: 0; }
@@ -437,6 +440,7 @@ dl.s-regels .eind { font-weight: 600; }
   dl.maand-saldi { margin-top: 8px; }
   dl.maand-saldi > div { justify-content: flex-end; gap: 24px; }
 }
-/* gelijke kolommen voor de vier bedragen */
+/* eigen kolombreedtes: Maand 28 %, de vier bedragen elk 18 % (ronde 2: niet die van de boekingentabel) */
 .saldi-tabel { table-layout: fixed; }
 .saldi-tabel thead th:first-child { width: 28%; }
+.saldi-tabel thead th.n { width: 18%; }

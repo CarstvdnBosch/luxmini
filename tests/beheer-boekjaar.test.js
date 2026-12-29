@@ -104,15 +104,16 @@ const boeking = (jaar) => ({ jaar, richting: 'uitgegeven', bedrag: '12,50', datu
 // Eén gedeelde rekenfunctie (saldi.js): eindsaldo december = begin + ontvangen − uitgegeven (V4)
 // =====================================================================
 test('saldi: eindsaldo = beginsaldo + ontvangen − uitgegeven, bank en kas samen, ook negatief', () => {
+  // S3 ronde 2: een boeking telt alleen mee met een leesbare datum (gedeeld filter teltMee), dus de voorbeelden hebben er een
   const lijst = [
-    { richting: 'ontvangen', rekening: 'bank', bedrag_cent: 3500 }, { richting: 'ontvangen', rekening: 'kas', bedrag_cent: 5000 },
-    { richting: 'uitgegeven', rekening: 'bank', bedrag_cent: 1895 }, { richting: 'uitgegeven', rekening: 'kas', bedrag_cent: 450 },
+    { datum: '2027-03-01', richting: 'ontvangen', rekening: 'bank', bedrag_cent: 3500 }, { datum: '2027-03-01', richting: 'ontvangen', rekening: 'kas', bedrag_cent: 5000 },
+    { datum: '2027-03-01', richting: 'uitgegeven', rekening: 'bank', bedrag_cent: 1895 }, { datum: '2027-03-01', richting: 'uitgegeven', rekening: 'kas', bedrag_cent: 450 },
   ];
   assert.deepEqual(totalen(lijst), { bij: 8500, af: 2345 });
   assert.equal(eindsaldo(10000, lijst), 16155);
   assert.equal(eindsaldo(0, []), 0, 'een leeg jaar: eindsaldo = beginsaldo');
   assert.equal(eindsaldo(-5000, []), -5000, 'rood staan mag');
-  assert.equal(eindsaldo(1000, [{ richting: 'uitgegeven', bedrag_cent: 2500 }]), -1500);
+  assert.equal(eindsaldo(1000, [{ datum: '2027-12-31', richting: 'uitgegeven', bedrag_cent: 2500 }]), -1500);
   // de route gebruikt deze functie (niet dubbel gebouwd), S3 later ook
   assert.match(lees('src/beheer/boekjaar-api.js'), /import \{ eindsaldo \} from '\.\/saldi\.js'/);
 });

@@ -83,7 +83,7 @@ test.describe('overzicht: controle', () => {
       await expect(page.getByRole('tab', { name: 'Boekingen' })).toHaveAttribute('aria-selected', 'true');
       const kop = boekingen(page).getByRole('heading', { level: 3, name: `Maart ${J}` });
       await expect(kop).toBeFocused({ timeout: 1000 });
-      expect(Date.now() - start, 'binnen 1 s').toBeLessThan(1500);
+      expect(Date.now() - start, 'binnen 1 s').toBeLessThan(1000);
       await expect(page).toHaveURL(new RegExp(`#boekingen/${J}/03$`));
       await expect(boekingen(page).getByRole('combobox', { name: 'Boekjaar' })).toHaveValue(String(J));
       expect(await inBeeld(kop, page), 'de kop van maart staat in beeld').toBe(true);
@@ -98,12 +98,44 @@ test.describe('overzicht: controle', () => {
       await expect(rij).toContainText('Testverkoop dubbel geteld');
       expect(await geenHorizontaalScrollen(page)).toBe(true);
 
+      // focus zichtbaar bij het toetsenbord (O22): terug naar Overzicht, de link met Enter, dan 2 px inkt om de maandkop
+      if (info.project.name === 'desktop') {
+        await page.getByRole('tab', { name: 'Overzicht' }).click();
+        await overzicht(page).getByRole('link', { name: `Naar maart ${J}` }).focus();
+        await page.keyboard.press('Enter');
+        await expect(kop).toBeFocused({ timeout: 1000 });
+        const rand = await kop.evaluate((e) => [e.matches(':focus-visible'), getComputedStyle(e).outlineStyle, getComputedStyle(e).outlineWidth, getComputedStyle(e).outlineColor]);
+        expect(rand).toEqual([true, 'solid', '2px', 'rgb(32, 32, 32)']);
+        // niets bedekt de kop: het bovenste element op het midden van de kop is de kop zelf
+        expect(await kop.evaluate((e) => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.left + 10, r.top + r.height / 2) === e; })).toBe(true);
+      }
+
       // en de link naar januari
       await page.getByRole('tab', { name: 'Overzicht' }).click();
       await overzicht(page).getByRole('link', { name: `Naar januari ${J}` }).click();
       await expect(boekingen(page).getByRole('heading', { level: 3, name: `Januari ${J}` })).toBeFocused();
     });
   }
+
+  test('beide controlevlakken zijn max. 720 px en even breed (ronde 2)', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'één keer op desktop');
+    await open(page);
+    const klopt = await overzicht(page).locator('.controle-klopt').boundingBox();
+    await open(page, '/beheer#overzicht', { opslag: 'afwijkend' });
+    const fout = await overzicht(page).locator('.controle-fout').boundingBox();
+    expect(klopt.width).toBeLessThanOrEqual(720);
+    expect(Math.abs(klopt.width - fout.width)).toBeLessThanOrEqual(1);
+  });
+
+  test('leeg jaar met een afwijkend beginsaldo: de controle met alleen regel b en "Naar januari", geen saldi (ronde 2)', async ({ page }) => {
+    await open(page, `/beheer#overzicht/${J + 1}`, { opslag: 'afwijkend' });
+    const p = overzicht(page);
+    await expect(p.locator('.controle-fout li > span')).toHaveText([`Januari ${J + 1}: het beginsaldo wijkt af van het eindsaldo van december ${J}.`]);
+    await expect(p.locator('.controle-fout').getByRole('link')).toHaveText([`Naar januari ${J + 1}`]);
+    await expect(p.locator('.overzicht-leeg p')).toHaveText([`Nog geen boekingen in ${J + 1}.`, `Beginsaldo op 1 januari ${J + 1}: € 400,00`]);
+    await expect(p.locator('.saldi-blok')).toHaveCount(0);
+    await expect(p.getByRole('heading', { level: 3 })).toHaveText(['Controle', 'Boekjaren']);
+  });
 });
 
 // ---------- Saldi per maand (O13, O34, O35) ----------
@@ -202,6 +234,26 @@ test.describe('overzicht: saldi per maand', () => {
     await expect(overzicht(page).locator('.overzicht-leeg')).toBeVisible();
   });
 });
+
+for (const breedte of [768, 1440]) {
+  test(`saldi-tabel op ${breedte} px: Maand 28 %, de vier bedragkolommen even breed, geen bedrag past niet (ook € 12.345,67; ronde 2)`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'breedte wordt hier zelf gezet');
+    await page.setViewportSize({ width: breedte, height: 900 });
+    await open(page, '/beheer#overzicht', { opslag: 'afwijkend' });
+    const tabel = overzicht(page).locator('table.saldi-tabel');
+    await expect(tabel).toBeVisible();
+    await expect(tabel.locator('tbody tr').nth(5).locator('td').nth(1)).toHaveText('€ 12.445,67');
+    const m = await tabel.evaluate((t) => ({
+      tabel: t.getBoundingClientRect().width,
+      kop: [...t.querySelectorAll('thead th')].map((th) => th.getBoundingClientRect().width),
+      te_smal: [...t.querySelectorAll('td.n')].filter((td) => td.scrollWidth > td.clientWidth).map((td) => td.textContent),
+    }));
+    const bedragen = m.kop.slice(1);
+    expect(Math.max(...bedragen) - Math.min(...bedragen), `bedragkolommen ${bedragen.join(', ')}`).toBeLessThanOrEqual(2);
+    expect(Math.abs(m.kop[0] - 0.28 * m.tabel)).toBeLessThanOrEqual(2);
+    expect(m.te_smal, 'bedragcellen met scrollWidth > clientWidth').toEqual([]);
+  });
+}
 
 // ---------- Saldi in Boekingen (O14, O35, O36) ----------
 test.describe('boekingen: saldi per maand', () => {
