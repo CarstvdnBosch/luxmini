@@ -88,7 +88,7 @@ Zonder `BEHEER_DB` geven al deze routes **503** "Opslag nog niet ingesteld" en t
 Claude heeft geen Cloudflare-token. Deze stappen doe jij in het Cloudflare-dashboard. Geen van de waarden in stap 1 en 3 is geheim. De e-mailadressen in stap 4 zet je nooit in de chat, in GitHub of in de repository.
 
 1. **D1-database maken.** Ga naar Storage & Databases → D1 → Create. Naam: `luxmini-beheer`, location/jurisdictie **EU**. Geef de `database_id` door.
-   - De bouwer zet die dan in `wrangler.jsonc`. Haal de `//` weg voor het blok `d1_databases` en vervang `[DATABASE_ID VAN CARST]`.
+   - Gedaan (29 dec. 2026): `luxmini-beheer` (EU) staat met zijn `database_id` in `wrangler.jsonc` (brief 2026-12-29-beheer-d1).
    - Previews krijgen de binding niet (R11). Een aparte preview-database is een open vraag (V6).
 2. **Migraties toepassen.** Doe dit na de merge van S1 en van elke latere story met een nieuwe migratie. Na de merge van de facturen (brief 2026-12-28-beheer-factuur) komt `migrations/0002_facturen.sql` erbij; dezelfde opdracht past alleen de nog niet toegepaste migraties toe (0001 blijft zoals hij is):
    ```
