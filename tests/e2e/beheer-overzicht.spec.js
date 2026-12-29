@@ -127,11 +127,12 @@ test.describe('overzicht: controle', () => {
     expect(Math.abs(klopt.width - fout.width)).toBeLessThanOrEqual(1);
   });
 
-  test('leeg jaar met een afwijkend beginsaldo: de controle met alleen regel b en "Naar januari", geen saldi (ronde 2)', async ({ page }) => {
+  test('leeg jaar met een afwijkend beginsaldo: alleen de zin met wat te doen, zonder maandlink en zonder "Bekijk de maanden", geen saldi (ronde 3)', async ({ page }) => {
     await open(page, `/beheer#overzicht/${J + 1}`, { opslag: 'afwijkend' });
     const p = overzicht(page);
-    await expect(p.locator('.controle-fout li > span')).toHaveText([`Januari ${J + 1}: het beginsaldo wijkt af van het eindsaldo van december ${J}.`]);
-    await expect(p.locator('.controle-fout').getByRole('link')).toHaveText([`Naar januari ${J + 1}`]);
+    await expect(p.locator('.controle-fout')).toHaveText(`Het beginsaldo op 1 januari ${J + 1} wijkt af van het eindsaldo van december ${J} (€ 12.765,77). Controleer ${J}.`);
+    await expect(p.locator('.controle-fout a, .controle-fout li')).toHaveCount(0);
+    await expect(p.locator('.controle-blok')).not.toContainText('Bekijk de maanden');
     await expect(p.locator('.overzicht-leeg p')).toHaveText([`Nog geen boekingen in ${J + 1}.`, `Beginsaldo op 1 januari ${J + 1}: € 400,00`]);
     await expect(p.locator('.saldi-blok')).toHaveCount(0);
     await expect(p.getByRole('heading', { level: 3 })).toHaveText(['Controle', 'Boekjaren']);

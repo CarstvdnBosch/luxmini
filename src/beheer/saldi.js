@@ -35,6 +35,7 @@ export function eindsaldo(beginsaldoCent, boekingen = []) {
 // bij = ontvangsten (bank en kas), af = uitgaven (bank en kas); eindsaldo = begin + bij − af. Alles in gehele centen; de
 // weergave ("€ 1.234,56", "− € 12,50") gebeurt pas in het scherm (reken.js). S5 (controle eindsaldo bij import) en S6 (verwachte
 // waarden in de export) gebruiken deze functies ook.
+import { toonBedrag } from '../../public/beheer/reken.js';
 
 export const MAANDNAMEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
 const hoofd = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -95,8 +96,13 @@ export function jaarOverzicht({ jaar, beginsaldo_cent, boekingen = [], vorig = n
   if (vorig) {
     const eindVorig = eindsaldo(vorig.beginsaldo_cent, vorig.boekingen || []);
     if (eindVorig !== begin) {
-      punten.push({ maand: 1, soort: 'beginsaldo', vorig_eind_cent: eindVorig,
-        tekst: `Januari ${jaar}: het beginsaldo wijkt af van het eindsaldo van december ${vorig.jaar}.`, link: `Naar januari ${jaar}` });
+      // Een jaar zonder boekingen heeft geen januarikop in Boekingen: dan geen maandlink, maar wat te doen (S3 ronde 3).
+      // Het beginsaldo is na het aanmaken (nog) niet te wijzigen, dus de zin verwijst alleen naar het vorige jaar.
+      punten.push(boekingen.length
+        ? { maand: 1, soort: 'beginsaldo', vorig_eind_cent: eindVorig,
+          tekst: `Januari ${jaar}: het beginsaldo wijkt af van het eindsaldo van december ${vorig.jaar}.`, link: `Naar januari ${jaar}` }
+        : { maand: 1, soort: 'beginsaldo', vorig_eind_cent: eindVorig, link: null,
+          tekst: `Het beginsaldo op 1 januari ${jaar} wijkt af van het eindsaldo van december ${vorig.jaar} (${toonBedrag(eindVorig)}). Controleer ${vorig.jaar}.` });
     }
   }
   for (const m of maanden) {

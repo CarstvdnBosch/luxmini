@@ -224,13 +224,16 @@ function controleBlok(jaar, controle) {
     // Alles klopt (punt 5): vlak op salie, inkt, vinkje; de administratie klopt in zichzelf, daarom de toevoeging over de bank
     uitslag = h('p', { class: 'controle-klopt' }, h('span', { class: 'vink', 'aria-hidden': 'true', text: '✓' }),
       h('span', { text: `Alles klopt in ${jaar}. Vergelijk het eindsaldo met je bankafschrift.` }));
+  } else if (controle.punten.every((p) => !p.link)) {
+    // Jaar zonder boekingen met een afwijkend beginsaldo (S3 ronde 3): alleen de zin van de Worker, zonder maandlink
+    uitslag = h('div', { class: 'melding controle-fout' }, controle.punten.map((p) => h('p', { text: p.tekst })));
   } else {
     // Iets klopt niet: per maand één regel in de woorden van de Worker, met de link naar die maand (ook voor rol lezen, O37)
     uitslag = h('div', { class: 'melding controle-fout' },
       h('p', { text: `Niet alles klopt in ${jaar}. Bekijk de maanden hieronder.` }),
       h('ul', { class: 'controle-punten' }, controle.punten.map((p) => h('li', {},
         h('span', { text: p.tekst }),
-        h('a', { class: 'terug', href: `#boekingen/${jaar}/${String(p.maand).padStart(2, '0')}`, text: p.link })))));
+        p.link ? h('a', { class: 'terug', href: `#boekingen/${jaar}/${String(p.maand).padStart(2, '0')}`, text: p.link }) : null))));
   }
   return h('section', { class: 'controle-blok', 'aria-labelledby': kopId }, kop, uitslag);
 }

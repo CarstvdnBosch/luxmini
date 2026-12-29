@@ -444,3 +444,4 @@ dl.s-regels .eind { font-weight: 600; }
 .saldi-tabel { table-layout: fixed; }
 .saldi-tabel thead th:first-child { width: 28%; }
 .saldi-tabel thead th.n { width: 18%; }
+.controle-fout > p:last-child { margin-bottom: 0; }

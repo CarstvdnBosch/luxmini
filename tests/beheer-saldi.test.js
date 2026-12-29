@@ -270,11 +270,12 @@ for (const [naam, maak, skip] of OPSLAGEN) {
       assert.equal(fout.bedrag_cent, 4000);
       // de boekingenlijst en het overzicht geven dezelfde saldi (O36)
       assert.deepEqual(l.data.overzicht.maanden, r.data.overzicht.maanden);
-      // leeg jaar erna (ronde 2): geen boekingen, maar het beginsaldo (€ 400,00) wijkt af van december (€ 12.765,77): alleen regel b
+      // leeg jaar erna (ronde 2/3): geen boekingen, maar het beginsaldo (€ 400,00) wijkt af van december (€ 12.765,77): alleen
+      // regel b, zonder maandlink (er is geen januarikop) en met het eindsaldo van december in de zin
       const leeg = await vraag(opslag, `/api/beheer/overzicht?jaar=${jaar + 1}`);
       assert.equal(leeg.data.overzicht.aantal, 0);
       assert.deepEqual(leeg.data.overzicht.controle.punten.map((p) => [p.soort, p.tekst, p.link]), [
-        ['beginsaldo', `Januari ${jaar + 1}: het beginsaldo wijkt af van het eindsaldo van december ${jaar}.`, `Naar januari ${jaar + 1}`],
+        ['beginsaldo', `Het beginsaldo op 1 januari ${jaar + 1} wijkt af van het eindsaldo van december ${jaar} (€ 12.765,77). Controleer ${jaar}.`, null],
       ]);
     });
 
