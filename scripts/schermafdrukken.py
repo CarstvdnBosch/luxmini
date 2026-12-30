@@ -218,10 +218,10 @@ def beheer_actie(page, actie):
             tekst = tekst.replace("komma@voorbeeld.test", "kapot adres@voorbeeld.test")
         page.get_by_label("Wix-export (.csv)").set_input_files({"name": naam, "mimeType": "text/csv", "buffer": tekst.encode("utf-8")})
         page.get_by_role("button", name="Bekijk de voorvertoning").click()
-        page.locator("#facturen-app h2:focus").wait_for()
+        page.locator("#klanten-app h2:focus").wait_for()
         if actie in ("wix-import-fout", "wix-na-import"):
             page.get_by_role("button", name="Opslaan", exact=True).click()
-            page.locator("#facturen-app > .melding[role=alert]:focus" if actie == "wix-import-fout" else "#factuur-status:not(:empty)").wait_for()
+            page.locator("#klanten-app > .melding[role=alert]:focus" if actie == "wix-import-fout" else "#klant-status:not(:empty)").wait_for()
         page.evaluate("window.scrollTo(0, 0)")
 
 def export_actie(page, stand):
