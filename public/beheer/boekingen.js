@@ -27,6 +27,24 @@ export function h(tag, attrs, ...kinderen) {
   return el;
 }
 export const leeg = (el) => { while (el.firstChild) el.removeChild(el.firstChild); };
+
+/** Vervangt de inhoud van houder en neemt de focus mee (brief 2026-12-30-beheer-focus-maandlink): had een element in houder de
+ * focus (bijv. een maandlink waar je met Tab op staat terwijl het scherm nog wordt ververst), dan krijgt hetzelfde element in de
+ * nieuwe inhoud de focus (zelfde id, of een link met hetzelfde adres en dezelfde tekst), zodat de focus nooit op body valt. */
+export function vervangInhoud(houder, inhoud) {
+  const actief = document.activeElement;
+  const had = actief && actief !== houder && houder.contains(actief) ? actief : null;
+  leeg(houder);
+  houder.append(...inhoud);
+  if (!had || had.isConnected) return;
+  let zelfde = null;
+  if (had.id) zelfde = houder.querySelector('#' + CSS.escape(had.id));
+  else if (had.tagName === 'A' && had.getAttribute('href')) {
+    zelfde = Array.prototype.find.call(houder.querySelectorAll('a[href]'),
+      (a) => a.getAttribute('href') === had.getAttribute('href') && a.textContent === had.textContent) || null;
+  }
+  if (zelfde) zelfde.focus({ preventScroll: true });
+}
 let teller = 0;
 const nieuwId = (voor) => `bk-${voor}-${++teller}`;
 
@@ -213,8 +231,7 @@ async function route() {
 
 function scherm(versie, ...inhoud) {
   if (versie !== schermVersie) return false;
-  leeg(app);
-  app.append(...inhoud.flat(Infinity).filter((x) => x != null && x !== false));
+  vervangInhoud(app, inhoud.flat(Infinity).filter((x) => x != null && x !== false));
   const kop = app.querySelector(':scope > .balkje') || app.querySelector(':scope > .paneel-kop');
   if (statusRegel && kop) kop.after(statusRegel);
   return true;

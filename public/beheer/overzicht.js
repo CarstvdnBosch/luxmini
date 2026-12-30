@@ -10,7 +10,7 @@
 // 5b voorbelasting, Te betalen / Terug te vragen); de bedragen rekent de Worker (src/beheer/btw.js), het scherm rondt niets af.
 // S5 (#48; Ontwerprichting S5 punt 1–5, O42–O48): #import (import.js) met "Importeer uit Excel" in "Boekjaren" en de link
 // "Of importeer een boekjaar uit je Excel" in de lege staat (alleen rol schrijven); na importeren Overzicht op dat jaar.
-import { h, leeg, api, bevestig, toonFouten, gekozenBoekjaar, kiesBoekjaar, standaardJaar, naarNieuwBoekjaar } from './boekingen.js';
+import { h, leeg, vervangInhoud, api, bevestig, toonFouten, gekozenBoekjaar, kiesBoekjaar, standaardJaar, naarNieuwBoekjaar } from './boekingen.js';
 import { naarCenten, toonBedrag, toonIban, zichtbareMaanden, maandNaam, kwartaalStand } from './reken.js';
 import { toonImport } from './import.js';
 
@@ -103,8 +103,8 @@ function toonImportScherm(versie) {
 
 function scherm(versie, ...inhoud) {
   if (versie !== schermVersie) return false;
-  leeg(app);
-  app.append(...inhoud.flat(Infinity).filter((x) => x != null && x !== false));
+  // de focus blijft op dezelfde link of hetzelfde veld als het overzicht na "terug naar Overzicht" opnieuw wordt opgebouwd
+  vervangInhoud(app, inhoud.flat(Infinity).filter((x) => x != null && x !== false));
   const kop = app.querySelector(':scope > .balkje') || app.querySelector(':scope > .paneel-kop');
   if (statusRegel && kop) kop.after(statusRegel);
   return true;
