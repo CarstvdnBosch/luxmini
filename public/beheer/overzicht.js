@@ -1,0 +1,309 @@
+// LUX mini — beheer: tab Overzicht en een nieuw boekjaar (brief 2026-11-07-beheer-administratie, S7; Ontwerprichting S7 punt 1–5,
+// O15–O17, O20–O23, O28–O32). Schermen achter # in de tab Overzicht: #overzicht en #overzicht/<jaar> (jaarkeuze, blok
+// "Boekjaren" met "+ Nieuw boekjaar" en afsluiten/heropenen) en #boekjaar/nieuw (het scherm is de bevestiging).
+// Patroon van boekingen.js en facturen.js: alle tekst via textContent, voor rol lezen worden geen knoppen, links of velden
+// gemaakt om iets te veranderen. Hulpfuncties en het gekozen boekjaar (O23) komen uit boekingen.js.
+// De saldi per maand (S3) komen later op de plek van de zin "Hier komen de saldi …"; het blok "Boekjaren" blijft onderaan.
+import { h, leeg, api, bevestig, toonFouten, gekozenBoekjaar, kiesBoekjaar, standaardJaar, naarNieuwBoekjaar } from './boekingen.js';
+import { naarCenten, toonBedrag, toonIban } from './reken.js';
+
+const app = document.getElementById('overzicht-app');
+const statusRegel = document.getElementById('overzicht-status');
+if (app) start();
+
+const NIET_GEMAAKT = 'Het boekjaar is niet gemaakt. Je invoer staat er nog; probeer het opnieuw.';
+const ZIN_LATER = 'Hier komen de saldi per maand en de btw per kwartaal.';
+const IBAN_HULP = 'Zoals op je bankpas: landcode, 2 cijfers en je rekeningnummer.'; // zoals Instellingen voor facturen
+
+// Zichtbare statusmelding van Overzicht (role="status"); alleenVoorlezen: geen vak in beeld (bijv. "Boekjaar 2026").
+function meld(tekst, alleenVoorlezen = false) {
+  if (!statusRegel) return;
+  statusRegel.classList.toggle('sr-only', alleenVoorlezen);
+  statusRegel.textContent = '';
+  setTimeout(() => { statusRegel.textContent = tekst; }, 30);
+}
+function wisMelding() { if (statusRegel && statusRegel.textContent) statusRegel.textContent = ''; }
+
+// ---------- Start en adressen ----------
+let magSchrijven = false;
+let eersteKeer = true;
+let schermVersie = 0;
+let tabGeklikt = 0;
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[role="tab"]')) tabGeklikt = Date.now(); }, true);
+
+async function start() {
+  const r = await api('ik');
+  magSchrijven = r.ok && r.data.rol === 'schrijven';
+  window.addEventListener('hashchange', route);
+  route();
+}
+
+function adres() {
+  const naam = (location.hash || '').slice(1);
+  if (naam === 'overzicht') return { scherm: 'overzicht', jaar: null };
+  const m = /^overzicht\/([0-9]{4})$/.exec(naam);
+  if (m) return { scherm: 'overzicht', jaar: Number(m[1]) };
+  if (naam === 'boekjaar/nieuw') return { scherm: 'nieuw' };
+  if (/^(overzicht|boekjaar)(\/|$)/.test(naam)) return { scherm: 'overzicht', jaar: null };
+  return null; // een andere tab
+}
+
+async function route() {
+  const a = adres();
+  if (!a) {
+    // naar een andere tab: het formulier "Nieuw boekjaar" gaat weg, zodat er geen verborgen formulier blijft staan
+    if (app.querySelector('form')) { schermVersie++; leeg(app); app.append(h('h2', { class: 'paneel-kop', text: 'Overzicht' })); }
+    eersteKeer = false;
+    return;
+  }
+  const versie = ++schermVersie;
+  wisMelding();
+  // focus naar de kop van het nieuwe scherm, behalve bij het laden en als je met de tabrij wisselt (zoals Boekingen, O3)
+  const vanTab = (document.activeElement && document.activeElement.getAttribute('role') === 'tab') || Date.now() - tabGeklikt < 1000;
+  tabGeklikt = 0;
+  const focus = !eersteKeer && !vanTab;
+  eersteKeer = false;
+  const kop = a.scherm === 'nieuw' ? await toonNieuw(versie) : await toonOverzicht(versie, a.jaar);
+  if (versie !== schermVersie) return;
+  if (focus && kop) kop.focus({ preventScroll: true });
+}
+
+function scherm(versie, ...inhoud) {
+  if (versie !== schermVersie) return false;
+  leeg(app);
+  app.append(...inhoud.flat(Infinity).filter((x) => x != null && x !== false));
+  const kop = app.querySelector(':scope > .balkje') || app.querySelector(':scope > .paneel-kop');
+  if (statusRegel && kop) kop.after(statusRegel);
+  return true;
+}
+
+function geenOpslag(versie, r) {
+  const kop = h('h2', { class: 'paneel-kop', tabindex: '-1', text: 'Overzicht' });
+  const tekst = r.status === 503 ? 'Het overzicht is nog niet beschikbaar: de opslag is nog niet ingesteld.'
+    : (r.data && r.data.fout) || 'Het overzicht kon niet worden geladen. Ververs de pagina.';
+  scherm(versie, kop, h('p', { class: 'melding', text: tekst }));
+  return kop;
+}
+
+const afgeslotenTekst = (jaar) => `Boekjaar ${jaar} is afgesloten. Je kunt het bekijken en exporteren.`;
+const optieTekst = (j) => (j.afgesloten ? `${j.jaar} (afgesloten)` : String(j.jaar));
+
+// ---------- Overzicht (punt 1, 4 en 5; O16, O23, O28, O31, O32) ----------
+async function toonOverzicht(versie, gevraagdJaar) {
+  const jr = await api('boekjaren');
+  if (!jr.ok) return geenOpslag(versie, jr);
+  const jaren = jr.data.boekjaren || [];
+  const kop = h('h2', { class: 'paneel-kop', id: 'overzicht-kop', tabindex: '-1', text: 'Overzicht' });
+
+  // Lege staat (punt 5): geen jaarkeuze; rol schrijven heeft "+ Nieuw boekjaar" als enige knop (O32)
+  if (!jaren.length) {
+    kiesBoekjaar(null);
+    const inhoud = magSchrijven
+      ? [h('p', { text: 'Er is nog geen boekjaar. Begin hier je eerste boekjaar.' }), h('a', { class: 'knop knop-hoofd', href: '#boekjaar/nieuw', text: '+ Nieuw boekjaar' })]
+      : [h('p', { text: 'Er is nog geen boekjaar. Zodra er een is, zie je hier het overzicht.' })];
+    scherm(versie, h('div', { class: 'balkje' }, kop), h('div', { class: 'leeg-lijst' }, inhoud));
+    return kop;
+  }
+
+  let jaar = gevraagdJaar && jaren.some((j) => j.jaar === gevraagdJaar) ? gevraagdJaar : standaardJaar(jaren);
+  kiesBoekjaar(jaar);
+
+  // Jaarkeuze (O23): één <select>, wordt bij een ander jaar of na afsluiten niet opnieuw gemaakt (focus blijft)
+  const keuzeId = 'ov-jaar';
+  const keuze = h('select', { id: keuzeId }, jaren.map((j) => h('option', { value: String(j.jaar), text: optieTekst(j) })));
+  keuze.value = String(jaar);
+  const balk = h('div', { class: 'balkje' }, kop, h('div', { class: 'jaarkeuze' }, h('label', { class: 'veld', for: keuzeId, text: 'Boekjaar' }), keuze));
+  const regel = h('p', { class: 'meekijken afgesloten-regel', hidden: true });
+  const zin = h('p', { class: 'overzicht-zin', text: ZIN_LATER });
+
+  // Blok "Boekjaren" (alleen rol schrijven, O15, O31): "+ Nieuw boekjaar" en afsluiten/heropenen van het gekozen jaar
+  let blok = null;
+  let wissel = null;
+  let fout = null;
+  if (magSchrijven) {
+    const blokKop = h('h3', { class: 'groep-kop', id: 'ov-boekjaren-kop', text: 'Boekjaren' });
+    wissel = h('button', { class: 'knop', type: 'button', id: 'ov-wissel' });
+    fout = h('p', { class: 'melding', role: 'alert', hidden: true });
+    blok = h('section', { class: 'apart boekjaren-blok', 'aria-labelledby': 'ov-boekjaren-kop' }, blokKop,
+      h('div', { class: 'acties' }, h('a', { class: 'knop knop-hoofd', href: '#boekjaar/nieuw', text: '+ Nieuw boekjaar' }), wissel), fout);
+    wissel.addEventListener('click', () => wisselAfgesloten());
+  }
+
+  const vanJaar = (j) => jaren.find((x) => x.jaar === j);
+  function bijwerken() {
+    const bj = vanJaar(jaar);
+    regel.textContent = bj.afgesloten ? afgeslotenTekst(jaar) : '';
+    regel.hidden = !bj.afgesloten;
+    for (const o of keuze.options) o.textContent = optieTekst(vanJaar(Number(o.value)));
+    if (wissel) wissel.textContent = bj.afgesloten ? `Heropen ${jaar}` : `Sluit ${jaar} af`;
+  }
+  bijwerken();
+
+  keuze.addEventListener('change', () => {
+    jaar = Number(keuze.value);
+    kiesBoekjaar(jaar);
+    if (history.replaceState) history.replaceState(null, '', `#overzicht/${jaar}`);
+    if (fout) fout.hidden = true;
+    bijwerken();
+    meld(`Boekjaar ${jaar}`, true);
+  });
+
+  // Afsluiten en heropenen (punt 4; O31, V5): altijd met een bevestiging, "Annuleren" heeft de focus
+  let bezig = false;
+  async function wisselAfgesloten() {
+    if (bezig) return;
+    const j = jaar;
+    const dicht = vanJaar(j).afgesloten;
+    bezig = true;
+    try {
+      fout.hidden = true;
+      const gegevens = await api('boekjaren/' + j);
+      const aantal = gegevens.ok ? String(gegevens.data.boekjaar.aantal_boekingen) : '–';
+      const ja = await bevestig(dicht
+        ? { kop: `Boekjaar ${j} heropenen?`, regels: [['Boekjaar', String(j)], ['Boekingen', aantal]],
+          zin: `Daarna kun je boekingen in ${j} weer toevoegen, wijzigen en verwijderen. Sluit het jaar daarna weer af.`, ja: 'Heropenen' }
+        : { kop: `Boekjaar ${j} afsluiten?`, regels: [['Boekjaar', String(j)], ['Boekingen', aantal]],
+          zin: `Daarna kun je ${j} bekijken en exporteren, maar niet meer wijzigen. Heropenen kan later.`, ja: 'Afsluiten' });
+      if (!ja) return;
+      const r = await api(`boekjaren/${j}/${dicht ? 'heropenen' : 'afsluiten'}`, { methode: 'POST', body: {} });
+      if (!r.ok) {
+        fout.textContent = dicht ? `Boekjaar ${j} is niet heropend. Probeer het opnieuw.` : `Boekjaar ${j} is niet afgesloten. Probeer het opnieuw.`;
+        fout.hidden = false;
+        wissel.focus();
+        return;
+      }
+      vanJaar(j).afgesloten = !!r.data.boekjaar.afgesloten;
+      bijwerken();
+      meld(vanJaar(j).afgesloten ? `Boekjaar ${j} is afgesloten.` : `Boekjaar ${j} is weer open.`);
+      wissel.focus(); // de knop met de nieuwe tekst ("Heropen …" of "Sluit … af")
+    } finally { bezig = false; }
+  }
+
+  if (!scherm(versie, balk, regel, zin, blok)) return null;
+  return kop;
+}
+
+// ---------- Nieuw boekjaar (punt 2 en 3; O20, O29, O30) ----------
+function veld({ id, label, waarde = '', hulp, attrs = {} }) {
+  const hulpId = hulp ? id + '-hulp' : null;
+  const invoer = h('input', { id, name: id, type: 'text', 'aria-describedby': hulpId, ...attrs });
+  invoer.value = waarde == null ? '' : String(waarde);
+  return h('div', { class: 'veld-blok' }, h('label', { class: 'veld', for: id, text: label }), hulp ? h('p', { class: 'hulp', id: hulpId, text: hulp }) : null, invoer);
+}
+
+async function toonNieuw(versie) {
+  if (!magSchrijven) { location.replace('#overzicht'); return null; } // rol lezen: geen nieuw boekjaar (O15)
+  const r = await api('boekjaren/voorstel');
+  if (!r.ok) return geenOpslag(versie, r);
+  const v = r.data.voorstel;
+  const volgend = v.soort === 'volgend';
+  const terugJaar = gekozenBoekjaar();
+
+  const kop = h('h2', { class: 'paneel-kop', tabindex: '-1', text: 'Nieuw boekjaar' });
+  const form = h('form', { class: 'factuur-form boekjaar-form', novalidate: true });
+  const foutBoven = h('p', { class: 'melding', role: 'alert', tabindex: '-1', hidden: true });
+  const knop = h('button', { class: 'knop knop-hoofd', type: 'submit' });
+
+  // ----- Velden -----
+  let jaarInvoer = null;
+  const delen = [foutBoven];
+  if (volgend) {
+    delen.push(h('dl', { class: 'gegevens boekjaar-gegevens' },
+      h('dt', { text: 'Nieuw boekjaar' }), h('dd', { text: String(v.jaar) }),
+      h('dt', { text: 'Vorig boekjaar' }), h('dd', { text: String(v.vorig.jaar) })));
+  } else {
+    const jaarBlok = veld({ id: 'bj-jaar', label: 'Jaar', waarde: v.jaar, attrs: { inputmode: 'numeric', maxlength: '4', autocomplete: 'off', pattern: '[0-9]{4}' } });
+    jaarInvoer = jaarBlok.querySelector('input');
+    delen.push(jaarBlok);
+  }
+  const eind = volgend ? v.vorig.eindsaldo_cent : null;
+  const saldoBlok = veld({
+    id: 'bj-beginsaldo',
+    label: volgend ? `Beginsaldo op 1 januari ${v.jaar}` : 'Beginsaldo op 1 januari',
+    waarde: volgend ? toonBedrag(eind) : '',
+    hulp: volgend ? `Eindsaldo december ${v.vorig.jaar}: ${toonBedrag(eind)}.` : 'Het saldo van je zakelijke rekening en kas samen aan het begin van het jaar.',
+    // een negatief saldo mag (rood staan): inputmode text, want het cijfertoetsenbord van iOS heeft geen minteken
+    attrs: { inputmode: 'text', autocomplete: 'off', spellcheck: 'false' },
+  });
+  const saldo = saldoBlok.querySelector('input');
+  // bij een afwijking van het eindsaldo van december een melding, geen blokkade (punt 2)
+  let afwijking = null;
+  if (volgend) {
+    afwijking = h('p', { class: 'hulp afwijking', id: 'bj-beginsaldo-afwijking', hidden: true, text: `Dit wijkt af van het eindsaldo van december ${v.vorig.jaar} (${toonBedrag(eind)}).` });
+    saldoBlok.append(afwijking);
+    const kijkAfwijking = () => {
+      const c = naarCenten(saldo.value);
+      const wijkt = c !== null && c !== eind;
+      afwijking.hidden = !wijkt;
+      const d = (saldo.getAttribute('aria-describedby') || '').split(' ').filter((x) => x && x !== afwijking.id);
+      if (wijkt) d.push(afwijking.id);
+      saldo.setAttribute('aria-describedby', d.join(' '));
+    };
+    saldo.addEventListener('input', kijkAfwijking);
+  }
+  saldo.addEventListener('blur', () => { const c = naarCenten(saldo.value); if (c !== null) saldo.value = toonBedrag(c); });
+  delen.push(saldoBlok);
+
+  const ibanBlok = veld({ id: 'bj-iban', label: 'Rekeningnummer (IBAN)', waarde: toonIban(v.iban), hulp: IBAN_HULP,
+    attrs: { autocapitalize: 'characters', spellcheck: 'false', autocomplete: 'off' } });
+  const iban = ibanBlok.querySelector('input');
+  iban.addEventListener('blur', () => { iban.value = toonIban(iban.value); });
+  delen.push(ibanBlok);
+
+  if (volgend) {
+    delen.push(h('p', { class: 'boekjaar-zin', text: v.vorig.afgesloten ? `Boekjaar ${v.vorig.jaar} is al afgesloten.`
+      : `Boekjaar ${v.vorig.jaar} wordt afgesloten. Je kunt het daarna nog bekijken en exporteren. Heropenen kan onder Overzicht.` }));
+  }
+  delen.push(h('div', { class: 'acties' }, knop));
+  form.append(...delen);
+
+  // de knop noemt het jaar (O29); bij een ongeldig jaar alleen "Begin boekjaar"
+  const knopTekst = () => {
+    const j = volgend ? String(v.jaar) : jaarInvoer.value.trim();
+    knop.textContent = /^[0-9]{4}$/.test(j) ? `Begin boekjaar ${j}` : 'Begin boekjaar';
+  };
+  knopTekst();
+  if (jaarInvoer) jaarInvoer.addEventListener('input', knopTekst);
+  form.addEventListener('input', wisMelding);
+
+  // ----- Fouten (O18): bij het veld, invoer blijft, focus naar de eerste fout -----
+  const VELD = { jaar: jaarInvoer, beginsaldo: saldo, iban };
+  const vind = (k) => VELD[k] || null;
+  function fouten(velden, melding) {
+    const metVeld = Object.fromEntries(Object.entries(velden || {}).filter(([k]) => vind(k)));
+    const eerste = toonFouten(form, metVeld, vind);
+    const zonderVeld = Object.entries(velden || {}).filter(([k]) => !vind(k)).map(([, m]) => m);
+    foutBoven.textContent = [melding, ...zonderVeld].filter(Boolean).join(' ');
+    foutBoven.hidden = !foutBoven.textContent; // bij alleen een fout onder het jaarveld (409) geen leeg vak erboven
+    (eerste || foutBoven).focus();
+  }
+  function algemeneFout(tekst) { toonFouten(form, {}, vind); foutBoven.textContent = tekst; foutBoven.hidden = false; foutBoven.focus(); }
+
+  // ----- Bevestigen: het scherm is de bevestiging (geen extra dialoog) -----
+  let bezig = false;
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (bezig) return;
+    bezig = true;
+    knop.disabled = true;
+    try {
+      const body = { jaar: volgend ? v.jaar : jaarInvoer.value.trim(), beginsaldo: saldo.value, iban: iban.value };
+      const uit = await api('boekjaren', { methode: 'POST', body });
+      if (!uit.ok) {
+        if (uit.status === 422) fouten(uit.data.velden, uit.data.fout);
+        else if (uit.status === 409 && uit.data.velden && uit.data.velden.jaar && jaarInvoer) fouten({ jaar: uit.data.velden.jaar }, '');
+        else if (uit.status === 409) algemeneFout(uit.data.fout || NIET_GEMAAKT);
+        else algemeneFout(NIET_GEMAAKT);
+        return;
+      }
+      const nieuw = uit.data.boekjaar.jaar;
+      const vorig = uit.data.vorig;
+      const tekst = vorig && !vorig.was_al_afgesloten ? `Boekjaar ${nieuw} is begonnen. Boekjaar ${vorig.jaar} is afgesloten.` : `Boekjaar ${nieuw} is begonnen.`;
+      naarNieuwBoekjaar(nieuw, tekst); // tab Boekingen op het nieuwe jaar, focus op de kop (O30)
+    } finally { bezig = false; knop.disabled = false; }
+  });
+
+  const terug = h('a', { class: 'terug', href: terugJaar ? `#overzicht/${terugJaar}` : '#overzicht', text: '← Overzicht' });
+  if (!scherm(versie, terug, kop, form)) return null;
+  return kop;
+}

@@ -2,6 +2,7 @@
 // O21–O27 en de lege staat). Schermen achter # in de tab Boekingen: #boekingen/<jaar> (lijst per maand), #boeking/nieuw en
 // #boeking/<id> (invulscherm). Patroon van facturen.js: alle tekst via textContent (nooit als HTML), voor rol lezen en in een
 // afgesloten boekjaar worden geen knoppen, links of velden gemaakt om iets te veranderen. Bedragen met reken.js (zoals de Worker).
+// S7: overzicht.js (tab Overzicht, nieuw boekjaar) hergebruikt de hulpfuncties hieronder en deelt het gekozen boekjaar (O23).
 import { naarCenten, toonBedrag, toonDatum, MIN } from './reken.js';
 
 const app = document.getElementById('boekingen-app');
@@ -9,7 +10,7 @@ const statusRegel = document.getElementById('boeking-status');
 if (app) start();
 
 // ---------- Hulp ----------
-function h(tag, attrs, ...kinderen) {
+export function h(tag, attrs, ...kinderen) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
@@ -22,7 +23,7 @@ function h(tag, attrs, ...kinderen) {
   for (const kind of kinderen.flat(Infinity)) if (kind != null && kind !== false) el.append(kind instanceof Node ? kind : document.createTextNode(String(kind)));
   return el;
 }
-const leeg = (el) => { while (el.firstChild) el.removeChild(el.firstChild); };
+export const leeg = (el) => { while (el.firstChild) el.removeChild(el.firstChild); };
 let teller = 0;
 const nieuwId = (voor) => `bk-${voor}-${++teller}`;
 
@@ -44,7 +45,7 @@ function meld(tekst, meenemen = false, alleenVoorlezen = false) {
 }
 function wisMelding() { if (statusRegel && statusRegel.textContent) statusRegel.textContent = ''; }
 
-async function api(pad, { methode = 'GET', body } = {}) {
+export async function api(pad, { methode = 'GET', body } = {}) {
   const opties = { method: methode, credentials: 'same-origin', headers: { Accept: 'application/json' } };
   if (body !== undefined) { opties.headers['Content-Type'] = 'application/json'; opties.body = JSON.stringify(body); }
   try {
@@ -63,7 +64,7 @@ function laatst() { try { return JSON.parse(localStorage.getItem(LAATST) || '{}'
 function bewaarLaatst(rubriek, rekening) { try { localStorage.setItem(LAATST, JSON.stringify({ rubriek, rekening })); } catch { /* geen opslag */ } }
 
 /** Foutmeldingen bij de velden (O18). fouten: { sleutel: melding }; vind: sleutel → element. Geeft het eerste veld voor de focus. */
-function toonFouten(houder, fouten, vind) {
+export function toonFouten(houder, fouten, vind) {
   for (const el of houder.querySelectorAll('.fout')) el.remove();
   for (const el of houder.querySelectorAll('[aria-invalid], [aria-describedby]')) {
     el.removeAttribute('aria-invalid');
@@ -97,7 +98,7 @@ function toonFouten(houder, fouten, vind) {
 }
 
 // ---------- Bevestigen (modaal dialog; focus start op Annuleren, Esc sluit, focus terug; O19, O22) ----------
-function bevestig({ kop, regels = [], zin, ja }) {
+export function bevestig({ kop, regels = [], zin, ja }) {
   return new Promise((klaar) => {
     const opener = document.activeElement;
     const kopId = nieuwId('dlg');
@@ -132,6 +133,19 @@ let schermVersie = 0;
 let gekozenJaar = null;
 let focusNaLijst = null; // na verwijderen: de kop van die maand (O27)
 let rubriekLijst = null; // { rubrieken, btw_codes }
+let forceerFocus = false; // na een nieuw boekjaar: focus op de kop "Boekingen" (O30)
+
+// ---------- Gedeeld met overzicht.js (S7) ----------
+/** Het gekozen boekjaar geldt voor Boekingen, Overzicht en Exporteren (O23). */
+export const gekozenBoekjaar = () => gekozenJaar;
+export function kiesBoekjaar(jaar) { gekozenJaar = jaar; }
+/** Na "Begin boekjaar …": tab Boekingen op het nieuwe jaar, met de statusmelding en de focus op de kop (O30). */
+export function naarNieuwBoekjaar(jaar, tekst) {
+  gekozenJaar = jaar;
+  forceerFocus = true;
+  meld(tekst, true);
+  location.hash = `#boekingen/${jaar}`;
+}
 
 // Een klik of tik op een tab telt als "vanuit de tabrij", ook in Safari, waar een aangetikte knop geen focus krijgt (O3).
 let tabGeklikt = 0;
@@ -171,7 +185,8 @@ async function route() {
   // Focus naar de kop van het nieuwe scherm, behalve bij het laden en als je met de tabrij wisselt (O3: focus blijft op de tab)
   const vanTab = (document.activeElement && document.activeElement.getAttribute('role') === 'tab') || Date.now() - tabGeklikt < 1000;
   tabGeklikt = 0;
-  const focus = !eersteKeer && !vanTab;
+  const focus = forceerFocus || (!eersteKeer && !vanTab);
+  forceerFocus = false;
   eersteKeer = false;
   let kop = null;
   if (a.scherm === 'lijst') kop = await toonLijst(versie, a.jaar);
@@ -205,8 +220,8 @@ function geenOpslag(versie, r) {
   return kop;
 }
 
-/** Standaard boekjaar (O23): het lopende kalenderjaar als dat bestaat, anders het nieuwste. */
-function standaardJaar(jaren) {
+/** Standaard boekjaar (O23): het gekozen jaar, anders het lopende kalenderjaar als dat bestaat, anders het nieuwste. */
+export function standaardJaar(jaren) {
   if (gekozenJaar && jaren.some((j) => j.jaar === gekozenJaar)) return gekozenJaar;
   const nu = jaren.find((j) => j.jaar === lopendJaar());
   return (nu || jaren[0]).jaar;
@@ -230,12 +245,14 @@ async function toonLijst(versie, gevraagdJaar) {
   const jaren = jr.data.boekjaren || [];
   const kop = h('h2', { class: 'paneel-kop', id: 'boekingen-kop', tabindex: '-1', text: 'Boekingen' });
 
-  // Lege staat "nog geen boekjaar" (S2 criterium 10): zonder knop en zonder jaarkeuze
+  // Lege staat "nog geen boekjaar" (S2 criterium 10): zonder knop en zonder jaarkeuze; rol schrijven krijgt de link naar
+  // Overzicht, waar het eerste boekjaar begint (S7, O32: 44 px, geen pijl)
   if (!jaren.length) {
     gekozenJaar = null;
     const zin = magSchrijven ? 'Er is nog geen boekjaar. Zodra er een boekjaar is, kun je hier je boekingen invoeren.'
       : 'Er is nog geen boekjaar. Zodra er een is, zie je hier de boekingen.';
-    scherm(versie, h('div', { class: 'balkje' }, kop), h('div', { class: 'leeg-lijst' }, h('p', { text: zin })));
+    const verder = magSchrijven ? h('p', { class: 'leeg-verder' }, h('a', { class: 'terug', href: '#overzicht', text: 'Begin een boekjaar onder Overzicht' })) : null;
+    scherm(versie, h('div', { class: 'balkje' }, kop), h('div', { class: 'leeg-lijst' }, h('p', { text: zin }), verder));
     return kop;
   }
 

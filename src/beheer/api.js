@@ -1,4 +1,5 @@
-// Beheer: routes voor /beheer (statische schermen) en /api/beheer/* (gegevens): facturen (facturen-api.js) en boekingen (boekingen-api.js, S2).
+// Beheer: routes voor /beheer (statische schermen) en /api/beheer/* (gegevens): facturen (facturen-api.js), boekingen
+// (boekingen-api.js, S2) en boekjaren (boekjaar-api.js, S7: nieuw boekjaar, afsluiten en heropenen).
 // Brief 2026-11-07-beheer-administratie, S1.
 //
 // De logica krijgt van buitenaf mee (R14):
@@ -9,6 +10,7 @@
 import { eigenOrigin } from './toegang.js';
 import { facturenRoute, printRoute } from './facturen-api.js';
 import { boekingenRoute } from './boekingen-api.js';
+import { boekjaarRoute } from './boekjaar-api.js';
 
 export const BEVEILIGING = {
   'Cache-Control': 'no-store',
@@ -81,11 +83,8 @@ export async function behandelBeheer(request, { wieIsHet, opslag, assets }) {
         if (request.method !== 'GET') return json({ fout: 'Methode niet toegestaan' }, 405);
         return json({ rol: wie.rol, email: wie.email });
       }
-      if (route === '/api/beheer/boekjaren') {
-        if (request.method !== 'GET') return json({ fout: 'Methode niet toegestaan' }, 405);
-        if (!opslag) return json({ fout: 'Opslag nog niet ingesteld' }, 503);
-        return json({ boekjaren: await opslag.boekjaren() });
-      }
+      const boekjaarAntwoord = await boekjaarRoute(request, route, { wie, opslag, json });
+      if (boekjaarAntwoord) return boekjaarAntwoord;
       const boekingAntwoord = await boekingenRoute(request, route, { wie, opslag, json });
       if (boekingAntwoord) return boekingAntwoord;
       const factuurAntwoord = await facturenRoute(request, route, { wie, opslag, json });

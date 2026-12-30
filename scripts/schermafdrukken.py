@@ -18,8 +18,13 @@ elk voor rol schrijven en lezen ("beheer-facturen-<rol>", "beheer-factuur-nieuw-
 "beheer-print-<rol>"). Rol lezen kan geen nieuwe factuur maken: dat scherm valt voor lezen terug op de lijst.
 Boekingen (brief 2026-11-07-beheer-administratie, S2): "beheer-boekingen-<rol>" (lijst per maand), "beheer-boeking-nieuw-<rol>"
 (invulscherm; voor lezen terug naar de lijst) en "beheer-boekingen-leeg-<rol>" (nog geen boekjaar, testopslag "leeg").
+Nieuw boekjaar (S7): "beheer-overzicht-<rol>" (open jaar), "beheer-overzicht-afgesloten-<rol>", "beheer-overzicht-leeg-<rol>",
+"beheer-boekjaar-nieuw-schrijven" (volgend jaar), "beheer-boekjaar-eerste-schrijven" (eerste jaar, testopslag "leeg"),
+"beheer-boekjaar-afsluiten-schrijven" en "beheer-boekjaar-heropenen-schrijven" (de bevestigingen open) en
+"beheer-boekingen-nieuw-jaar-schrijven" (Boekingen direct na "Begin boekjaar …"). Deze schermen, en "beheer-boekingen-leeg-<rol>"
+(met de link naar Overzicht), worden ook op 360 px gefotografeerd (code "s").
 """
-import sys, pathlib, threading, functools, subprocess, socket, time
+import sys, pathlib, threading, functools, subprocess, socket, time, datetime
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from playwright.sync_api import sync_playwright
 
@@ -37,10 +42,37 @@ for _rol in ("schrijven", "lezen"):
     BEHEER[f"beheer-boekingen-{_rol}"] = (_rol, "beheer#boekingen")
     BEHEER[f"beheer-boeking-nieuw-{_rol}"] = (_rol, "beheer#boeking/nieuw")
     BEHEER[f"beheer-boekingen-leeg-{_rol}"] = (_rol, "beheer#boekingen", "leeg")
+    # nieuw boekjaar (S7): overzicht met een open, een afgesloten en geen boekjaar
+    BEHEER[f"beheer-overzicht-{_rol}"] = (_rol, "beheer#overzicht")
+    BEHEER[f"beheer-overzicht-afgesloten-{_rol}"] = (_rol, f"beheer#overzicht/{datetime.date.today().year - 1}")
+    BEHEER[f"beheer-overzicht-leeg-{_rol}"] = (_rol, "beheer#overzicht", "leeg")
+# alleen rol schrijven (rol lezen heeft geen nieuw boekjaar en geen afsluiten/heropenen): (rol, pad, testopslag, actie)
+BEHEER["beheer-boekjaar-nieuw-schrijven"] = ("schrijven", "beheer#boekjaar/nieuw")
+BEHEER["beheer-boekjaar-eerste-schrijven"] = ("schrijven", "beheer#boekjaar/nieuw", "leeg")
+BEHEER["beheer-boekjaar-afsluiten-schrijven"] = ("schrijven", "beheer#overzicht", None, "afsluiten")
+BEHEER["beheer-boekjaar-heropenen-schrijven"] = ("schrijven", f"beheer#overzicht/{datetime.date.today().year - 1}", None, "heropenen")
+BEHEER["beheer-boekingen-nieuw-jaar-schrijven"] = ("schrijven", "beheer#boekjaar/nieuw", None, "nieuw-jaar")
+# deze schermen ook op 360 px (ontwerpcriteria S7)
+OOK_360 = {k for k in BEHEER if k.startswith(("beheer-overzicht-", "beheer-boekjaar-", "beheer-boekingen-nieuw-jaar-", "beheer-boekingen-leeg-"))}
+
+def iban_test(bban="TEST0000000042", land="NL"):
+    """Een IBAN met een kloppend controlegetal en de verzonnen bankcode TEST (er staat geen IBAN letterlijk in de repo)."""
+    getal = "".join(str(ord(c) - 55) if c.isalpha() else c for c in bban + land + "00")
+    return f"{land}{98 - int(getal) % 97:02d}{bban}"
+
+def beheer_actie(page, actie):
+    """Zet een beheerscherm in de stand voor de ontwerpgate (S7): een bevestiging open of net na een nieuw boekjaar."""
+    if actie in ("afsluiten", "heropenen"):
+        page.locator("#ov-wissel").click()
+        page.get_by_role("dialog").wait_for()
+    elif actie == "nieuw-jaar":
+        page.get_by_label("Rekeningnummer (IBAN)").fill(iban_test())
+        page.get_by_role("button", name="Begin boekjaar").click()
+        page.locator("#boeking-status:not(:empty)").wait_for()
 PAGINAS = sys.argv[1:] or ["index.html", "werkwijze.html", "kraamcadeauboxen.html", "prematuurkleding.html", "babynest.html", "inspiratie.html", "inspiratie-kleding.html", "inspiratie-knuffels-en-babynest.html", "inspiratie-siliconen-en-hangers.html", "inspiratie-kraamcadeauboxen.html", "contact.html", *BEHEER.keys()]
 OVERLAP = 100  # px: hoogte van de vaste balk plus marge
 # touch = has_touch + is_mobile: dan gelden (hover: none) en (pointer: coarse), zoals op een echte telefoon of tablet
-SCHERMEN = {"d": (1440, 900, False), "t": (768, 1024, True), "m": (390, 844, True)}
+SCHERMEN = {"d": (1440, 900, False), "t": (768, 1024, True), "m": (390, 844, True), "s": (360, 800, True)}
 
 class Stil(SimpleHTTPRequestHandler):
     def log_message(self, *a):
@@ -71,14 +103,21 @@ def main():
             ctx = browser.new_context(viewport={"width": b, "height": h}, has_touch=touch, is_mobile=touch)
             ctx.add_init_script("try { sessionStorage.setItem('lux-intro-gezien', '1'); } catch (e) {}")
             for pagina in PAGINAS:
+                if code == "s" and pagina not in OOK_360:
+                    continue  # 360 px alleen voor de schermen van S7
                 page = ctx.new_page()
                 if pagina in BEHEER:
-                    rol, pad, *opslag = BEHEER[pagina]
+                    rol, pad, *rest = BEHEER[pagina]
+                    opslag = rest[0] if rest else None
+                    actie = rest[1] if len(rest) > 1 else None
                     koppen = {"x-testrol": rol, "x-testsessie": f"schermafdruk-{code}-{pagina}"}
                     if opslag:
-                        koppen["x-testopslag"] = opslag[0]
+                        koppen["x-testopslag"] = opslag
                     page.set_extra_http_headers(koppen)
                     page.goto(beheer_basis + pad, wait_until="networkidle")
+                    if actie:
+                        page.wait_for_timeout(500)
+                        beheer_actie(page, actie)
                 else:
                     page.goto(basis + pagina, wait_until="load")
                 page.wait_for_timeout(1000)

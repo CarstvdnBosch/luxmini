@@ -104,6 +104,7 @@ export function maakTestOpslag({ leeg = false, zonderInstellingen = false } = {}
 
   // ---------- Boekjaren en boekingen (brief 2026-11-07-beheer-administratie, S2; alles verzonnen) ----------
   // Het lopende jaar (open, boekingen in meerdere maanden), het jaar ervoor (afgesloten) en het jaar erna (open en leeg).
+  // S7: een nieuw boekjaar komt na het nieuwste (het jaar erna), afsluiten en heropenen werken op elk jaar.
   // leeg: geen boekjaren (de lege staat "Er is nog geen boekjaar", live tot S7).
   const boekjaren = new Map();
   const boekingen = new Map();
@@ -121,8 +122,9 @@ export function maakTestOpslag({ leeg = false, zonderInstellingen = false } = {}
   if (!leeg) {
     const wie = 'schrijver@voorbeeld.test';
     const j = new Date().getFullYear();
-    boekjaren.set(j + 1, { jaar: j + 1, afgesloten: false, iban: 'NL00TEST0000000000', beginsaldo_cent: 0 });
-    boekjaren.set(j, { jaar: j, afgesloten: false, iban: 'NL00TEST0000000000', beginsaldo_cent: 50000 });
+    // de beginsaldi lopen door: beginsaldo = eindsaldo december van het jaar ervoor (S7)
+    boekjaren.set(j + 1, { jaar: j + 1, afgesloten: false, iban: 'NL00TEST0000000000', beginsaldo_cent: 38310 });
+    boekjaren.set(j, { jaar: j, afgesloten: false, iban: 'NL00TEST0000000000', beginsaldo_cent: 25300 });
     boekjaren.set(j - 1, { jaar: j - 1, afgesloten: true, iban: 'NL00TEST0000000000', beginsaldo_cent: 20000 });
     const boek = (jaar, datum, richting, rekening, bedrag_cent, rubriekcode, btw_code, omschrijving, dagafschrift_nr = '') =>
       nieuweBoekingNu({ jaar, datum: `${jaar}-${datum}`, richting, rekening, bedrag_cent, btw_code, omschrijving, dagafschrift_nr, verdeling: [{ rubriekcode, bedrag_cent }] }, wie);
@@ -157,6 +159,26 @@ export function maakTestOpslag({ leeg = false, zonderInstellingen = false } = {}
   return {
     async boekjaren() { return [...boekjaren.values()].sort((a, b) => b.jaar - a.jaar).map((b) => ({ jaar: b.jaar, afgesloten: b.afgesloten })); },
     async boekjaar(jaar) { const b = boekjaren.get(Number(jaar)); return b ? { jaar: b.jaar, afgesloten: b.afgesloten } : null; },
+    // ---------- Boekjaren (S7), zoals maakD1Opslag ----------
+    async boekjaarGegevens(jaar) {
+      const b = boekjaren.get(Number(jaar));
+      return b ? { jaar: b.jaar, afgesloten: b.afgesloten, iban: b.iban || '', beginsaldo_cent: b.beginsaldo_cent } : null;
+    },
+    // in één stap, zoals de D1-batch: vorig jaar afsluiten en het nieuwe aanmaken, of niets
+    async nieuwBoekjaar(b, wie) {
+      const jaren = [...boekjaren.keys()];
+      const mag = b.vorig == null ? jaren.length === 0 : boekjaren.has(b.vorig) && !jaren.some((x) => x > b.vorig);
+      if (!mag) return boekjaren.has(Number(b.jaar)) ? 'bestaat' : 'gewijzigd';
+      if (b.vorig != null && !boekjaren.get(b.vorig).afgesloten) Object.assign(boekjaren.get(b.vorig), { afgesloten: true, gewijzigd_door: wie, gewijzigd_op: nu() });
+      boekjaren.set(b.jaar, { jaar: b.jaar, afgesloten: false, iban: b.iban, beginsaldo_cent: b.beginsaldo_cent, aangemaakt_door: wie, aangemaakt_op: nu() });
+      return 'ok';
+    },
+    async zetAfgesloten(jaar, afgesloten, wie) {
+      const b = boekjaren.get(Number(jaar));
+      if (!b) return 'niet-gevonden';
+      Object.assign(b, { afgesloten: !!afgesloten, gewijzigd_door: wie, gewijzigd_op: nu() });
+      return 'ok';
+    },
     async rubrieken() { return kloon(RUBRIEKEN); },
     async boekingen(jaar) {
       return [...boekingen.values()].filter((b) => b.jaar === Number(jaar))

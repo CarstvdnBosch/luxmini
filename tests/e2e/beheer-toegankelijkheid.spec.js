@@ -163,3 +163,83 @@ test.describe('boekingen, rol schrijven: invullen', () => {
     await axe(page, 'boeking wijzigen');
   });
 });
+
+// ---------- Overzicht en nieuw boekjaar (brief 2026-11-07-beheer-administratie, S7 criterium 6, O21) ----------
+// Overzicht (open en afgesloten jaar, leeg, zonder opslag), Nieuw boekjaar (eerste en volgend jaar, met fouten),
+// de bevestigingen afsluiten en heropenen, Boekingen direct na een nieuw jaar; met rol schrijven en lezen.
+const maakIban = (land, bban) => {
+  const t = `${bban}${land}00`.replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
+  let rest = 0;
+  for (const c of t) rest = (rest * 10 + Number(c)) % 97;
+  return `${land}${String(98 - rest).padStart(2, '0')}${bban}`;
+};
+async function openOverzicht(page, pad, rol, extra = {}) {
+  await page.setExtraHTTPHeaders({ 'x-testrol': rol, 'x-testsessie': uniek(), ...extra });
+  await page.goto('about:blank');
+  await page.goto(pad);
+  await wachtOpRust(page);
+  await expect(page.locator('#paneel-overzicht h2')).toBeVisible();
+}
+
+for (const rol of ['schrijven', 'lezen']) {
+  test.describe(`overzicht, rol ${rol}`, () => {
+    test(`toegankelijkheid overzicht: open jaar, afgesloten jaar, nog geen boekjaar, zonder opslag (${rol})`, async ({ page }) => {
+      await openOverzicht(page, '/beheer#overzicht', rol);
+      await expect(page.locator('#paneel-overzicht select')).toBeVisible();
+      await axe(page, `overzicht open jaar ${rol}`);
+      await page.locator('#paneel-overzicht select').selectOption(String(JAAR - 1));
+      await expect(page.locator('#paneel-overzicht .afgesloten-regel')).toBeVisible();
+      await axe(page, `overzicht afgesloten jaar ${rol}`);
+      await openOverzicht(page, '/beheer#overzicht', rol, { 'x-testopslag': 'leeg' });
+      await expect(page.locator('#paneel-overzicht .leeg-lijst')).toBeVisible();
+      await axe(page, `overzicht nog geen boekjaar ${rol}`);
+      await openOverzicht(page, '/beheer#overzicht', rol, { 'x-testopslag': 'geen' });
+      await expect(page.locator('#paneel-overzicht .melding')).toBeVisible();
+      await axe(page, `overzicht zonder opslag ${rol}`);
+    });
+  });
+}
+
+test.describe('overzicht, rol schrijven: nieuw boekjaar, afsluiten en heropenen', () => {
+  test('toegankelijkheid: nieuw boekjaar (volgend, eerste, met fouten), bevestigingen, Boekingen na een nieuw jaar en leeg met de link', async ({ page }) => {
+    await openOverzicht(page, '/beheer#overzicht', 'schrijven');
+    await page.getByRole('button', { name: `Sluit ${JAAR} af` }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await axe(page, 'bevestiging afsluiten');
+    await page.getByRole('dialog').getByRole('button', { name: 'Afsluiten' }).click();
+    await expect(page.locator('#overzicht-status')).toHaveText(`Boekjaar ${JAAR} is afgesloten.`);
+    await axe(page, 'overzicht na afsluiten');
+    await page.getByRole('button', { name: `Heropen ${JAAR}` }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await axe(page, 'bevestiging heropenen');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    await openOverzicht(page, '/beheer#boekjaar/nieuw', 'schrijven');
+    await axe(page, 'nieuw boekjaar, volgend jaar');
+    await page.getByLabel(/^Beginsaldo/).fill('veel');
+    await page.getByRole('button', { name: /^Begin boekjaar/ }).click();
+    await expect(page.locator('#paneel-overzicht .fout').first()).toBeVisible();
+    await axe(page, 'nieuw boekjaar met fouten');
+    await page.getByLabel(/^Beginsaldo/).fill('1,00');
+    await expect(page.locator('#paneel-overzicht .afwijking')).toBeVisible();
+    await axe(page, 'nieuw boekjaar met afwijking');
+
+    await openOverzicht(page, '/beheer#boekjaar/nieuw', 'schrijven', { 'x-testopslag': 'leeg' });
+    await axe(page, 'nieuw boekjaar, eerste jaar');
+    await page.getByLabel('Jaar', { exact: true }).fill('20');
+    await page.getByRole('button', { name: 'Begin boekjaar', exact: true }).click();
+    await expect(page.locator('#paneel-overzicht .fout').first()).toBeVisible();
+    await axe(page, 'eerste jaar met fouten');
+    // Boekingen direct na een nieuw jaar (eerste jaar, met een hier uitgerekend IBAN: er staat er geen letterlijk in de repo)
+    await page.getByLabel('Jaar', { exact: true }).fill(String(JAAR));
+    await page.getByLabel(/^Beginsaldo/).fill('0');
+    await page.getByLabel('Rekeningnummer (IBAN)').fill(maakIban('NL', 'TEST' + '0000000042'));
+    await page.getByRole('button', { name: `Begin boekjaar ${JAAR}` }).click();
+    await expect(page.locator('#boeking-status')).toHaveText(`Boekjaar ${JAAR} is begonnen.`);
+    await axe(page, 'boekingen direct na een nieuw jaar');
+    await openBoekingen(page, '/beheer#boekingen', 'schrijven', { 'x-testopslag': 'leeg' });
+    await expect(page.getByRole('link', { name: 'Begin een boekjaar onder Overzicht' })).toBeVisible();
+    await axe(page, 'boekingen leeg met de link');
+  });
+});

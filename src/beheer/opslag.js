@@ -140,6 +140,42 @@ export function maakD1Opslag(db) {
       if (res[1].meta.changes === 1) return 'ok';
       return this._waaromBoeking(id);
     },
+    // ---------- Boekjaren (brief 2026-11-07-beheer-administratie, S7) ----------
+    /** Eén boekjaar met rekeningnummer en beginsaldo, of null. */
+    async boekjaarGegevens(jaar) {
+      const r = await db.prepare('SELECT jaar, afgesloten, iban, beginsaldo_cent FROM boekjaren WHERE jaar = ?').bind(jaar).first();
+      return r ? { jaar: Number(r.jaar), afgesloten: Number(r.afgesloten) === 1, iban: r.iban || '', beginsaldo_cent: Number(r.beginsaldo_cent) || 0 } : null;
+    },
+    /**
+     * Nieuw boekjaar in één batch: het vorige jaar afsluiten en het nieuwe aanmaken, alles of niets.
+     * Beide statements hebben dezelfde voorwaarde, op dezelfde stand: zonder vorig jaar zijn er nog geen boekjaren; met een vorig
+     * jaar is dat precies het nieuwste en bestaat het nieuwe jaar nog niet. Het afsluiten staat eerst, zodat het aanmaken
+     * dezelfde stand ziet (afsluiten verandert niets aan welke jaren er zijn).
+     * b: { jaar, iban, beginsaldo_cent, vorig } (vorig = het nieuwste jaar, of null bij het eerste boekjaar).
+     * Geeft 'ok' | 'bestaat' | 'gewijzigd'.
+     */
+    async nieuwBoekjaar(b, wie) {
+      const voorwaarde = b.vorig == null
+        ? 'NOT EXISTS (SELECT 1 FROM boekjaren)'
+        : 'NOT EXISTS (SELECT 1 FROM boekjaren WHERE jaar > ?2) AND EXISTS (SELECT 1 FROM boekjaren WHERE jaar = ?2)';
+      const tijd = nu();
+      const res = await db.batch([
+        db.prepare(`UPDATE boekjaren SET afgesloten = 1, gewijzigd_door = ?3, gewijzigd_op = ?4 WHERE jaar = ?2 AND afgesloten = 0 AND ${voorwaarde}`)
+          .bind(b.jaar, b.vorig ?? null, wie, tijd),
+        db.prepare(`INSERT INTO boekjaren (jaar, iban, beginsaldo_cent, afgesloten, aangemaakt_door)
+                    SELECT ?1, ?3, ?4, 0, ?5 WHERE ${voorwaarde}`)
+          .bind(b.jaar, b.vorig ?? null, b.iban, b.beginsaldo_cent, wie),
+      ]);
+      if (res[1].meta.changes === 1) return 'ok';
+      return (await this.boekjaar(b.jaar)) ? 'bestaat' : 'gewijzigd';
+    },
+    /** Afsluiten (true) of heropenen (false). 'ok' | 'niet-gevonden' */
+    async zetAfgesloten(jaar, afgesloten, wie) {
+      const r = await db.prepare('UPDATE boekjaren SET afgesloten = ?2, gewijzigd_door = ?3, gewijzigd_op = ?4 WHERE jaar = ?1')
+        .bind(jaar, afgesloten ? 1 : 0, wie, nu()).run();
+      return r.meta.changes === 1 ? 'ok' : 'niet-gevonden';
+    },
+
     async _waaromBoeking(id) {
       const r = await db.prepare('SELECT j.afgesloten FROM boekingen b LEFT JOIN boekjaren j ON j.jaar = b.jaar WHERE b.id = ?').bind(id).first();
       if (!r) return 'niet-gevonden';

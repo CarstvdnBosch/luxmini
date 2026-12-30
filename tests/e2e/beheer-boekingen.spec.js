@@ -436,8 +436,16 @@ test.describe('boekingen: rol lezen en lege staat', () => {
   ]) {
     test(`nog geen boekjaar (${rol}): korte zin, zonder knop en zonder jaarkeuze`, async ({ page }) => {
       await open(page, '/beheer#boekingen', { rol, opslag: 'leeg' });
-      await expect(paneel(page).locator('.leeg-lijst')).toHaveText(zin);
-      await expect(paneel(page).locator('select, a, button')).toHaveCount(0);
+      // S7 (O32): rol schrijven krijgt na de zin een eigen regel met de link naar Overzicht; verder geen knop, link of jaarkeuze
+      if (rol === 'schrijven') {
+        await expect(paneel(page).locator('.leeg-lijst p')).toHaveText([zin, 'Begin een boekjaar onder Overzicht']);
+        await expect(paneel(page).locator('select, button')).toHaveCount(0);
+        await expect(paneel(page).locator('a')).toHaveCount(1);
+        await expect(paneel(page).locator('a')).toHaveAttribute('href', '#overzicht');
+      } else {
+        await expect(paneel(page).locator('.leeg-lijst')).toHaveText(zin);
+        await expect(paneel(page).locator('select, a, button')).toHaveCount(0);
+      }
       if (rol === 'schrijven') {
         await open(page, '/beheer#boeking/nieuw', { rol, opslag: 'leeg' });
         await expect(page).toHaveURL(/#boekingen$/);
