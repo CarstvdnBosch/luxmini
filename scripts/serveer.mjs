@@ -12,7 +12,7 @@
 //                         geen = opslag null (zoals zonder BEHEER_DB → 503); leeg = geen klanten en facturen;
 //                         zonder-instellingen = btw-id, IBAN en tenaamstelling nog leeg; afwijkend = het lopende boekjaar klopt
 //                         niet (beginsaldo wijkt af, in maart een boeking waarvan de verdeling niet optelt; S3, O38). Zonder header: verzonnen testgegevens
-//                         (scripts/beheer-testopslag.mjs: vier klanten, ingevulde testinstellingen, één concept, twee definitieve facturen).
+//                         (scripts/beheer-testopslag.mjs: negen klanten (K1), ingevulde testinstellingen, één concept, twee definitieve facturen).
 //   eigen opslag:         header  x-testsessie: <naam>   elke naam krijgt een eigen, verse opslag in het geheugen, zodat tests
 //                         die facturen maken elkaar niet storen (brief 2026-12-28-beheer-factuur, criterium 19).
 //

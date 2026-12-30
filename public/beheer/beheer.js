@@ -1,7 +1,8 @@
 // LUX mini — beheer (luxmini.nl/beheer). Eigen script; main.js wordt hier niet geladen (O1).
 // S1: tabs en de ingelogde (GET /api/beheer/ik). Facturen (brief 2026-12-28-beheer-factuur, O1): Facturen is de eerste
 // en standaardtab; de schermen van Facturen staan in facturen.js en hebben adressen achter # (#facturen, #factuur/nieuw,
-// #factuur/<id>, #facturen/instellingen), waarbij de tab Facturen actief blijft. Boekingen (S2) staat in boekingen.js:
+// #factuur/<id>, #facturen/instellingen), waarbij de tab Facturen actief blijft; ook de klantschermen #klanten, #klant/nieuw en
+// #klant/<id> (klanten.js, brief 2026-12-30-beheer-klanten) horen bij de tab Facturen. Boekingen (S2) staat in boekingen.js:
 // #boekingen/<jaar>[/<mm>], #boeking/nieuw en #boeking/<id>, met de tab Boekingen actief. Overzicht (S7) staat in overzicht.js:
 // #overzicht, #overzicht/<jaar> en #boekjaar/nieuw, met de tab Overzicht actief; de import (S5, import.js) staat op #import.
 // Exporteren (S6) staat in export.js: #exporteren en #exporteren/<jaar>, met de tab Exporteren actief.
@@ -56,7 +57,7 @@
   // #overzicht/… en #boekjaar/… bij de tab Overzicht; #exporteren/… bij de tab Exporteren
   function tabUitAdres() {
     var naam = (location.hash || '').slice(1);
-    if (/^(facturen|factuur)(\/|$)/.test(naam)) naam = 'facturen';
+    if (/^(facturen|factuur|klanten|klant)(\/|$)/.test(naam)) naam = 'facturen'; // klanten: subscherm van Facturen (K1)
     else if (/^(boekingen|boeking)(\/|$)/.test(naam)) naam = 'boekingen';
     else if (/^(overzicht|boekjaar)(\/|$)/.test(naam) || /^import(-maand-[0-9]{2})?$/.test(naam)) naam = 'overzicht';
     else if (/^exporteren(\/|$)/.test(naam)) naam = 'exporteren';

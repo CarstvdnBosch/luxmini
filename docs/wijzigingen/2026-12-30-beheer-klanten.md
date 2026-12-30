@@ -233,3 +233,12 @@ Carien ziet en beheert haar klanten op één plek in /beheer. Haar bestaande con
 - **V6:** blijft open (LET OP): de privacytekst en de bewaartermijn legt Carst vast; tot dan verandert `privacy.html` niet.
 - **V7:** contacten met Bron "Websiteleden" of "Formulierinzending" staan standaard uit (geen bestelling); "Wix Stores" standaard aan. De bron staat zichtbaar in de voorvertoning.
 - **V8:** wijzigen vanuit het factuurscherm blijft bestaan, naast het klantscherm (zelfde route en validatie).
+
+## Verloop (K1)
+| Stap | Wie | Uitkomst |
+|---|---|---|
+| Bouwen | website-bouwer | K1 gebouwd op `wijziging/beheer-klanten`, zonder nieuwe migratie. Worker: `wijzigKlant` controleert de versie (`WHERE … AND versie = ?`, 409 "Deze klant is intussen gewijzigd. Je wijzigingen zijn niet opgeslagen."); DELETE alleen zonder enige factuur (`NOT EXISTS` in dezelfde DELETE), 409 met `reden` `concept` of `definitief` en de zinnen van de Ontwerprichting; `GET /klanten/<id>` geeft de facturen van de klant (definitief met de naam uit de vaste kopie) en `verwijderen`. Scherm: subscherm onder Facturen (link "Klanten" in het `.balkje`, geen vijfde tab), `klanten.js` (lijst, zoeken, aantal, klantscherm, facturen, verwijderen, rol lezen met `dl.gegevens`) en `klantformulier.js` (één klantformulier, ook in "Nieuwe factuur"). Testopslag: negen verzonnen klanten in alle varianten. Tests: `tests/beheer-klanten.test.js` (nieuw), `tests/e2e/beheer-klanten.spec.js` (nieuw), klantschermen in `beheer-toegankelijkheid.spec.js`; in `tests/beheer-factuur.test.js` sturen twee bestaande PUT's op een klant nu de versie mee en toetsen dat de wijziging slaagt (strenger, niet losser). Uitkomst lokaal: `npm test` 350/350 groen; sitecontrole groen; beheer-e2e (desktop, tablet, mobiel) 373 groen, 1 rood: `beheer-overzicht.spec.js` "iets klopt niet … binnen 1 s" faalt ook op `origin/main` (3 van 10 keer serieel), dus al bestaand en niet door K1. Niet lokaal te draaien: echte axe (stub; de nieuwe axe-stappen liepen wel door met een tijdelijke nep-axe), WebKit (iphone) en Lighthouse; `npm run check` volledig groen moet dus in CI blijken |
+| Controleren | website-controleur | |
+| Ontwerpgate | website-ontwerper | |
+| Preview bekeken | Carst | |
+| Live gezet (merge) | Carst | |

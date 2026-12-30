@@ -394,3 +394,65 @@ for (const rol of ['schrijven', 'lezen']) {
     await axe(page, `exporteren zonder boekjaar ${rol}`);
   });
 }
+
+// ---------- Klanten (brief 2026-12-30-beheer-klanten, K1 criterium 10, K-O17) ----------
+// Lijst (vol, leeg, zoeken zonder treffers, zonder opslag), klantscherm (geen factuur, concept, definitief, verzendadres),
+// nieuw en gewijzigd formulier (ook met fouten en de 409), de bevestiging; op elk scherm, voor schrijven en lezen.
+async function openKlanten(page, pad, rol, extra = {}) {
+  const sessie = uniek();
+  await page.setExtraHTTPHeaders({ 'x-testrol': rol, 'x-testsessie': sessie, ...extra });
+  await page.goto('about:blank');
+  await page.goto(pad);
+  await wachtOpRust(page);
+  await expect(page.locator('#paneel-facturen h2')).toBeVisible();
+  return sessie;
+}
+for (const rol of ['schrijven', 'lezen']) {
+  test.describe(`klanten, rol ${rol}`, () => {
+    test(`toegankelijkheid klanten: lijst (vol, leeg, geen treffers, zonder opslag) en klantschermen (${rol})`, async ({ page }) => {
+      await openKlanten(page, '/beheer#klanten', rol);
+      await axe(page, `klantenlijst ${rol}`);
+      await page.getByRole('searchbox', { name: 'Zoek een klant' }).fill('Niemandsland');
+      await expect(page.locator('.lijst-uitkomst')).toContainText('Geen klanten gevonden');
+      await axe(page, `klanten zoeken zonder treffers ${rol}`);
+      await openKlanten(page, '/beheer#klanten', rol, { 'x-testopslag': 'leeg' });
+      await axe(page, `klantenlijst leeg ${rol}`);
+      await openKlanten(page, '/beheer#klanten', rol, { 'x-testopslag': 'geen' });
+      await axe(page, `klanten zonder opslag ${rol}`);
+      await openKlanten(page, '/beheer#facturen', rol);
+      await axe(page, `factuurlijst met link Klanten ${rol}`);
+      for (const id of [1, 4, 2, 7, 8]) {
+        await openKlanten(page, `/beheer#klant/${id}`, rol);
+        await axe(page, `klant ${id} ${rol}`);
+      }
+    });
+  });
+}
+test.describe('klanten, rol schrijven: invullen', () => {
+  test('toegankelijkheid klant: nieuw, met fouten, gewijzigd, 409 en bevestiging verwijderen', async ({ page }) => {
+    await openKlanten(page, '/beheer#klant/nieuw', 'schrijven');
+    await axe(page, 'nieuwe klant');
+    await page.getByLabel('E-mail (optioneel)').fill('fout@@voorbeeld.test');
+    await page.getByRole('button', { name: 'Klant opslaan' }).click();
+    await expect(page.locator('.fout').first()).toBeVisible();
+    await axe(page, 'nieuwe klant met fouten');
+    await page.getByLabel('Naam').fill('Proefklant Axe');
+    await page.getByLabel('E-mail (optioneel)').fill('axe@voorbeeld.test');
+    await page.getByLabel('Verzendadres is anders').check();
+    await axe(page, 'nieuwe klant met verzendadres');
+    await page.getByRole('button', { name: 'Klant opslaan' }).click();
+    await expect(page.locator('#factuur-status')).toHaveText('Klant opgeslagen.');
+    await axe(page, 'klant opgeslagen');
+    const sessie = await openKlanten(page, '/beheer#klant/1', 'schrijven');
+    await page.request.put('/api/beheer/klanten/1', { headers: { Origin: new URL(page.url()).origin, 'x-testrol': 'schrijven', 'x-testsessie': sessie }, data: { naam: 'Testklant Jansen', versie: 1 } });
+    await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Nieuwste gegevens laden' })).toBeVisible();
+    await axe(page, 'klant gewijzigd 409');
+    await page.getByRole('button', { name: 'Nieuwste gegevens laden' }).click();
+    await page.getByRole('button', { name: 'Klant verwijderen' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await axe(page, 'bevestiging klant verwijderen');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+});
