@@ -217,7 +217,7 @@ def beheer_actie(page, actie):
         page.locator("#paneel-boekingen h3:focus").wait_for()
     # S3b: bestaande boeking aan de andere kant, kant gewisseld en een fout bij het beginsaldo kas
     elif actie == "andere-kant-boeking":
-        page.locator("#paneel-boekingen a", has_text="Testretour stof").first.click()
+        page.locator("#paneel-boekingen a:visible", has_text="Testretour stof").first.click()
         page.locator(".andere-kant-melding").wait_for()
     elif actie == "kant-gewisseld":
         page.locator("#bk-richting .seg label", has_text="Ontvangen").click()
