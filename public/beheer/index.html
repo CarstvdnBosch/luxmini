@@ -11,6 +11,7 @@
   <script src="/beheer/facturen.js" type="module"></script>
   <script src="/beheer/boekingen.js" type="module"></script>
   <script src="/beheer/overzicht.js" type="module"></script>
+  <script src="/beheer/export.js" type="module"></script>
 </head>
 <body>
   <a class="skip" href="#inhoud">Naar de inhoud</a>
@@ -59,8 +60,11 @@
       <p class="status-melding" id="overzicht-status" role="status" aria-live="polite"></p>
     </section>
     <section class="paneel" role="tabpanel" id="paneel-exporteren" aria-labelledby="tab-exporteren" tabindex="0" hidden>
-      <h2 class="paneel-kop">Exporteren</h2>
-      <p>Hier download je straks de administratie als Excel, per kwartaal of per jaar.</p>
+      <div id="export-app" class="boekingen exporteren">
+        <h2 class="paneel-kop">Exporteren</h2>
+        <p>De export wordt geladen…</p>
+      </div>
+      <p class="status-melding" id="export-status" role="status" aria-live="polite"></p>
     </section>
   </main>
 </body>
