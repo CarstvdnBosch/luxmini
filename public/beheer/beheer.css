@@ -575,7 +575,6 @@ dl.gegevens.export-gegevens { margin: 0 0 12px; }
 .factuur-form.klant-form { display: block; max-width: 720px; }
 .klant-form > .melding p { margin: 0; }
 .klant-form > .melding .acties { margin-top: 12px; }
-.klant-form > .melding:focus { outline: 2px solid var(--inkt); outline-offset: 2px; }
 .klant-gegevens dl.gegevens { margin-top: 0; }
 .klant-facturen, .klant-verwijderen { max-width: 720px; }
 .verwijder-uitleg { margin: 0; max-width: 60ch; }

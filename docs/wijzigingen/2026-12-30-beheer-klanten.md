@@ -176,8 +176,8 @@ Carien ziet en beheert haar klanten op één plek in /beheer. Haar bestaande con
 |---|---|---|
 | Plannen | website-planner | Brief uit de wens van Carst (30 dec. 09:21) en de beschrijving van de Wix-export door de hoofdsessie (alleen de kolomindeling). Gelezen: `CLAUDE.md`, `2026-12-28-beheer-factuur.md`, S5 in `2026-11-07-beheer-administratie.md`, `docs/beheer.md`, `migrations/0002_facturen.sql`, `src/beheer/facturen-api.js`, `opslag.js`, `factuur.js` (`controleerKlant`, `MAX`), `public/beheer/index.html` (tabs) en `public/privacy.html`. Er is geen migratie nodig. Gevonden: `wijzigKlant` controleert de versie niet (K1 criterium 4). De Ontwerprichting is nog leeg en wacht op website-ontwerper. Risico hoog |
 | Bouwen | website-bouwer | |
-| Controleren | website-controleur | |
-| Ontwerpgate | website-ontwerper | |
+| Controleren | website-controleur | AKKOORD — versie-409, verwijderen met NOT EXISTS in één DELETE (race-test), vaste kopie, rollen/Origin/503, logs en één klantformulier aangetoond; npm test 395/395; geen Wix-CSV in de repo |
+| Ontwerpgate | website-ontwerper | ONTWERP AKKOORD — K1 volgt K-O1–K-O10 en K-O17 op 360/390/664/768/1440, beide rollen; daarna de :focus-regel van de 409-melding weggehaald (gelijk aan facturen) |
 | Preview bekeken | Carst | |
 | Live gezet (merge) | Carst | |
 
