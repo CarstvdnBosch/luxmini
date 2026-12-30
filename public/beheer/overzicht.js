@@ -8,8 +8,11 @@
 // Alle bedragen en de woorden van de controle komen van de Worker (GET /api/beheer/overzicht, src/beheer/saldi.js).
 // S4 (#47; Ontwerprichting S3/S4 punt 6, O5, O39–O41): tussen Controle en Saldi het blok "Btw per kwartaal" (1a omzet, 1a btw,
 // 5b voorbelasting, Te betalen / Terug te vragen); de bedragen rekent de Worker (src/beheer/btw.js), het scherm rondt niets af.
+// S5 (#48; Ontwerprichting S5 punt 1–5, O42–O48): #import (import.js) met "Importeer uit Excel" in "Boekjaren" en de link
+// "Of importeer een boekjaar uit je Excel" in de lege staat (alleen rol schrijven); na importeren Overzicht op dat jaar.
 import { h, leeg, api, bevestig, toonFouten, gekozenBoekjaar, kiesBoekjaar, standaardJaar, naarNieuwBoekjaar } from './boekingen.js';
 import { naarCenten, toonBedrag, toonIban, zichtbareMaanden, maandNaam, kwartaalStand } from './reken.js';
+import { toonImport } from './import.js';
 
 const app = document.getElementById('overzicht-app');
 const statusRegel = document.getElementById('overzicht-status');
@@ -19,13 +22,16 @@ const NIET_GEMAAKT = 'Het boekjaar is niet gemaakt. Je invoer staat er nog; prob
 const IBAN_HULP = 'Zoals op je bankpas: landcode, 2 cijfers en je rekeningnummer.'; // zoals Instellingen voor facturen
 
 // Zichtbare statusmelding van Overzicht (role="status"); alleenVoorlezen: geen vak in beeld (bijv. "Boekjaar 2026").
+let meldTimer = 0;
 function meld(tekst, alleenVoorlezen = false) {
   if (!statusRegel) return;
   statusRegel.classList.toggle('sr-only', alleenVoorlezen);
   statusRegel.textContent = '';
-  setTimeout(() => { statusRegel.textContent = tekst; }, 30);
+  clearTimeout(meldTimer);
+  meldTimer = setTimeout(() => { statusRegel.textContent = tekst; }, 30);
 }
-function wisMelding() { if (statusRegel && statusRegel.textContent) statusRegel.textContent = ''; }
+// ook een melding die nog moet verschijnen vervalt (S5: een snel antwoord op "Het bestand wordt gelezen.")
+function wisMelding() { clearTimeout(meldTimer); if (statusRegel && statusRegel.textContent) statusRegel.textContent = ''; }
 
 // ---------- Start en adressen ----------
 let magSchrijven = false;
@@ -47,6 +53,7 @@ function adres() {
   const m = /^overzicht\/([0-9]{4})$/.exec(naam);
   if (m) return { scherm: 'overzicht', jaar: Number(m[1]) };
   if (naam === 'boekjaar/nieuw') return { scherm: 'nieuw' };
+  if (naam === 'import' || /^import-maand-[0-9]{2}$/.test(naam)) return { scherm: 'import' };
   if (/^(overzicht|boekjaar)(\/|$)/.test(naam)) return { scherm: 'overzicht', jaar: null };
   return null; // een andere tab
 }
@@ -55,20 +62,43 @@ async function route() {
   const a = adres();
   if (!a) {
     // naar een andere tab: het formulier "Nieuw boekjaar" gaat weg, zodat er geen verborgen formulier blijft staan
-    if (app.querySelector('form')) { schermVersie++; leeg(app); app.append(h('h2', { class: 'paneel-kop', text: 'Overzicht' })); }
+    // (ook het importscherm: dan is ook het gekozen bestand uit het geheugen weg, S5)
+    if (app.querySelector('form, .import-scherm')) { schermVersie++; leeg(app); app.append(h('h2', { class: 'paneel-kop', text: 'Overzicht' })); }
     eersteKeer = false;
     return;
   }
   const versie = ++schermVersie;
   wisMelding();
+  const naImport = wachtendeMelding;
+  wachtendeMelding = null;
   // focus naar de kop van het nieuwe scherm, behalve bij het laden en als je met de tabrij wisselt (zoals Boekingen, O3)
   const vanTab = (document.activeElement && document.activeElement.getAttribute('role') === 'tab') || Date.now() - tabGeklikt < 1000;
   tabGeklikt = 0;
   const focus = !eersteKeer && !vanTab;
   eersteKeer = false;
-  const kop = a.scherm === 'nieuw' ? await toonNieuw(versie) : await toonOverzicht(versie, a.jaar);
+  const kop = a.scherm === 'nieuw' ? await toonNieuw(versie) : a.scherm === 'import' ? toonImportScherm(versie) : await toonOverzicht(versie, a.jaar);
   if (versie !== schermVersie) return;
-  if (focus && kop) kop.focus({ preventScroll: true });
+  if ((focus || naImport) && kop) kop.focus({ preventScroll: true });
+  if (naImport) meld(naImport); // na importeren: status onder de kop, de Controle direct in beeld (punt 5, O48)
+}
+
+// ---------- Importeren (S5; Ontwerprichting S5 punt 2–5) ----------
+let wachtendeMelding = null;
+function toonImportScherm(versie) {
+  if (!magSchrijven) { location.replace('#overzicht'); return null; } // rol lezen: geen uploadveld (O42)
+  return toonImport({
+    toon: (...inhoud) => scherm(versie, ...inhoud),
+    meld,
+    wis: wisMelding,
+    terugJaar: gekozenBoekjaar(),
+    klaar(jaar, tekst) {
+      // Overzicht op het geïmporteerde jaar, focus op de kop "Overzicht", status (O48)
+      wachtendeMelding = tekst;
+      kiesBoekjaar(jaar);
+      window.scrollTo(0, 0);
+      location.hash = `#overzicht/${jaar}`;
+    },
+  });
 }
 
 function scherm(versie, ...inhoud) {
@@ -102,7 +132,9 @@ async function toonOverzicht(versie, gevraagdJaar) {
   if (!jaren.length) {
     kiesBoekjaar(null);
     const inhoud = magSchrijven
-      ? [h('p', { text: 'Er is nog geen boekjaar. Begin hier je eerste boekjaar.' }), h('a', { class: 'knop knop-hoofd', href: '#boekjaar/nieuw', text: '+ Nieuw boekjaar' })]
+      ? [h('p', { text: 'Er is nog geen boekjaar. Begin hier je eerste boekjaar.' }), h('a', { class: 'knop knop-hoofd', href: '#boekjaar/nieuw', text: '+ Nieuw boekjaar' }),
+        // S5 (O42): de import als link, zodat "+ Nieuw boekjaar" de enige knop blijft (O32)
+        h('p', { class: 'leeg-verder' }, h('a', { class: 'terug', href: '#import', text: 'Of importeer een boekjaar uit je Excel' }))]
       : [h('p', { text: 'Er is nog geen boekjaar. Zodra er een is, zie je hier het overzicht.' })];
     scherm(versie, h('div', { class: 'balkje' }, kop), h('div', { class: 'leeg-lijst' }, inhoud));
     return kop;
@@ -141,7 +173,8 @@ async function toonOverzicht(versie, gevraagdJaar) {
     wissel = h('button', { class: 'knop', type: 'button', id: 'ov-wissel' });
     fout = h('p', { class: 'melding', role: 'alert', hidden: true });
     blok = h('section', { class: 'apart boekjaren-blok', 'aria-labelledby': 'ov-boekjaren-kop' }, blokKop,
-      h('div', { class: 'acties' }, h('a', { class: 'knop knop-hoofd', href: '#boekjaar/nieuw', text: '+ Nieuw boekjaar' }), wissel), fout);
+      h('div', { class: 'acties' }, h('a', { class: 'knop knop-hoofd', href: '#boekjaar/nieuw', text: '+ Nieuw boekjaar' }), wissel,
+        h('a', { class: 'knop', href: '#import', text: 'Importeer uit Excel' })), fout); // S5 (O42)
     wissel.addEventListener('click', () => wisselAfgesloten());
   }
 

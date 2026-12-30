@@ -239,8 +239,12 @@ test.describe('nieuw boekjaar', () => {
     if (MOBIEL.includes(info.project.name)) await page.setViewportSize({ width: 390, height: 844 });
     await open(page, '/beheer#overzicht', { opslag: 'leeg' });
     const p = paneel(page);
-    await expect(p.locator('.leeg-lijst p')).toHaveText('Er is nog geen boekjaar. Begin hier je eerste boekjaar.');
-    await expect(p.locator('a, button')).toHaveCount(1); // O32: "+ Nieuw boekjaar" als enige knop
+    // S5 (Ontwerprichting S5 punt 1): onder de zin een eigen <p> met de importlink
+    await expect(p.locator('.leeg-lijst p')).toHaveText(['Er is nog geen boekjaar. Begin hier je eerste boekjaar.', 'Of importeer een boekjaar uit je Excel']);
+    await expect(p.locator('.knop, button')).toHaveCount(1); // O32: "+ Nieuw boekjaar" als enige knop
+    // S5 (O42): daarnaast alleen de link "Of importeer een boekjaar uit je Excel" (geen knop)
+    await expect(p.locator('a, button')).toHaveCount(2);
+    await expect(p.getByRole('link', { name: 'Of importeer een boekjaar uit je Excel' })).toHaveAttribute('href', '#import');
     await expect(p.locator('select')).toHaveCount(0);
     const nieuw = p.getByRole('link', { name: '+ Nieuw boekjaar' });
     if (MOBIEL.includes(info.project.name)) expect(await inBeeld(nieuw, page), 'O28 in de lege staat').toBe(true);

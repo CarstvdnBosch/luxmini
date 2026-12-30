@@ -9,6 +9,7 @@ export const MAX = { omschrijving: 200, dagafschrift_nr: 20 };
 export const RICHTINGEN = ['ontvangen', 'uitgegeven'];
 export const REKENINGEN = ['bank', 'kas'];
 export const BTW_CODES = [0, 1, 2];
+const RUBRIEK_MAX = 15; // zoveel rubriekkolommen heeft de Excel (K–AA zonder N en P)
 
 /** Uitleg bij de btw-code, zoals in de Excel: 1 = af te dragen (kolom I), 2 = voorbelasting (kolom J). */
 export const BTW_UITLEG = { 0: 'geen btw', 1: 'af te dragen 21%', 2: 'voorbelasting 21%' };
@@ -44,9 +45,10 @@ const VB_DATUM = (jaar) => `bijvoorbeeld 12-03-${jaar}`;
  * invoer: { richting, bedrag, datum, omschrijving, rubriek, btw_code, rekening, dagafschrift_nr, verdeling? }
  *   verdeling (optioneel): [{ rubriek, bedrag }]; in release 1 precies één regel die optelt tot het bedrag.
  * rubrieken: de codes die bestaan (tabel rubrieken).
+ * importeren (S5): de verdeling is een lijst { rubriekcode, bedrag_cent } van nul of meer rubrieken die niet hoeft op te tellen.
  * Geeft { boeking: { jaar, datum, omschrijving, dagafschrift_nr, rekening, richting, bedrag_cent, btw_code, verdeling }, fouten }.
  */
-export function controleerBoeking(invoer = {}, { jaar, rubrieken = [] } = {}) {
+export function controleerBoeking(invoer = {}, { jaar, rubrieken = [], importeren = false } = {}) {
   const fouten = {};
   const bestaat = new Set(rubrieken.map(Number));
   const b = { jaar };
@@ -83,6 +85,21 @@ export function controleerBoeking(invoer = {}, { jaar, rubrieken = [] } = {}) {
   // Rubriek en verdeling (criterium 3 en 4): de verdeling telt op tot het bedrag (controlekolommen AB–AD van de Excel 0)
   const regels = Array.isArray(invoer.verdeling) ? invoer.verdeling : [{ rubriek: invoer.rubriek, bedrag: invoer.bedrag }];
   b.verdeling = [];
+  if (importeren) {
+    // Import uit de Excel (S5): nul of meer rubrieken, elk één keer, bedragen in hele centen (ook negatief); een verdeling die
+    // niet optelt mag (de Controle in Overzicht meldt hem); alleen een rubriek die niet bestaat of een vreemd bedrag is fout.
+    if (regels.length > RUBRIEK_MAX) fouten.verdeling = 'Te veel rubrieken in één boeking.';
+    const gezien = new Set();
+    for (const r of regels.slice(0, RUBRIEK_MAX)) {
+      const code = r && Number.isInteger(r.rubriekcode) ? r.rubriekcode : null;
+      const deel = r && Number.isSafeInteger(r.bedrag_cent) && r.bedrag_cent !== 0 && Math.abs(r.bedrag_cent) <= MAX_BEDRAG ? r.bedrag_cent : null;
+      if (code === null || !bestaat.has(code) || gezien.has(code)) { fouten.rubriek = 'Kies een rubriek uit de lijst.'; continue; }
+      if (deel === null) { fouten.verdeling = 'Een bedrag in de verdeling klopt niet.'; continue; }
+      gezien.add(code);
+      b.verdeling.push({ rubriekcode: code, bedrag_cent: deel });
+    }
+    return { boeking: b, fouten };
+  }
   if (!regels.length) fouten.rubriek = 'Kies een rubriek.';
   else if (regels.length > 1) fouten.rubriek = 'Kies één rubriek per boeking.';
   else {

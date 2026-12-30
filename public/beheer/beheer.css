@@ -473,3 +473,52 @@ h4.s-maand { font-size: 16px; line-height: 1.4; }
 .btw-niet-begonnen { margin: 0; }
 /* tablet: "Terug te vragen" (600) past dan op één regel in een kwartaalkolom van ca. 112 px */
 @media (max-width: 1024px) { .btw-tabel td.n { padding-left: 4px; } }
+
+/* =====================================================================
+   Boekjaar importeren (brief 2026-11-07-beheer-administratie, S5; Ontwerprichting S5 punt 1–5; O42–O48)
+   Patroon "Nieuw boekjaar": .factuur-form, .terug, .meekijken (LET OP), .controle-klopt / .melding, dl.gegevens, .lijst-tabel
+   (desktop) en .saldo-kaarten (telefoon), .vinkje en dialog.venster; alleen wat hieronder staat is eigen.
+   ===================================================================== */
+.import-letop { margin: 0 0 20px; max-width: 720px; }
+.import-form input[type="file"] { padding: 4px; cursor: pointer; }
+.import-form input[type="file"]::file-selector-button {
+  min-height: 38px; margin: 0 12px 0 0; padding: 0 16px; font: 600 16px/1.2 var(--sans); color: var(--inkt);
+  background: var(--wit); border: 1px solid var(--inkt); border-radius: 0; cursor: pointer;
+}
+.import-form input[type="file"]:hover::file-selector-button { box-shadow: inset 0 0 0 1px var(--inkt); }
+.import-uitslag, .import-maanden { max-width: 720px; margin: 0 0 24px; }
+.import-uitslag .controle-punten { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 0 12px; }
+dl.gegevens.import-gegevens { margin: 0 0 24px; max-width: 720px; }
+.import-begin { max-width: 720px; margin: -12px 0 24px; }
+.import-tabel { max-width: 720px; table-layout: fixed; }
+.import-tabel thead th:first-child { width: 22%; }
+.import-tabel thead th:nth-child(2) { width: 15%; }
+.import-tabel thead th:nth-child(3), .import-tabel thead th:nth-child(4) { width: 22%; }
+.import-tabel tbody th { font-weight: 400; border-bottom-color: var(--grijsblauw); }
+.import-tabel th:last-child, .import-tabel td:last-child { padding-left: 16px; }
+.import-tabel tr.met-meldingen th, .import-tabel tr.met-meldingen td { border-bottom: 0; }
+.import-tabel tr.import-meldrij td { padding-top: 0; }
+.import-meldingen { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.import-controle { font-weight: 600; }
+.import-kaart-kop { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+.import-kaarten dl.s-regels { margin-top: 4px; }
+.import-maandkop { scroll-margin-top: 16px; }
+.import-maandkop:focus-visible { outline: 2px solid var(--inkt); outline-offset: 4px; }
+.import-bevestig { max-width: 720px; margin-top: 32px; }
+/* geen dubbele lijn boven het bevestigen (ontwerpgate S5): de onderste rij of kaart heeft al een lijn */
+.import-maanden + .import-bevestig { border-top: 0; padding-top: 0; margin-top: 24px; }
+.controle-fout > p.import-uitleg { margin: 12px 0 0; font-weight: 400; }
+.import-onderaan { margin: 24px 0 0; }
+.import-kas { max-width: 720px; margin: 0 0 12px; }
+.import-bevestig > .melding { margin: 0 0 16px; }
+.import-akkoord { margin: 0 0 8px; }
+.import-akkoord .fout { margin: 0 0 8px; }
+.boekingen .melding.import-indeling { max-width: 720px; }
+.import-indeling > p { margin: 0 0 8px; font-weight: 600; }
+.import-indeling ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.import-carst { margin: 16px 0 0; max-width: 720px; }
+@media (max-width: 760px) {
+  /* "Wat er gebeurt" krijgt de hele breedte: label boven de waarde */
+  dl.gegevens.import-gegevens { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  dl.gegevens.import-gegevens dd { margin: 0 0 8px; }
+}

@@ -30,6 +30,11 @@ Ook deze schermen op 360 px.
 Btw per kwartaal (S4): "beheer-overzicht-btw-<rol>" met de klok van de browser op 15 mei van het lopende jaar (1e kwartaal
 te betalen, 2e terug te vragen en "(loopt nog)", 3e en 4e nog niet begonnen); het afgesloten jaar ("€ 0,00 · niets te
 betalen of terug te vragen" en te betalen) staat op "beheer-overzicht-afgesloten-<rol>". Ook op 360 px.
+Importeren (S5, O49; alleen rol schrijven, met de VERZONNEN fixture en kopieën uit scripts/maak-fixture.mjs): "beheer-import-leeg-…"
+(upload leeg), "-fout-" (geen bestand gekozen), "-bezig-" (de voorvertoning wordt gelezen), "-klopt-" (voorvertoning "Alles klopt",
+nieuw jaar 2024), "-afwijkingen-" (rijmeldingen en vinkje, lopend jaar), "-vervangen-" (de dialoog open), "-afgesloten-" (jaar
+ervoor), "-indeling-" (afwijkende indeling) en "-resultaat-" (Overzicht na importeren); daarnaast "beheer-overzicht-lezen" zonder
+importknop. Alle importschermen ook op 360 px.
 """
 import sys, pathlib, threading, functools, subprocess, socket, time, datetime
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -65,14 +70,63 @@ BEHEER["beheer-boekjaar-eerste-schrijven"] = ("schrijven", "beheer#boekjaar/nieu
 BEHEER["beheer-boekjaar-afsluiten-schrijven"] = ("schrijven", "beheer#overzicht", None, "afsluiten")
 BEHEER["beheer-boekjaar-heropenen-schrijven"] = ("schrijven", f"beheer#overzicht/{datetime.date.today().year - 1}", None, "heropenen")
 BEHEER["beheer-boekingen-nieuw-jaar-schrijven"] = ("schrijven", "beheer#boekjaar/nieuw", None, "nieuw-jaar")
+# importeren (S5, O49): stap en bestand per scherm
+for _stap in ("leeg", "fout", "bezig", "klopt", "afwijkingen", "vervangen", "afgesloten", "indeling", "resultaat"):
+    BEHEER[f"beheer-import-{_stap}-schrijven"] = ("schrijven", "beheer#import", None, f"import-{_stap}")
 # deze schermen ook op 360 px (ontwerpcriteria S7)
-OOK_360 = {k for k in BEHEER if k.startswith(("beheer-overzicht-", "beheer-boekjaar-", "beheer-boekingen-nieuw-jaar-", "beheer-boekingen-leeg-", "beheer-boekingen-maandlink-"))}
+OOK_360 = {k for k in BEHEER if k.startswith(("beheer-overzicht-", "beheer-boekjaar-", "beheer-boekingen-nieuw-jaar-", "beheer-boekingen-leeg-", "beheer-boekingen-maandlink-", "beheer-import-"))}
 OOK_360 |= {"beheer-boekingen-schrijven", "beheer-boekingen-lezen"}  # S3: saldi en lege maanden ook op 360 px
 
 def iban_test(bban="TEST0000000042", land="NL"):
     """Een IBAN met een kloppend controlegetal en de verzonnen bankcode TEST (er staat geen IBAN letterlijk in de repo)."""
     getal = "".join(str(ord(c) - 55) if c.isalpha() else c for c in bban + land + "00")
     return f"{land}{98 - int(getal) % 97:02d}{bban}"
+
+# S5: de verzonnen bestanden voor de importschermen, gemaakt door scripts/maak-fixture.mjs (geen extra bestanden in de repo)
+_IMPORT_JS = """
+import { fixtureModel, bouwXlsx } from './scripts/maak-fixture.mjs';
+const soort = process.argv[1], jaar = Number(process.argv[2]);
+const m = fixtureModel();
+const zet = (j) => { m.jaar = j; for (const x of m.maanden) for (const r of Object.values(x.rijen)) if (r.A && r.A.datum) r.A.datum = j + r.A.datum.slice(4); };
+const maand = (n) => m.maanden.find((x) => x.naam === n);
+if (soort === 'afwijkingen') { zet(jaar); maand('Mrt').rijen[17].H = 5; maand('Jun').rijen[17].S = 15; }
+if (soort === 'vervangen') zet(jaar);
+if (soort === 'afgesloten') zet(jaar - 1);
+if (soort === 'indeling') { m.maanden = m.maanden.filter((x) => x.naam !== 'Mei'); maand('Jun').d1 = null; maand('Aug').zonderSomrij = true; }
+process.stdout.write(Buffer.from(bouwXlsx(m)).toString('base64'));
+"""
+def import_bestand(soort):
+    jaar = str(datetime.date.today().year)
+    uit = subprocess.run(["node", "--input-type=module", "-e", _IMPORT_JS, soort, jaar], cwd=PROJECT, capture_output=True, check=True)
+    import base64
+    return base64.b64decode(uit.stdout)
+
+def import_actie(page, stap):
+    """S5: zet het importscherm in de stand van O49."""
+    if stap == "leeg":
+        return
+    knop = page.get_by_role("button", name="Bekijk de voorvertoning")
+    if stap == "fout":
+        knop.click()
+        page.locator("#paneel-overzicht .fout").wait_for()
+        return
+    soort = {"klopt": "klopt", "resultaat": "klopt", "bezig": "klopt"}.get(stap, stap)
+    page.locator("#imp-bestand").set_input_files({"name": "administratie-voorbeeld.xlsx", "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "buffer": import_bestand(soort)})
+    if stap == "bezig":
+        page.route("**/api/beheer/boekjaren/*", lambda route: None)  # het antwoord blijft uit: de knop blijft "Bezig met lezen…"
+        knop.click()
+        page.get_by_role("button", name="Bezig met lezen…").wait_for()
+        return
+    knop.click()
+    page.locator("#paneel-overzicht .import-scherm:focus").wait_for()
+    if stap == "vervangen":
+        page.get_by_label("Ik heb gezien wat er afwijkt en wil toch importeren").check() if page.locator("#imp-akkoord").count() else None
+        page.get_by_role("button", name="Vervang alle boekingen van").click()
+        page.get_by_role("dialog").wait_for()
+    elif stap == "resultaat":
+        page.get_by_role("button", name="Importeer 23 boekingen in 2024").click()
+        page.locator("#overzicht-status:not(:empty)").wait_for()
+    page.evaluate("window.scrollTo(0, 0)")
 
 def beheer_actie(page, actie):
     """Zet een beheerscherm in de stand voor de ontwerpgate (S7): een bevestiging open of net na een nieuw boekjaar.
@@ -87,6 +141,8 @@ def beheer_actie(page, actie):
     elif actie == "maandlink":
         page.locator(".controle-fout a", has_text="Naar maart").click()
         page.locator("#paneel-boekingen h3:focus").wait_for()
+    elif actie.startswith("import-"):
+        import_actie(page, actie[len("import-"):])
 PAGINAS = sys.argv[1:] or ["index.html", "werkwijze.html", "kraamcadeauboxen.html", "prematuurkleding.html", "babynest.html", "inspiratie.html", "inspiratie-kleding.html", "inspiratie-knuffels-en-babynest.html", "inspiratie-siliconen-en-hangers.html", "inspiratie-kraamcadeauboxen.html", "contact.html", *BEHEER.keys()]
 OVERLAP = 100  # px: hoogte van de vaste balk plus marge
 # touch = has_touch + is_mobile: dan gelden (hover: none) en (pointer: coarse), zoals op een echte telefoon of tablet
@@ -154,6 +210,7 @@ def main():
                     y += h - OVERLAP  # overlap, zodat niets onder de vaste balk wegvalt
                     nr += 1
                 print(f"{code} {pagina}: {nr} schermen")
+                page.unroute_all(behavior="ignoreErrors")  # S5 "bezig": het tegengehouden antwoord netjes laten vallen
                 page.close()
             ctx.close()
         browser.close()

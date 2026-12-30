@@ -176,6 +176,61 @@ export function maakD1Opslag(db) {
       return r.meta.changes === 1 ? 'ok' : 'niet-gevonden';
     },
 
+    // ---------- Import van een boekjaar (brief 2026-11-07-beheer-administratie, S5) ----------
+    /**
+     * Een boekjaar uit de Excel opslaan in één D1-batch (één transactie), alles of niets: het boekjaar aanmaken of bijwerken
+     * (rekeningnummer en beginsaldo uit het bestand), alle boekingen van dat jaar verwijderen en de nieuwe met hun verdeling
+     * invoegen. Het eerste statement bewaakt dat de toestand nog is wat de voorvertoning liet zien (verwacht): klopt dat niet,
+     * dan faalt het (NOT NULL) en rolt D1 de hele batch terug. De nieuwe boekingen krijgen oplopende ids in de volgorde van de
+     * lijst; de verdeling wordt daaraan gekoppeld via hun volgnummer binnen het jaar (er staan op dat moment geen andere).
+     * b: { jaar, iban, beginsaldo_cent, boekingen: [gecontroleerd], verwacht: { bestaat: false } | { bestaat: true, aantal } }
+     * Geeft 'ok' | 'gewijzigd'.
+     */
+    async importeerBoekjaar(b, wie) {
+      const tijd = nu();
+      const bewaak = b.verwacht.bestaat
+        ? db.prepare(`INSERT INTO verdeling (boeking_id, rubriekcode, bedrag_cent) SELECT NULL, NULL, NULL
+                      WHERE NOT (EXISTS (SELECT 1 FROM boekjaren WHERE jaar = ?1 AND afgesloten = 0)
+                                 AND (SELECT count(*) FROM boekingen WHERE jaar = ?1) = ?2)`).bind(b.jaar, b.verwacht.aantal)
+        : db.prepare(`INSERT INTO verdeling (boeking_id, rubriekcode, bedrag_cent) SELECT NULL, NULL, NULL
+                      WHERE EXISTS (SELECT 1 FROM boekjaren WHERE jaar = ?1)`).bind(b.jaar);
+      const jaarStmt = b.verwacht.bestaat
+        ? db.prepare('UPDATE boekjaren SET iban = ?2, beginsaldo_cent = ?3, gewijzigd_door = ?4, gewijzigd_op = ?5 WHERE jaar = ?1')
+          .bind(b.jaar, b.iban, b.beginsaldo_cent, wie, tijd)
+        : db.prepare('INSERT INTO boekjaren (jaar, iban, beginsaldo_cent, afgesloten, aangemaakt_door) VALUES (?1, ?2, ?3, 0, ?4)')
+          .bind(b.jaar, b.iban, b.beginsaldo_cent, wie);
+      const boekingenJson = JSON.stringify(b.boekingen.map((x) => ({
+        datum: x.datum, omschrijving: x.omschrijving, nr: x.dagafschrift_nr ?? null, rekening: x.rekening, richting: x.richting,
+        bedrag: x.bedrag_cent, btw: x.btw_code,
+      })));
+      const verdelingJson2 = JSON.stringify(b.boekingen.flatMap((x, k) => (x.verdeling || []).map((v) => ({ k, r: v.rubriekcode, c: v.bedrag_cent }))));
+      try {
+        await db.batch([
+          bewaak,
+          jaarStmt,
+          db.prepare('DELETE FROM verdeling WHERE boeking_id IN (SELECT id FROM boekingen WHERE jaar = ?1)').bind(b.jaar),
+          db.prepare('DELETE FROM boekingen WHERE jaar = ?1').bind(b.jaar),
+          db.prepare(`INSERT INTO boekingen (jaar, datum, omschrijving, dagafschrift_nr, rekening, richting, bedrag_cent, btw_code, aangemaakt_door)
+                      SELECT ?1, json_extract(j.value, '$.datum'), json_extract(j.value, '$.omschrijving'), json_extract(j.value, '$.nr'),
+                             json_extract(j.value, '$.rekening'), json_extract(j.value, '$.richting'), json_extract(j.value, '$.bedrag'),
+                             json_extract(j.value, '$.btw'), ?3
+                      FROM json_each(?2) j ORDER BY j.key`).bind(b.jaar, boekingenJson, wie),
+          db.prepare(`WITH nieuw AS (SELECT id, row_number() OVER (ORDER BY id) - 1 AS k FROM boekingen WHERE jaar = ?1)
+                      INSERT INTO verdeling (boeking_id, rubriekcode, bedrag_cent)
+                      SELECT n.id, json_extract(v.value, '$.r'), json_extract(v.value, '$.c')
+                      FROM json_each(?2) v JOIN nieuw n ON n.k = json_extract(v.value, '$.k')`).bind(b.jaar, verdelingJson2),
+        ]);
+      } catch (e) {
+        // de bewaking faalde (de toestand is veranderd) of iets anders: in beide gevallen is er niets opgeslagen
+        const bj = await this.boekjaarGegevens(b.jaar);
+        const nuAantal = bj ? Number((await db.prepare('SELECT count(*) AS n FROM boekingen WHERE jaar = ?').bind(b.jaar).first()).n) : 0;
+        const zelfde = b.verwacht.bestaat ? !!bj && !bj.afgesloten && nuAantal === b.verwacht.aantal : !bj;
+        if (!zelfde) return 'gewijzigd';
+        throw e;
+      }
+      return 'ok';
+    },
+
     async _waaromBoeking(id) {
       const r = await db.prepare('SELECT j.afgesloten FROM boekingen b LEFT JOIN boekjaren j ON j.jaar = b.jaar WHERE b.id = ?').bind(id).first();
       if (!r) return 'niet-gevonden';
