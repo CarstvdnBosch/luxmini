@@ -4,6 +4,7 @@
 // #factuur/<id>, #facturen/instellingen), waarbij de tab Facturen actief blijft. Boekingen (S2) staat in boekingen.js:
 // #boekingen/<jaar>[/<mm>], #boeking/nieuw en #boeking/<id>, met de tab Boekingen actief. Overzicht (S7) staat in overzicht.js:
 // #overzicht, #overzicht/<jaar> en #boekjaar/nieuw, met de tab Overzicht actief; de import (S5, import.js) staat op #import.
+// Exporteren (S6) staat in export.js: #exporteren en #exporteren/<jaar>, met de tab Exporteren actief.
 (function () {
   'use strict';
 
@@ -30,6 +31,9 @@
     } else if (doel === '#overzicht') {
       // terug naar het overzicht van het gekozen boekjaar; overzicht.js luistert naar hashchange (S7)
       if (!/^#overzicht(\/[0-9]{4})?$/.test(location.hash)) location.hash = doel;
+    } else if (doel === '#exporteren') {
+      // terug naar de export van het gekozen boekjaar; export.js luistert naar hashchange (S6)
+      if (!/^#exporteren(\/[0-9]{4})?$/.test(location.hash)) location.hash = doel;
     } else if (window.history && history.replaceState) {
       history.replaceState(null, '', doel);
     }
@@ -49,12 +53,13 @@
 
   // een adres met #overzicht of #exporteren opent die tab (ook als alleen het #-deel verandert);
   // #facturen, #factuur/… en #facturen/… horen bij de tab Facturen; #boekingen/… en #boeking/… bij de tab Boekingen;
-  // #overzicht/… en #boekjaar/… bij de tab Overzicht
+  // #overzicht/… en #boekjaar/… bij de tab Overzicht; #exporteren/… bij de tab Exporteren
   function tabUitAdres() {
     var naam = (location.hash || '').slice(1);
     if (/^(facturen|factuur)(\/|$)/.test(naam)) naam = 'facturen';
     else if (/^(boekingen|boeking)(\/|$)/.test(naam)) naam = 'boekingen';
     else if (/^(overzicht|boekjaar)(\/|$)/.test(naam) || /^import(-maand-[0-9]{2})?$/.test(naam)) naam = 'overzicht';
+    else if (/^exporteren(\/|$)/.test(naam)) naam = 'exporteren';
     var tab = document.getElementById('tab-' + naam);
     if (tab && tabs.indexOf(tab) >= 0) kies(tab, false, false);
   }

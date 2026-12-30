@@ -9,6 +9,8 @@
 // en na de maandlink, onderaan.
 // Importeren (S5): upload leeg en met fout, bezig, voorvertoning "Alles klopt" en met afwijkingen, vervangen met dialoog,
 // afgesloten jaar, afwijkende indeling, Overzicht na importeren, en Overzicht leeg met de importlink; onderaan.
+// Exporteren (S6): heel jaar, kwartaal (loopt nog), afgesloten jaar, leeg jaar, bezig, fout, na de download en zonder boekjaar
+// (klok op 15 mei), met rol schrijven en lezen; onderaan.
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, wachtOpRust } from './hulp.js';
 import { bouwXlsx, fixtureModel, FIXTURE, metJaar, metAfwijkingen, metAndereIndeling, bestand } from './import-hulp.js';
@@ -345,3 +347,50 @@ test.describe('importeren, rol schrijven', () => {
     await axe(page, 'afwijkende indeling');
   });
 });
+
+// ---------- Exporteren (S6, #49; O21, O50–O52) ----------
+for (const rol of ['schrijven', 'lezen']) {
+  test(`toegankelijkheid exporteren: heel jaar, kwartaal, afgesloten, leeg jaar, bezig, fout, na download, geen boekjaar (${rol})`, async ({ page }) => {
+    const J = new Date().getFullYear();
+    await page.clock.setFixedTime(new Date(J, 4, 15, 10, 0));
+    const open = async (pad, extra = {}) => {
+      await page.setExtraHTTPHeaders({ 'x-testrol': rol, 'x-testsessie': uniek(), ...extra });
+      await page.goto('about:blank');
+      await page.goto(pad);
+      await wachtOpRust(page);
+      await expect(page.locator('#paneel-exporteren h2')).toBeVisible();
+    };
+    const p = page.locator('#paneel-exporteren');
+    await open('/beheer#exporteren');
+    await expect(p.locator('#ex-download')).toBeVisible();
+    await axe(page, `exporteren heel jaar ${rol}`);
+    await p.getByText('2e kwartaal (april–juni) (loopt nog)').click();
+    await axe(page, `exporteren kwartaal loopt nog ${rol}`);
+    const [dl] = await Promise.all([page.waitForEvent('download'), p.locator('#ex-download').click()]);
+    expect(dl.suggestedFilename()).toBe(`administratie_LUX-Mini_${J}_Q2.xlsx`);
+    await expect(page.locator('#export-status')).not.toHaveText('');
+    await axe(page, `exporteren na de download ${rol}`);
+    await p.getByLabel('Boekjaar').selectOption(String(J - 1));
+    await expect(p.locator('.afgesloten-regel')).toBeVisible();
+    await axe(page, `exporteren afgesloten jaar ${rol}`);
+    await p.getByLabel('Boekjaar').selectOption(String(J + 1));
+    await expect(p.locator('.export-leeg')).toBeVisible();
+    await axe(page, `exporteren leeg jaar ${rol}`);
+
+    // bezig en fout: het ophalen bij de download blijft hangen en mislukt daarna
+    let los;
+    const laat = new Promise((r) => { los = r; });
+    await page.route('**/api/beheer/export?*', async (route) => { await laat; await route.abort(); });
+    await p.locator('#ex-download').click();
+    await expect(p.locator('#ex-download')).toHaveText('Bezig met maken…');
+    await axe(page, `exporteren bezig ${rol}`);
+    los();
+    await expect(p.locator('.export-fout')).toBeVisible();
+    await axe(page, `exporteren fout ${rol}`);
+    await page.unroute('**/api/beheer/export?*');
+
+    await open('/beheer#exporteren', { 'x-testopslag': 'leeg' });
+    await expect(p.locator('.leeg-lijst')).toBeVisible();
+    await axe(page, `exporteren zonder boekjaar ${rol}`);
+  });
+}

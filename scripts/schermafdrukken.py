@@ -35,6 +35,10 @@ Importeren (S5, O49; alleen rol schrijven, met de VERZONNEN fixture en kopieën 
 nieuw jaar 2024), "-afwijkingen-" (rijmeldingen en vinkje, lopend jaar), "-vervangen-" (de dialoog open), "-afgesloten-" (jaar
 ervoor), "-indeling-" (afwijkende indeling) en "-resultaat-" (Overzicht na importeren); daarnaast "beheer-overzicht-lezen" zonder
 importknop. Alle importschermen ook op 360 px.
+Exporteren (S6, O57; beide rollen, klok op 15 mei van het lopende jaar): "beheer-export-jaar-<rol>" (heel jaar, standaard),
+"-kwartaal-" (2e kwartaal, loopt nog), "-afgesloten-" (jaar ervoor, met de O16-regel), "-leeg-" (jaar erna, geen boekingen),
+"-bezig-" (het ophalen bij de download wordt tegengehouden: "Bezig met maken…") en "-fout-" (het ophalen mislukt: de melding).
+Ook op 360 px.
 """
 import sys, pathlib, threading, functools, subprocess, socket, time, datetime
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -73,8 +77,17 @@ BEHEER["beheer-boekingen-nieuw-jaar-schrijven"] = ("schrijven", "beheer#boekjaar
 # importeren (S5, O49): stap en bestand per scherm
 for _stap in ("leeg", "fout", "bezig", "klopt", "afwijkingen", "vervangen", "afgesloten", "indeling", "resultaat"):
     BEHEER[f"beheer-import-{_stap}-schrijven"] = ("schrijven", "beheer#import", None, f"import-{_stap}")
+# exporteren (S6, O57): beide rollen; de stand per scherm in export_actie
+for _rol in ("schrijven", "lezen"):
+    _j = datetime.date.today().year
+    BEHEER[f"beheer-export-jaar-{_rol}"] = (_rol, "beheer#exporteren", None, "export-jaar")
+    BEHEER[f"beheer-export-kwartaal-{_rol}"] = (_rol, "beheer#exporteren", None, "export-kwartaal")
+    BEHEER[f"beheer-export-afgesloten-{_rol}"] = (_rol, f"beheer#exporteren/{_j - 1}", None, "export-afgesloten")
+    BEHEER[f"beheer-export-leeg-{_rol}"] = (_rol, f"beheer#exporteren/{_j + 1}", None, "export-leeg")
+    BEHEER[f"beheer-export-bezig-{_rol}"] = (_rol, "beheer#exporteren", None, "export-bezig")
+    BEHEER[f"beheer-export-fout-{_rol}"] = (_rol, "beheer#exporteren", None, "export-fout")
 # deze schermen ook op 360 px (ontwerpcriteria S7)
-OOK_360 = {k for k in BEHEER if k.startswith(("beheer-overzicht-", "beheer-boekjaar-", "beheer-boekingen-nieuw-jaar-", "beheer-boekingen-leeg-", "beheer-boekingen-maandlink-", "beheer-import-"))}
+OOK_360 = {k for k in BEHEER if k.startswith(("beheer-overzicht-", "beheer-boekjaar-", "beheer-boekingen-nieuw-jaar-", "beheer-boekingen-leeg-", "beheer-boekingen-maandlink-", "beheer-import-", "beheer-export-"))}
 OOK_360 |= {"beheer-boekingen-schrijven", "beheer-boekingen-lezen"}  # S3: saldi en lege maanden ook op 360 px
 
 def iban_test(bban="TEST0000000042", land="NL"):
@@ -143,6 +156,23 @@ def beheer_actie(page, actie):
         page.locator("#paneel-boekingen h3:focus").wait_for()
     elif actie.startswith("import-"):
         import_actie(page, actie[len("import-"):])
+    elif actie.startswith("export-"):
+        export_actie(page, actie[len("export-"):])
+
+def export_actie(page, stand):
+    """S6 (O57): zet Exporteren in de stand voor de ontwerpgate."""
+    page.locator("#ex-download").wait_for()
+    if stand == "kwartaal":
+        page.locator("#ex-periode label", has_text="2e kwartaal").click()
+    elif stand in ("bezig", "fout"):
+        # het ophalen bij de download blijft uit ("bezig") of mislukt ("fout"); het eerste ophalen is al gebeurd
+        page.route("**/api/beheer/export?*", (lambda route: None) if stand == "bezig" else (lambda route: route.abort()))
+        page.locator("#ex-download").click()
+        if stand == "bezig":
+            page.locator("#ex-download", has_text="Bezig met maken").wait_for()
+        else:
+            page.locator(".export-fout:not([hidden])").wait_for()
+    page.evaluate("window.scrollTo(0, 0)")
 PAGINAS = sys.argv[1:] or ["index.html", "werkwijze.html", "kraamcadeauboxen.html", "prematuurkleding.html", "babynest.html", "inspiratie.html", "inspiratie-kleding.html", "inspiratie-knuffels-en-babynest.html", "inspiratie-siliconen-en-hangers.html", "inspiratie-kraamcadeauboxen.html", "contact.html", *BEHEER.keys()]
 OVERLAP = 100  # px: hoogte van de vaste balk plus marge
 # touch = has_touch + is_mobile: dan gelden (hover: none) en (pointer: coarse), zoals op een echte telefoon of tablet
@@ -188,9 +218,9 @@ def main():
                     if opslag:
                         koppen["x-testopslag"] = opslag
                     page.set_extra_http_headers(koppen)
-                    if actie == "klok-mei":  # S4: vaste datum in de browser vóór het laden
+                    if actie == "klok-mei" or (actie or "").startswith("export-"):  # S4, S6: vaste datum in de browser vóór het laden
                         page.clock.set_fixed_time(datetime.datetime(datetime.date.today().year, 5, 15, 10, 0))
-                        actie = None
+                        actie = None if actie == "klok-mei" else actie
                     page.goto(beheer_basis + pad, wait_until="networkidle")
                     if actie:
                         page.wait_for_timeout(500)
@@ -210,7 +240,7 @@ def main():
                     y += h - OVERLAP  # overlap, zodat niets onder de vaste balk wegvalt
                     nr += 1
                 print(f"{code} {pagina}: {nr} schermen")
-                page.unroute_all(behavior="ignoreErrors")  # S5 "bezig": het tegengehouden antwoord netjes laten vallen
+                page.unroute_all(behavior="ignoreErrors")  # S5/S6 "bezig": het tegengehouden antwoord netjes laten vallen
                 page.close()
             ctx.close()
         browser.close()

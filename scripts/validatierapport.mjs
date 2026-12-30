@@ -89,6 +89,16 @@ async function openPunten() {
   return [...new Set(punten)];
 }
 
+// ---------- Herberekening van de Excel-export in LibreOffice (beheer S6, criterium 7) ----------
+// tests/beheer-export.test.js schrijft rapport/export-libreoffice.json; zonder dat bestand (bijv. het rapport in CI, waar de
+// toets in Gate 1 verplicht is) staat er alleen dat hij in Gate 1 verplicht is.
+const exportLo = await leesJson('rapport/export-libreoffice.json');
+function libreoffice() {
+  if (!exportLo) return '; herberekening Excel-export in LibreOffice: verplicht in Gate 1';
+  return exportLo.status === 'gedraaid' ? '; herberekening Excel-export in LibreOffice: gedraaid'
+    : '; herberekening Excel-export in LibreOffice: **overgeslagen** (LibreOffice niet geïnstalleerd; in Gate 1 verplicht)';
+}
+
 // ---------- Rapport ----------
 const e2e = playwrightTellen(await leesJson('rapport/playwright.json'));
 const vis = playwrightTellen(await leesJson('rapport/visueel.json'));
@@ -99,7 +109,7 @@ const open = await openPunten();
 const geenBasis = !(await readdir('tests/e2e/basis').catch(() => [])).length;
 const gate = (naam, waarde, toelichting, blokkerend = true) => ({ naam, status: waarde || 'onbekend', toelichting, blokkerend });
 const gates = [
-  gate('Gate 1 · Tests (formulier + Cloudflare-configuratie)', E.GATE1, 'npm test en wrangler dry-run'),
+  gate('Gate 1 · Tests (formulier + Cloudflare-configuratie)', E.GATE1, `npm test en wrangler dry-run${libreoffice()}`),
   gate('Gate 2 · Sitecontrole', E.GATE2, 'scripts/controleer.py: links, foto’s, interacties, pagina’s'),
   gate('Gate 4 · Kwaliteit', E.GATE4 || (e2e ? (e2e.fout ? 'failure' : 'success') : undefined),
     e2e ? `${e2e.goed} van ${e2e.totaal - e2e.overgeslagen} tests groen${e2e.wankel ? ` (${e2e.wankel} pas bij herhaling)` : ''}; Lighthouse ${lh ? (lh.fout.length ? `${lh.fout.length} grens(en) overschreden` : 'binnen alle grenzen') : 'niet gemeten'}` : 'toegankelijkheid, SEO, veiligheid, kernpaden, snelheid'),

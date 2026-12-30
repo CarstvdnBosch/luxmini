@@ -522,3 +522,32 @@ dl.gegevens.import-gegevens { margin: 0 0 24px; max-width: 720px; }
   dl.gegevens.import-gegevens { grid-template-columns: minmax(0, 1fr); gap: 0; }
   dl.gegevens.import-gegevens dd { margin: 0 0 8px; }
 }
+
+/* =====================================================================
+   Exporteren (brief 2026-11-07-beheer-administratie, S6; Ontwerprichting S6 punt 1–3; O50–O52)
+   #export-app heeft ook de klasse .boekingen: zelfde balkje, jaarkeuze, segmenten (onder elkaar, 48 px), dl.gegevens en .acties.
+   ===================================================================== */
+.exporteren .export-hulp { max-width: 720px; margin: 0 0 12px; }
+.exporteren .export-hulp + .export-form { margin-top: 20px; }
+.exporteren fieldset.export-periode { margin: 0 0 16px; }
+.exporteren fieldset.export-periode > .segmenten { max-width: 480px; }
+dl.gegevens.export-gegevens { margin: 0 0 12px; }
+.export-form .export-leeg { margin: 0 0 12px; }
+.export-form .acties { margin: 16px 0 0; }
+.export-form .export-fout { margin: 16px 0 0; }
+.export-form .knop[aria-disabled="true"] { opacity: .7; cursor: progress; }
+@media (max-width: 760px) {
+  /* O50: "Download Excel" zonder scrollen in beeld op 390 × 844, ook met "Je kijkt mee" en een afgesloten jaar. Op de telefoon
+     staan de hulpregels daarom onder het formulier en de samenvatting (Bestand, Boekingen) direct onder de knop; geen van beide is
+     focusbaar, dus de tabvolgorde verandert niet. */
+  .exporteren { display: flex; flex-direction: column; }
+  .exporteren > .export-hulp { order: 2; margin: 20px 0 0; }
+  .exporteren > .export-hulp + .export-hulp { margin-top: 8px; }
+  .exporteren .export-hulp + .export-form { margin-top: 0; }
+  .export-form { display: flex; flex-direction: column; }
+  .export-form > .export-periode { order: 0; }
+  .export-form > .acties { order: 1; margin-top: 0; }
+  .export-form > .export-fout { order: 2; }
+  .export-form > .export-gegevens { order: 3; margin: 16px 0 0; }
+  .export-form > .export-leeg { order: 4; margin: 8px 0 0; }
+}

@@ -28,14 +28,20 @@ jobs:
   tests:
     name: "Gate 1 · Tests"
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm ci || npm install
+      # Beheer S6 (brief 2026-11-07-beheer-administratie, criterium 7): de export wordt in LibreOffice herberekend;
+      # hier is die toets verplicht (zonder LibreOffice faalt hij in plaats van overgeslagen te worden)
+      - name: LibreOffice voor de herberekening van de Excel-export
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libreoffice-calc
       - run: npm test
+        env:
+          EXPORT_LIBREOFFICE_VERPLICHT: "1"
       - name: Cloudflare-configuratie controleren (dry-run)
         run: npx wrangler deploy --dry-run --outdir dist
 
