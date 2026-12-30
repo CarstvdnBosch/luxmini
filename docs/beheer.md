@@ -43,11 +43,13 @@ python3 scripts/schermafdrukken.py beheer-boekingen-schrijven beheer-boeking-nie
 python3 scripts/schermafdrukken.py beheer-overzicht-schrijven beheer-overzicht-lezen beheer-overzicht-afgesloten-schrijven beheer-overzicht-afgesloten-lezen beheer-overzicht-leeg-schrijven beheer-overzicht-leeg-lezen beheer-boekjaar-nieuw-schrijven beheer-boekjaar-eerste-schrijven beheer-boekjaar-afsluiten-schrijven beheer-boekjaar-heropenen-schrijven beheer-boekingen-nieuw-jaar-schrijven
 # saldi en controle (S3), ook op 360 px:
 python3 scripts/schermafdrukken.py beheer-overzicht-schrijven beheer-overzicht-melding-schrijven beheer-overzicht-melding-lezen beheer-overzicht-leeg-jaar-lezen beheer-boekingen-schrijven beheer-boekingen-maandlink-schrijven beheer-boekingen-maandlink-lezen
+# btw per kwartaal (S4), ook op 360 px; "btw" met de browserklok op 15 mei (lopend en nog niet begonnen kwartaal):
+python3 scripts/schermafdrukken.py beheer-overzicht-btw-schrijven beheer-overzicht-btw-lezen beheer-overzicht-afgesloten-schrijven beheer-overzicht-afgesloten-lezen
 ```
 
-De verzonnen testgegevens staan in `scripts/beheer-testopslag.mjs`: vier testklanten (één met een apart verzendadres), testinstellingen (IBAN `NL00TEST0000000000`, btw-id `NL000000000B00`, tenaamstelling "Test Tenaamstelling"), één concept en twee definitieve facturen (één betaald, één deels betaald met 9 % en korting). Boekjaren (S2): het lopende jaar (open, met verzonnen boekingen in januari, maart en juni), het jaar ervoor (afgesloten, twee boekingen) en het jaar erna (open en leeg). De beginsaldi lopen door (S7): elk beginsaldo is het eindsaldo van december van het jaar ervoor, dus "Nieuw boekjaar" stelt in de testmodus € 383,10 voor. Met `x-testopslag: leeg` zijn er ook geen boekjaren. Met `x-testopslag: afwijkend` (S3) klopt het lopende jaar niet: het beginsaldo is € 250,00 (wijkt af van het eindsaldo december van het jaar ervoor, € 253,00) en in maart staat de verzonnen boeking "Testverkoop dubbel geteld" waarvan de verdeling over de rubrieken niet optelt.
+De verzonnen testgegevens staan in `scripts/beheer-testopslag.mjs`: vier testklanten (één met een apart verzendadres), testinstellingen (IBAN `NL00TEST0000000000`, btw-id `NL000000000B00`, tenaamstelling "Test Tenaamstelling"), één concept en twee definitieve facturen (één betaald, één deels betaald met 9 % en korting). Boekjaren (S2): het lopende jaar (open, met verzonnen boekingen in januari, maart en juni), het jaar ervoor (afgesloten, twee boekingen) en het jaar erna (open en leeg). De beginsaldi lopen door (S7): elk beginsaldo is het eindsaldo van december van het jaar ervoor, dus "Nieuw boekjaar" stelt in de testmodus € 383,10 voor. Met `x-testopslag: leeg` zijn er ook geen boekjaren. Met `x-testopslag: afwijkend` (S3) klopt het lopende jaar niet: het beginsaldo is € 250,00 (wijkt af van het eindsaldo december van het jaar ervoor, € 253,00) en in maart staat de verzonnen boeking "Testverkoop dubbel geteld" waarvan de verdeling over de rubrieken niet optelt. Voor de btw (S4) heeft het lopende jaar een 1e kwartaal "Te betalen" (€ 11,46), een 2e kwartaal "Terug te vragen" (€ 4,25) en daarna geen boekingen; het jaar ervoor drie kwartalen met € 0,00 en een 4e kwartaal "Te betalen" (€ 9,20). Welk kwartaal loopt of nog niet begonnen is, hangt van de datum af: de e2e-tests en de schermafdrukken zetten de klok van de browser daarvoor op 15 mei van het lopende jaar.
 
-Tests: `tests/beheer-*.test.js` (JWT met een zelf gemaakt sleutelpaar, de echte Worker, migraties, testmodus nooit in `src/`, facturen), `tests/e2e/beheer.spec.js`, `tests/e2e/beheer-factuur.spec.js`, `tests/e2e/beheer-boekingen.spec.js`, `tests/e2e/beheer-boekjaar.spec.js` (S7), `tests/e2e/beheer-overzicht.spec.js` (S3) en `tests/e2e/beheer-toegankelijkheid.spec.js` (axe). De rooktest (`scripts/rooktest.sh`) controleert live dat `/beheer` en `/api/beheer/boekingen` zonder inlog nooit 200 geven.
+Tests: `tests/beheer-*.test.js` (JWT met een zelf gemaakt sleutelpaar, de echte Worker, migraties, testmodus nooit in `src/`, facturen), `tests/e2e/beheer.spec.js`, `tests/e2e/beheer-factuur.spec.js`, `tests/e2e/beheer-boekingen.spec.js`, `tests/e2e/beheer-boekjaar.spec.js` (S7), `tests/e2e/beheer-overzicht.spec.js` (S3), `tests/e2e/beheer-btw.spec.js` (S4) en `tests/e2e/beheer-toegankelijkheid.spec.js` (axe). De rooktest (`scripts/rooktest.sh`) controleert live dat `/beheer` en `/api/beheer/boekingen` zonder inlog nooit 200 geven.
 
 ## Facturen (brief 2026-12-28-beheer-factuur)
 
@@ -90,7 +92,7 @@ Zonder `BEHEER_DB` geven al deze routes **503** "Opslag nog niet ingesteld" en t
 
 ## Boekingen (S2, issue #45)
 
-In de tab **Boekingen** houdt Carien haar inkomsten en uitgaven bij, per boekjaar. Bij elke maand staan het beginsaldo en, onder de boekingen, Bij, Af en het eindsaldo (S3, hieronder). Btw per kwartaal (S4), importeren (S5) en exporteren (S6) volgen in eigen pull requests. Een boekjaar beginnen, afsluiten en heropenen staat onder **Overzicht** (S7, hieronder).
+In de tab **Boekingen** houdt Carien haar inkomsten en uitgaven bij, per boekjaar. Bij elke maand staan het beginsaldo en, onder de boekingen, Bij, Af en het eindsaldo (S3, hieronder). De btw per kwartaal staat onder Overzicht (S4, hieronder); importeren (S5) en exporteren (S6) volgen in eigen pull requests. Een boekjaar beginnen, afsluiten en heropenen staat onder **Overzicht** (S7, hieronder).
 
 > **Let op:** zonder boekjaar toont de tab "Er is nog geen boekjaar. Zodra er een boekjaar is, kun je hier je boekingen invoeren." met de link **Begin een boekjaar onder Overzicht** (bij de accountant: "…zie je hier de boekingen.", zonder link).
 
@@ -120,7 +122,7 @@ Ongeldige invoer geeft **422** met een melding per veld; een afgesloten boekjaar
 
 ## Nieuw boekjaar, afsluiten en heropenen (S7, issue #50)
 
-Onder **Overzicht** staat onderaan het blok **Boekjaren** (alleen voor `schrijven`). Daarboven staan de Controle en de Saldi per maand (S3); de btw per kwartaal komt ertussen (S4).
+Onder **Overzicht** staat onderaan het blok **Boekjaren** (alleen voor `schrijven`). Daarboven staan de Controle, de Btw per kwartaal (S4) en de Saldi per maand (S3).
 
 **Het eerste boekjaar** (live is er nog geen): Overzicht → **+ Nieuw boekjaar**. Vul het **jaar** in (staat op het lopende jaar), het **beginsaldo op 1 januari** (bank en kas samen; rood staan mag, met een minteken: `-50,00`) en het **rekeningnummer (IBAN)**, vooraf ingevuld uit Instellingen voor facturen als dat er is. **Begin boekjaar 2027** maakt het jaar; daarna staat tab Boekingen open op dat jaar en kun je meteen boeken.
 
@@ -150,6 +152,22 @@ Rol `lezen` krijgt **403** op alle POST-routes. Het eindsaldo van december komt 
 | `GET /api/beheer/boekingen?jaar=<jaar>` | zoals S2, nu met hetzelfde `overzicht` erbij |
 
 Al het rekenwerk staat in `src/beheer/saldi.js` (`maandSaldi`, `jaarOverzicht`, `verdelingKlopt`), dezelfde module die S7 gebruikt en S5/S6 gaan gebruiken; het scherm rekent niet zelf. **Migratie:** S3 heeft geen nieuwe migratie nodig.
+
+## Btw per kwartaal (S4, issue #47)
+
+**Tab Overzicht** toont tussen de Controle en de Saldi per maand het blok **Btw per kwartaal**, met de regel "Zoals in de Excel (tab OB Aangifte). Facturen tellen hier nog niet mee." Per kwartaal en voor heel het jaar, in de volgorde van de aangifte: **1a omzet**, **1a btw**, **5b voorbelasting** en het saldo: "Te betalen € …", "Terug te vragen € …" of "€ 0,00 · niets te betalen of terug te vragen". Op de computer een tabel (kolommen 1e–4e kwartaal en "Heel 2027"), op de telefoon een kaart per kwartaal. Het kwartaal van vandaag heeft "(loopt nog)"; een kwartaal dat nog niet begonnen is toont "–" (telefoon: "Dit kwartaal is nog niet begonnen."), nooit € 0,00. De accountant ziet hetzelfde blok. Een jaar zonder boekingen toont geen btw-blok.
+
+Gerekend precies zoals de Excel (ook met de verschillen uit V10, tot Carst of de accountant anders besluit):
+
+- af te dragen per boeking (kolom I) = bank-ontvangst / 121 × 21 bij btw-code 1; voorbelasting (kolom J) = bank-uitgave / 121 × 21 bij btw-code 2. **Kas telt niet mee** voor I en J.
+- **1a omzet** = alle bedragen op rubriek Verkopen 1300 bij een ontvangst (bank én kas, ongeacht de btw-code; kolom M) / 1,21; **1a btw** = omzet × 0,21; **5b voorbelasting** = som van J; saldo = btw − voorbelasting. Een uitgave op rubriek 1300 telt niet mee (in de Excel staat M aan de ontvangstkant).
+- Geen tussentijdse afronding (R12): alles wordt exact gerekend in 1/121 cent; pas bij de weergave wordt elk getal één keer afgerond. Daardoor kan het saldo een cent verschillen van "afgeronde btw − afgeronde voorbelasting", en het jaar van de som van de afgeronde kwartalen; Excel doet hetzelfde.
+
+| Route | Wat |
+|---|---|
+| `GET /api/beheer/overzicht?jaar=<jaar>` | zoals S3, nu met `btw`: `maanden` (12), `kwartalen` (4, met `van`/`tot` en `aantal`) en `jaar`, elk met `omzet_cent`, `btw_cent`, `voorbelasting_cent`, `saldo_cent` (afgerond) en de exacte tellers `omzet_121`, `btw_121`, `voorbelasting_121`, `saldo_121` (in 1/121 cent; voor de export S6), plus `verkopen_cent` (som kolom M) en `af_te_dragen_121`/`_cent` (som kolom I, ter informatie) |
+
+Het rekenwerk staat in `src/beheer/btw.js` (`btwRegel`, `aangifte`, `btwOverzicht`), dezelfde module die de export (S6) gaat gebruiken; welk kwartaal loopt of nog niet begonnen is, bepaalt het scherm (`kwartaalStand` in `public/beheer/reken.js`, op dezelfde maanden als de saldi). **Migratie:** S4 heeft geen nieuwe migratie nodig.
 
 ## Voorwaarden voor Carst
 

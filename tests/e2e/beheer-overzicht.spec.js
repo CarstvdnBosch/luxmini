@@ -27,11 +27,11 @@ const inBeeld = async (loc, page) => { const b = await loc.boundingBox(); const 
 // ---------- Controle (O6, O33) ----------
 test.describe('overzicht: controle', () => {
   for (const rol of ['schrijven', 'lezen']) {
-    test(`alles klopt (${rol}): vinkje en zin op salie, zonder scrollen in beeld op 390 × 844 (O33); volgorde Controle → Saldi → Boekjaren`, async ({ page }, info) => {
+    test(`alles klopt (${rol}): vinkje en zin op salie, zonder scrollen in beeld op 390 × 844 (O33); volgorde Controle → Btw (S4) → Saldi → Boekjaren`, async ({ page }, info) => {
       if (MOBIEL.includes(info.project.name)) await page.setViewportSize({ width: 390, height: 844 });
       await open(page, '/beheer#overzicht', { rol });
       const p = overzicht(page);
-      await expect(p.getByRole('heading', { level: 3 })).toHaveText(rol === 'schrijven' ? ['Controle', 'Saldi per maand', 'Boekjaren'] : ['Controle', 'Saldi per maand']);
+      await expect(p.getByRole('heading', { level: 3 })).toHaveText(rol === 'schrijven' ? ['Controle', 'Btw per kwartaal', 'Saldi per maand', 'Boekjaren'] : ['Controle', 'Btw per kwartaal', 'Saldi per maand']);
       const uitslag = p.locator('.controle-klopt');
       await expect(uitslag).toHaveText(`✓Alles klopt in ${J}. Vergelijk het eindsaldo met je bankafschrift.`);
       await expect(uitslag.locator('.vink')).toHaveAttribute('aria-hidden', 'true');

@@ -1,10 +1,12 @@
 // Beheer: maandoverzicht met saldi en controle (brief 2026-11-07-beheer-administratie, S3, #46).
 // Wordt aangeroepen vanuit behandelBeheer (api.js), dus ná de controle van inlog en rol (R5–R8); alleen lezen, dus ook voor
 // rol lezen (de accountant ziet hetzelfde overzicht, O15).
-//   GET /api/beheer/overzicht?jaar=<jaar>   { jaar, afgesloten, beginsaldo_cent, overzicht }
-// Het rekenwerk staat in saldi.js (één gedeelde module, ook voor S5 en S6); hier worden alleen de gegevens opgehaald.
+//   GET /api/beheer/overzicht?jaar=<jaar>   { jaar, afgesloten, beginsaldo_cent, overzicht, btw }
+// Het rekenwerk staat in saldi.js en btw.js (S4: btw per maand, kwartaal en jaar; gedeelde modules, ook voor S5 en S6); hier
+// worden alleen de gegevens opgehaald.
 // Zonder opslag: 503. Logs bevatten nooit bedragen of omschrijvingen (R13).
 import { jaarOverzicht } from './saldi.js';
+import { btwOverzicht } from './btw.js';
 
 const jaarUit = (v) => (/^[0-9]{4}$/.test(String(v ?? '').trim()) ? Number(String(v).trim()) : null);
 
@@ -19,7 +21,7 @@ export async function laadOverzicht(opslag, jaar, boekingen = null) {
   const eigen = boekingen || await opslag.boekingen(jaar);
   const vj = await opslag.boekjaarGegevens(jaar - 1);
   const vorig = vj ? { jaar: vj.jaar, beginsaldo_cent: vj.beginsaldo_cent, boekingen: await opslag.boekingen(vj.jaar) } : null;
-  return { boekjaar: bj, overzicht: jaarOverzicht({ jaar, beginsaldo_cent: bj.beginsaldo_cent, boekingen: eigen, vorig }) };
+  return { boekjaar: bj, overzicht: jaarOverzicht({ jaar, beginsaldo_cent: bj.beginsaldo_cent, boekingen: eigen, vorig }), btw: btwOverzicht(eigen) };
 }
 
 /** Handelt /api/beheer/overzicht af. Geeft null als de route hier niet hoort. */
@@ -31,5 +33,5 @@ export async function overzichtRoute(request, route, { opslag, json }) {
   if (!jaar) return json({ fout: 'Kies een boekjaar.' }, 400);
   const uit = await laadOverzicht(opslag, jaar);
   if (!uit) return json({ fout: 'Dit boekjaar bestaat niet.' }, 404);
-  return json({ jaar, afgesloten: uit.boekjaar.afgesloten, beginsaldo_cent: uit.boekjaar.beginsaldo_cent, overzicht: uit.overzicht });
+  return json({ jaar, afgesloten: uit.boekjaar.afgesloten, beginsaldo_cent: uit.boekjaar.beginsaldo_cent, overzicht: uit.overzicht, btw: uit.btw });
 }

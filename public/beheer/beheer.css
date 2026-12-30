@@ -445,3 +445,31 @@ dl.s-regels .eind { font-weight: 600; }
 .saldi-tabel thead th:first-child { width: 28%; }
 .saldi-tabel thead th.n { width: 18%; }
 .controle-fout > p:last-child { margin-bottom: 0; }
+
+/* =====================================================================
+   Btw per kwartaal (brief 2026-11-07-beheer-administratie, S4; Ontwerprichting S3/S4 punt 6; O5, O13, O39, O40)
+   Tussen Controle en Saldi; hergebruikt .lijst-tabel, .s-maand en dl.s-regels van de saldi; de kaarten zien eruit als
+   .saldo-kaart (eigen klasse, zodat de saldi-kaarten apart te tellen blijven).
+   ===================================================================== */
+.btw-kaarten { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--grijsblauw); }
+.btw-kaart { padding: 10px 0; border-bottom: 1px solid var(--grijsblauw); }
+.btw-kaart.heel { border-bottom: 0; border-top: 1px solid var(--inkt); margin-top: -1px; }
+@media (min-width: 761px) { .btw-kaarten { display: none; } }
+.btw-blok .hulp { margin-bottom: 12px; }
+.btw-tabel { max-width: 720px; table-layout: fixed; }
+.btw-tabel thead td { border-bottom: 1px solid var(--inkt); }
+.btw-tabel thead th { width: 16.1%; }
+.btw-tabel thead td { width: 19.5%; }
+.btw-tabel tbody th { font-weight: 400; border-bottom-color: var(--grijsblauw); }
+.btw-tabel th.n { vertical-align: bottom; }
+.btw-tabel td.n { padding-left: 8px; white-space: normal; vertical-align: top; }
+.btw-tabel .btw-bedrag, .btw-tabel .btw-soort { white-space: nowrap; }
+.btw-tabel .btw-soort { display: block; }
+.btw-tabel .btw-loopt { display: block; font-weight: 400; }
+.btw-tabel tr.btw-saldo th, .btw-tabel tr.btw-saldo td { font-weight: 600; border-bottom: 0; border-top: 1px solid var(--inkt); }
+.btw-tabel tr.btw-saldo .btw-nul, .btw-kaarten .btw-nul { font-weight: 400; }
+h4.s-maand { font-size: 16px; line-height: 1.4; }
+.btw-kaarten dl.s-regels > div.eind dd { white-space: normal; text-align: right; }
+.btw-niet-begonnen { margin: 0; }
+/* tablet: "Terug te vragen" (600) past dan op één regel in een kwartaalkolom van ca. 112 px */
+@media (max-width: 1024px) { .btw-tabel td.n { padding-left: 4px; } }

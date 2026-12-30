@@ -4,6 +4,7 @@
 // met fouten, snelpaneel open), bevestiging "Definitief maken", definitieve factuur met de betaling uitgeklapt,
 // creditfactuur, instellingen en printweergave.
 // Boekingen (brief 2026-11-07-beheer-administratie, S2): lijst, invulscherm, foutmeldingen, bevestiging en lege staat, onderaan.
+// Btw per kwartaal (S4): het btw-blok in een lopend en een afgesloten jaar (klok op 15 mei).
 // Saldi en controle (S3): overzicht met "Alles klopt", met de melding (testopslag afwijkend) en leeg jaar; boekingen met saldi
 // en na de maandlink, onderaan.
 import AxeBuilder from '@axe-core/playwright';
@@ -245,6 +246,24 @@ test.describe('overzicht, rol schrijven: nieuw boekjaar, afsluiten en heropenen'
     await axe(page, 'boekingen leeg met de link');
   });
 });
+
+// ---------- Btw per kwartaal (S4, #47; O21, O39–O41) ----------
+// De klok van de browser staat op 15 mei van het lopende jaar: 1e kwartaal te betalen, 2e terug te vragen en lopend, 3e en 4e nog
+// niet begonnen; het jaar ervoor (afgesloten) met € 0,00 en te betalen.
+for (const rol of ['schrijven', 'lezen']) {
+  test.describe(`btw per kwartaal, rol ${rol}`, () => {
+    test(`toegankelijkheid: btw-blok lopend jaar en afgesloten jaar (${rol})`, async ({ page }) => {
+      await page.clock.setFixedTime(new Date(JAAR, 4, 15, 10, 0));
+      await openOverzicht(page, '/beheer#overzicht', rol);
+      await expect(page.locator('#paneel-overzicht .btw-blok')).toBeVisible();
+      await axe(page, `overzicht btw lopend jaar ${rol}`);
+      await page.locator('#paneel-overzicht select').selectOption(String(JAAR - 1));
+      await expect(page.locator('#paneel-overzicht .afgesloten-regel')).toBeVisible();
+      await expect(page.locator('#paneel-overzicht .btw-blok')).toBeVisible();
+      await axe(page, `overzicht btw afgesloten jaar ${rol}`);
+    });
+  });
+}
 
 // ---------- Saldi en controle (S3, #46; O21, O33–O38) ----------
 for (const rol of ['schrijven', 'lezen']) {
