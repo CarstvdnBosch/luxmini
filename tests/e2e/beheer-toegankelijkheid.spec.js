@@ -310,7 +310,7 @@ test.describe('importeren, rol schrijven', () => {
     await axe(page, 'upload met fout');
     let vrij;
     const wacht = new Promise((r) => { vrij = r; });
-    await page.route('**/api/beheer/import/voorvertoning', async (r) => { await wacht; await r.continue(); });
+    await page.route('**/api/beheer/boekjaren/2024', async (r) => { await wacht; await r.continue(); });
     await kies(FIXTURE);
     await expect(page.getByRole('button', { name: 'Bezig met lezen…' })).toBeDisabled();
     await axe(page, 'upload bezig');

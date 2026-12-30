@@ -89,10 +89,10 @@ const soort = process.argv[1], jaar = Number(process.argv[2]);
 const m = fixtureModel();
 const zet = (j) => { m.jaar = j; for (const x of m.maanden) for (const r of Object.values(x.rijen)) if (r.A && r.A.datum) r.A.datum = j + r.A.datum.slice(4); };
 const maand = (n) => m.maanden.find((x) => x.naam === n);
-if (soort === 'afwijkingen') { zet(jaar); maand('Maart').rijen[18].A = 'gisteren'; maand('Juni').rijen[17].S = 15; }
+if (soort === 'afwijkingen') { zet(jaar); maand('Mrt').rijen[17].H = 5; maand('Jun').rijen[17].S = 15; }
 if (soort === 'vervangen') zet(jaar);
 if (soort === 'afgesloten') zet(jaar - 1);
-if (soort === 'indeling') { m.maanden = m.maanden.filter((x) => x.naam !== 'Mei'); maand('April').rijen[17].S = 'tekst'; maand('Juni').d1 = null; maand('Augustus').zonderSomrij = true; }
+if (soort === 'indeling') { m.maanden = m.maanden.filter((x) => x.naam !== 'Mei'); maand('Jun').d1 = null; maand('Aug').zonderSomrij = true; }
 process.stdout.write(Buffer.from(bouwXlsx(m)).toString('base64'));
 """
 def import_bestand(soort):
@@ -113,7 +113,7 @@ def import_actie(page, stap):
     soort = {"klopt": "klopt", "resultaat": "klopt", "bezig": "klopt"}.get(stap, stap)
     page.locator("#imp-bestand").set_input_files({"name": "administratie-voorbeeld.xlsx", "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "buffer": import_bestand(soort)})
     if stap == "bezig":
-        page.route("**/api/beheer/import/voorvertoning", lambda route: None)  # het antwoord blijft uit: de knop blijft "Bezig met lezen…"
+        page.route("**/api/beheer/boekjaren/*", lambda route: None)  # het antwoord blijft uit: de knop blijft "Bezig met lezen…"
         knop.click()
         page.get_by_role("button", name="Bezig met lezen…").wait_for()
         return

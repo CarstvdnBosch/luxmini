@@ -1,18 +1,15 @@
 // LUX mini — beheer: boekjaar importeren uit de Excel (brief 2026-11-07-beheer-administratie, S5, #48; Ontwerprichting S5
 // punt 2–5, O18, O20–O22, O42–O48). Scherm #import in de tab Overzicht (overzicht.js roept toonImport aan): stap 1 kies het
-// bestand, stap 2 de voorvertoning (of "andere indeling") en bevestigen. Het gekozen bestand blijft alleen in het geheugen van
-// deze pagina; bij bevestigen wordt hetzelfde bestand opnieuw meegestuurd (niet opnieuw kiezen, O46). Na herladen begin je bij
-// stap 1. Alle tekst via textContent; rol lezen krijgt dit scherm nooit (overzicht.js stuurt hem naar #overzicht).
-// De Worker leest en controleert het bestand (src/beheer/import.js); hier wordt niets uitgerekend.
-import { h, toonFouten, bevestig } from './boekingen.js';
+// bestand, stap 2 de voorvertoning (of "andere indeling") en bevestigen. Ronde 2: de browser leest en controleert het bestand
+// zelf (import-lezen.js, dezelfde code als de tests); het bestand verlaat de browser niet. Bij bevestigen gaan alleen de gelezen
+// boekingen als JSON naar de Worker, die ze opnieuw controleert (niet opnieuw kiezen, O46). Na herladen begin je bij stap 1.
+// Alle tekst via textContent; rol lezen krijgt dit scherm nooit (overzicht.js stuurt hem naar #overzicht).
+import { h, toonFouten, bevestig, api } from './boekingen.js';
 import { toonBedrag, toonIban, maandNaam } from './reken.js';
+import { leesImport, MAX_BESTAND, MELDING_BESTAND } from './import-lezen.js';
 
-export const MAX_BESTAND = 5 * 1024 * 1024; // zoals src/beheer/import.js
 const MELDING = {
-  geen: 'Kies eerst je Excel-bestand.',
-  geenXlsx: 'Dit is geen Excel-bestand (.xlsx). Een ouder .xls-bestand sla je eerst in Excel op als .xlsx.',
-  teGroot: 'Dit bestand is groter dan 5 MB. Kies de Excel van één boekjaar.',
-  mislukt: 'Het bestand kon niet worden gelezen. Er is niets opgeslagen; probeer het opnieuw.',
+  ...MELDING_BESTAND,
   importMislukt: 'Het importeren is niet gelukt. Er is niets opgeslagen; probeer het opnieuw.',
   vinkje: 'Zet eerst het vinkje als je toch wilt importeren.',
 };
@@ -20,18 +17,15 @@ const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 const twee = (m) => String(m).padStart(2, '0');
 const meervoud = (n, een, meer) => `${n} ${n === 1 ? een : meer}`;
 
-/** Stuurt de bytes van het bestand naar de Worker. */
-async function stuur(pad, bytes) {
-  try {
-    const res = await fetch('/api/beheer/' + pad, {
-      method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': XLSX_TYPE }, body: bytes,
-    });
-    let data = {};
-    try { data = await res.json(); } catch { data = {}; }
-    return { ok: res.ok, status: res.status, data };
-  } catch {
-    return { ok: false, status: 0, data: {} };
-  }
+/** Wat er met het boekjaar gebeurt (punt 3): nieuw, leeg, vervangen of afgesloten. null = niet op te halen. */
+async function toestand(jaar) {
+  const r = await api('boekjaren/' + jaar);
+  if (r.status === 404) return { soort: 'nieuw', verwacht: 'nieuw', aantal_nu: 0 };
+  if (!r.ok || !r.data.boekjaar) return null;
+  const b = r.data.boekjaar;
+  const basis = { aantal_nu: b.aantal_boekingen, beginsaldo_nu_cent: b.beginsaldo_cent };
+  if (b.afgesloten) return { soort: 'afgesloten', verwacht: null, ...basis };
+  return b.aantal_boekingen ? { soort: 'vervang', verwacht: `vervang-${b.aantal_boekingen}`, ...basis } : { soort: 'leeg', verwacht: 'leeg', ...basis };
 }
 
 /**
@@ -42,14 +36,14 @@ async function stuur(pad, bytes) {
  */
 export function toonImport({ toon, meld, wis, terugJaar, klaar }) {
   const terugOverzicht = () => h('a', { class: 'terug', href: terugJaar ? `#overzicht/${terugJaar}` : '#overzicht', text: '← Overzicht' });
-  let bytes = null; // het gekozen bestand, alleen in het geheugen
+  let gelezen = null; // wat er uit het bestand is gelezen, alleen in het geheugen van deze pagina
 
   // focus op de kop van een nieuwe stap; zo nodig in beeld schuiven
   const focusKop = (kop) => { kop.focus({ preventScroll: true }); kop.scrollIntoView({ block: 'nearest' }); };
 
   // ---------- Stap 1: bestand kiezen (punt 2; O43, O44) ----------
   function stap1(focus) {
-    bytes = null;
+    gelezen = null;
     const kop = h('h2', { class: 'paneel-kop import-scherm', tabindex: '-1', text: 'Boekjaar importeren' });
     const letop = h('p', { class: 'meekijken import-letop' }, h('strong', { text: 'Let op:' }),
       ' de import is nog niet getest met je echte Excel. Bekijk de eerste keer alleen de voorvertoning en sla nog niets op. Klopt er iets niet? Geef Carst dan door wat het scherm laat zien, zonder bedragen of omschrijvingen.');
@@ -69,7 +63,7 @@ export function toonImport({ toon, meld, wis, terugJaar, klaar }) {
       e.preventDefault();
       if (bezig) return;
       const bestand = invoer.files && invoer.files[0];
-      // eerst in de browser: dan wordt er niets verstuurd (O44)
+      // alles gebeurt in de browser; het bestand wordt nergens heen gestuurd (O44)
       if (!bestand) return fout(MELDING.geen);
       if (!/\.xlsx$/i.test(bestand.name)) return fout(MELDING.geenXlsx);
       if (bestand.size > MAX_BESTAND) return fout(MELDING.teGroot);
@@ -81,15 +75,16 @@ export function toonImport({ toon, meld, wis, terugJaar, klaar }) {
       knop.textContent = 'Bezig met lezen…';
       meld('Het bestand wordt gelezen.');
       try {
-        const r = await stuur('import/voorvertoning', inhoud);
-        if (!r.ok) {
-          const tekst = r.data && r.data.velden && r.data.velden.bestand;
-          return fout(tekst || MELDING.mislukt);
-        }
+        let uit;
+        try { uit = await leesImport(inhoud); } catch { return fout(MELDING.mislukt); }
+        inhoud = null;
+        if (uit.soort === 'bestand') return fout(uit.fout);
+        if (uit.soort === 'indeling') { wis(); return indeling(uit.indeling); }
+        const boekjaar = await toestand(uit.jaar);
+        if (!boekjaar) return fout(MELDING.mislukt);
         wis();
-        bytes = inhoud;
-        if (r.data.soort === 'indeling') indeling(r.data.indeling || []);
-        else voorvertoning(r.data);
+        gelezen = uit;
+        voorvertoning({ ...uit, boekjaar });
       } finally {
         bezig = false;
         knop.disabled = false;
@@ -104,7 +99,7 @@ export function toonImport({ toon, meld, wis, terugJaar, klaar }) {
 
   // ---------- Afwijkende indeling (punt 4; O47): niets opgeslagen, geen importknop ----------
   function indeling(regels) {
-    bytes = null;
+    gelezen = null;
     const kop = h('h2', { class: 'paneel-kop import-scherm', tabindex: '-1', text: 'Dit bestand heeft een andere indeling' });
     const opnieuw = h('button', { class: 'knop', type: 'button', text: 'Kies een ander bestand' });
     opnieuw.addEventListener('click', () => stap1(true));
@@ -136,7 +131,8 @@ export function toonImport({ toon, meld, wis, terugJaar, klaar }) {
           const a = h('a', { class: 'terug', href: `#import-maand-${twee(m.maand)}`, text: maandNaam(m.maand, true) });
           a.addEventListener('click', (e) => { e.preventDefault(); naarMaand(m.maand); });
           return h('li', {}, a);
-        })));
+        })),
+        h('p', { class: 'import-uitleg', text: 'Wijkt het eindsaldo van een maand af, dan wijken de maanden erna ook af. Begin bij de eerste maand.' }));
 
     // Wat er gebeurt
     const gebeurt = {
@@ -149,10 +145,12 @@ export function toonImport({ toon, meld, wis, terugJaar, klaar }) {
       h('dt', { text: 'Boekjaar' }), h('dd', { text: String(jaar) }),
       h('dt', { text: 'Rekeningnummer' }), h('dd', { text: toonIban(d.iban) }),
       h('dt', { text: 'Beginsaldo op 1 januari' }), h('dd', { text: toonBedrag(d.beginsaldo_cent) }),
+      h('dt', { text: 'Btw-codes' }), h('dd', { text: d.btw_codes.map((n, c) => `${c}: ${meervoud(n, 'boeking', 'boekingen')}`).join(' · ') }),
       h('dt', { text: 'Wat er gebeurt' }), h('dd', { text: gebeurt }));
     // een bestaand jaar krijgt het beginsaldo uit de Excel: dat staat er dan ook (nooit stil iets veranderen)
     const anderBegin = (bj.soort === 'leeg' || bj.soort === 'vervang') && bj.beginsaldo_nu_cent !== d.beginsaldo_cent
-      ? h('p', { class: 'hulp import-begin', text: `Nu staat bij ${jaar} een beginsaldo van ${toonBedrag(bj.beginsaldo_nu_cent)}. Na importeren is dat het beginsaldo uit je Excel.` }) : null;
+      ? h('p', { class: 'hulp import-begin' }, `Nu staat bij ${jaar} een beginsaldo van `, h('span', { class: 'nowrap', text: toonBedrag(bj.beginsaldo_nu_cent) }),
+        '. Na importeren is dat het beginsaldo uit je Excel.') : null;
 
     // Per maand: desktop een tabel, telefoon kaarten; meldingen direct onder hun maand
     const meldLijst = (m) => (m.meldingen.length ? h('ul', { class: 'import-meldingen' }, m.meldingen.map((x) => h('li', { text: x.tekst }))) : null);
@@ -182,7 +180,8 @@ export function toonImport({ toon, meld, wis, terugJaar, klaar }) {
       meldLijst(m))));
 
     // Bevestigen (O46): nieuw of leeg jaar "Importeer …", met boekingen "Vervang …" + dialoog; afgesloten jaar geen knop
-    let apart = null;
+    // afgesloten jaar: geen knop, wel onderaan de weg terug (ontwerpgate S5)
+    let apart = bj.soort === 'afgesloten' ? h('p', { class: 'import-onderaan' }, terugOverzicht()) : null;
     if (bj.soort !== 'afgesloten') {
       const vervang = bj.soort === 'vervang';
       const knop = h('button', { class: 'knop knop-hoofd', type: 'button', text: vervang ? `Vervang alle boekingen van ${jaar}` : `Importeer ${meervoud(d.aantal, 'boeking', 'boekingen')} in ${jaar}` });
@@ -213,7 +212,9 @@ export function toonImport({ toon, meld, wis, terugJaar, klaar }) {
         bezig = true;
         knop.disabled = true;
         try {
-          const r = await stuur(`import?verwacht=${encodeURIComponent(bj.verwacht || '')}${d.klopt ? '' : '&akkoord=ja'}`, bytes);
+          const r = await api('import', { methode: 'POST', body: {
+            jaar: gelezen.jaar, iban: gelezen.iban, beginsaldo_cent: gelezen.beginsaldo_cent, boekingen: gelezen.boekingen,
+            verwacht: bj.verwacht, akkoord: !d.klopt } });
           if (!r.ok) {
             if (r.status === 422 && r.data.velden && r.data.velden.akkoord && vinkBlok) {
               toonFouten(vinkBlok, { akkoord: r.data.velden.akkoord }, () => vinkBlok);
@@ -226,10 +227,10 @@ export function toonImport({ toon, meld, wis, terugJaar, klaar }) {
             foutVak.focus();
             return;
           }
-          const o = r.data.overgeslagen || 0;
+          const o = d.overgeslagen || 0;
           const tekst = `Boekjaar ${jaar} is geïmporteerd: ${meervoud(r.data.aantal, 'boeking', 'boekingen')}.`
             + (o ? ` ${o === 1 ? '1 rij is' : `${o} rijen zijn`} niet opgeslagen; zie de voorvertoning.` : '');
-          bytes = null;
+          gelezen = null;
           klaar(jaar, tekst);
         } finally { bezig = false; knop.disabled = false; }
       });

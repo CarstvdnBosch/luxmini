@@ -87,7 +87,7 @@ test.describe('plek van de import', () => {
     await expect(paneel(page).getByRole('heading', { level: 2, name: 'Overzicht' })).toBeVisible();
     await expect(page.locator('input[type="file"]')).toHaveCount(0);
     // en de API weigert hem (R8)
-    const status = await page.evaluate(async (b) => (await fetch('/api/beheer/import/voorvertoning', { method: 'POST', body: new Uint8Array(b) })).status, [...FIXTURE.subarray(0, 64)]);
+    const status = await page.evaluate(async () => (await fetch('/api/beheer/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status);
     expect(status).toBe(403);
   });
 });
@@ -117,7 +117,7 @@ test.describe('bestand kiezen', () => {
   test('fouten onder het veld zonder iets te versturen: geen bestand, geen xlsx (naam en inhoud), groter dan 5 MB (O18, O44)', async ({ page }) => {
     await open(page);
     let verstuurd = 0;
-    page.on('request', (r) => { if (r.url().includes('/api/beheer/import')) verstuurd++; });
+    page.on('request', (r) => { if (r.url().includes('/api/beheer/import') || r.url().includes('/api/beheer/boekjaren/')) verstuurd++; });
     const p = paneel(page);
     const veld = p.getByLabel('Excel-bestand (.xlsx)');
     const knop = p.getByRole('button', { name: 'Bekijk de voorvertoning' });
@@ -144,15 +144,15 @@ test.describe('bestand kiezen', () => {
     expect(verstuurd).toBe(0);
   });
 
-  test('de servercontrole op de zip-handtekening geeft dezelfde tekst (O44); een serverfout zegt dat er niets is opgeslagen', async ({ page }) => {
+  test('een kapotte zip geeft dezelfde tekst als geen xlsx (O44); een serverfout zegt dat er niets is opgeslagen', async ({ page }) => {
     await open(page);
     const p = paneel(page);
-    // een zip zonder werkmap komt langs de controle in de browser; de Worker zegt "geen Excel-bestand"
+    // een zip die halverwege ophoudt: de handtekening klopt, de werkmap is niet te lezen
     const zip = bouwXlsx(fixtureModel());
     const geenWerkmap = Buffer.from(zip.slice(0, 2000));
     await kies(page, geenWerkmap);
     await expect(p.locator('.import-form .fout')).toHaveText('Dit is geen Excel-bestand (.xlsx). Een ouder .xls-bestand sla je eerst in Excel op als .xlsx.');
-    await page.route('**/api/beheer/import/voorvertoning', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+    await page.route('**/api/beheer/boekjaren/2024', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
     await kies(page, FIXTURE);
     await expect(p.locator('.import-form .fout')).toHaveText('Het bestand kon niet worden gelezen. Er is niets opgeslagen; probeer het opnieuw.');
     await expect(p.getByLabel('Excel-bestand (.xlsx)')).toBeFocused();
@@ -162,7 +162,7 @@ test.describe('bestand kiezen', () => {
     await open(page);
     let vrij;
     const wacht = new Promise((r) => { vrij = r; });
-    await page.route('**/api/beheer/import/voorvertoning', async (r) => { await wacht; await r.continue(); });
+    await page.route('**/api/beheer/boekjaren/2024', async (r) => { await wacht; await r.continue(); });
     await kies(page, FIXTURE);
     const knop = paneel(page).getByRole('button', { name: 'Bezig met lezen…' });
     await expect(knop).toBeDisabled();
@@ -186,8 +186,13 @@ test.describe('voorvertoning en importeren', () => {
     await expect(page.locator('#overzicht-status')).toHaveText('');
     await expect(p.locator('.controle-klopt')).toHaveText('✓Alles klopt: 23 boekingen in 12 maanden. Het eindsaldo van elke maand is gelijk aan dat in je Excel.');
     await expect(p.locator('.controle-klopt .vink')).toHaveAttribute('aria-hidden', 'true');
-    await expect(p.locator('dl.import-gegevens dt')).toHaveText(['Boekjaar', 'Rekeningnummer', 'Beginsaldo op 1 januari', 'Wat er gebeurt']);
-    await expect(p.locator('dl.import-gegevens dd')).toHaveText(['2024', 'NL00 TEST 0000 0000 00', '€ 500,00', 'Boekjaar 2024 bestaat nog niet en wordt aangemaakt.']);
+    await expect(p.locator('dl.import-gegevens dt')).toHaveText(['Boekjaar', 'Rekeningnummer', 'Beginsaldo op 1 januari', 'Btw-codes', 'Wat er gebeurt']);
+    await expect(p.locator('dl.import-gegevens dd')).toHaveText(['2024', 'NL00 TEST 0000 0000 00', '€ 500,00', '0: 9 boekingen · 1: 7 boekingen · 2: 7 boekingen',
+      'Boekjaar 2024 bestaat nog niet en wordt aangemaakt.']);
+    // meldingen ter info staan bij hun maand, ook als alles klopt (ronde 2)
+    const infos = MOBIEL.includes(info.project.name) ? p.locator('.import-kaarten .import-meldingen li') : p.locator('.import-tabel .import-meldingen li');
+    await expect(infos.filter({ hasText: 'Augustus, rij 17: in kolom D staat tekst in plaats van een bedrag; die tekst is niet overgenomen.' })).toHaveCount(1);
+    await expect(infos.filter({ hasText: 'September, rij 18: de datum is niet te lezen of valt buiten 2024. Opgeslagen op 1 september 2024; pas de datum aan in Boekingen.' })).toHaveCount(1);
     await expect(p.getByRole('heading', { level: 3, name: 'Per maand' })).toBeVisible();
     if (MOBIEL.includes(info.project.name)) {
       await expect(p.locator('.import-tabel')).toBeHidden();
@@ -202,7 +207,7 @@ test.describe('voorvertoning en importeren', () => {
       await expect(tabel.locator('thead th').first()).toHaveAttribute('scope', 'col');
       await expect(tabel.locator('tbody th[scope="row"]')).toHaveCount(12);
       await expect(tabel.locator('tbody tr').first().locator('td')).toHaveText(['3', '€ 537,30', '€ 537,30', 'Klopt']);
-      await expect(tabel.locator('tbody tr').last().locator('td')).toHaveText(['2', '€ 851,63', '€ 851,63', 'Klopt']);
+      await expect(tabel.locator('tbody tr.lees:not(.import-meldrij)').last().locator('td')).toHaveText(['2', '€ 783,25', '€ 783,25', 'Klopt']);
     }
     await expect(p.locator('.import-bevestig input[type="checkbox"]')).toHaveCount(0);
     expect(await geenHorizontaalScrollen(page)).toBe(true);
@@ -225,22 +230,23 @@ test.describe('voorvertoning en importeren', () => {
     await kies(page, bouwXlsx(metAfwijkingen()));
     const melding = p.locator('.import-uitslag .controle-fout');
     // maart wijkt af (een rij minder, dus een ander eindsaldo) en dat verschil loopt door tot december; juni heeft ook de verdeling
-    await expect(melding.locator('p')).toHaveText('Niet alles klopt. In 10 maanden wijkt iets af:');
+    await expect(melding.locator('p').first()).toHaveText('Niet alles klopt. In 10 maanden wijkt iets af:');
+    await expect(melding.locator('p.import-uitleg')).toHaveText('Wijkt het eindsaldo van een maand af, dan wijken de maanden erna ook af. Begin bij de eerste maand.');
     await expect(melding.getByRole('link')).toHaveText(['Maart', 'April', 'Mei', 'Juni', 'Juli', 'Augustus', 'September', 'Oktober', 'November', 'December']);
     await expect(melding.getByRole('link', { name: 'Maart' })).toHaveAttribute('href', '#import-maand-03');
     const mobiel = MOBIEL.includes(info.project.name);
     const rijen = mobiel ? p.locator('.import-kaarten .import-meldingen li') : p.locator('.import-tabel .import-meldingen li');
-    await expect(rijen).toHaveText([
-      'Maart, rij 18: geen leesbare datum. Deze rij wordt niet opgeslagen.',
-      'Juni, rij 17: de verdeling over de rubrieken telt niet op tot het bedrag. Wordt wel opgeslagen; de Controle in Overzicht meldt hem daarna.',
-    ]);
+    for (const t of ['Maart, rij 17: de btw-code in kolom H is geen 0, 1 of 2. Deze rij wordt niet opgeslagen.',
+      'Juni, rij 17: de verdeling over de rubrieken telt niet op tot het bedrag. Wordt wel opgeslagen; de Controle in Overzicht meldt hem daarna.']) {
+      await expect(rijen.filter({ hasText: t })).toHaveCount(1);
+    }
     if (mobiel) {
       const kaart = p.locator('.import-kaarten > li').nth(2);
       await expect(kaart.locator('.import-kaart-kop')).toHaveText('Maart · 2 boekingenWijkt af');
       await expect(kaart.locator('dt')).toHaveText(['Eindsaldo berekend', 'Eindsaldo in je Excel']);
-      await expect(kaart.locator('dd')).toHaveText(['€ 751,80', '€ 739,70']);
+      await expect(kaart.locator('dd')).toHaveText(['€ 737,30', '€ 676,80']);
     } else {
-      await expect(p.locator('.import-tabel tbody tr').nth(2).locator('td')).toHaveText(['2', '€ 751,80', '€ 739,70', 'Wijkt af']);
+      await expect(p.locator('#import-maand-03').locator('xpath=..').locator('td')).toHaveText(['2', '€ 737,30', '€ 676,80', 'Wijkt af']);
     }
     // maandlink → de kop van die maand heeft binnen 1 s de focus en staat bovenaan
     const start = Date.now();
@@ -273,8 +279,8 @@ test.describe('voorvertoning en importeren', () => {
   test('vervangen: dialoog met Nu/Na import, "Annuleren" heeft de focus, Esc sluit; daarna vervangen zonder opnieuw te kiezen (O46)', async ({ page }) => {
     await open(page);
     const p = paneel(page);
-    let keren = 0;
-    page.on('request', (r) => { if (r.url().includes('/api/beheer/import')) keren++; });
+    const verzoeken = [];
+    page.on('request', (r) => { if (r.method() === 'POST') verzoeken.push({ url: r.url(), type: r.headers()['content-type'] || '', body: r.postData() || '' }); });
     await kies(page, bouwXlsx(metJaar(fixtureModel(), J)));
     await expect(p.locator('dl.import-gegevens dd').last()).toHaveText(`Boekjaar ${J} heeft al 7 boekingen. Die worden vervangen door de 23 uit je Excel.`);
     await expect(p.locator('.import-begin')).toHaveText(`Nu staat bij ${J} een beginsaldo van € 253,00. Na importeren is dat het beginsaldo uit je Excel.`);
@@ -293,7 +299,11 @@ test.describe('voorvertoning en importeren', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Vervangen' }).click();
     await expect(page).toHaveURL(new RegExp(`#overzicht/${J}$`));
     await expect(page.locator('#overzicht-status')).toHaveText(`Boekjaar ${J} is geïmporteerd: 23 boekingen.`);
-    expect(keren, 'voorvertoning en opslaan: het bestand is niet opnieuw gekozen').toBe(2);
+    // het bestand verlaat de browser niet: één POST met JSON (de gelezen boekingen), geen xlsx (ronde 2)
+    expect(verzoeken.map((v) => new URL(v.url).pathname)).toEqual(['/api/beheer/import']);
+    expect(verzoeken[0].type).toMatch(/^application\/json/);
+    expect(verzoeken[0].body.startsWith('PK')).toBe(false);
+    expect(JSON.parse(verzoeken[0].body).boekingen).toHaveLength(23);
     const n = await page.evaluate((j) => fetch(`/api/beheer/boekingen?jaar=${j}`).then((r) => r.json()).then((d) => d.boekingen.length), J);
     expect(n).toBe(23);
   });
@@ -307,13 +317,14 @@ test.describe('voorvertoning en importeren', () => {
     await expect(p.getByRole('heading', { level: 3, name: 'Per maand' })).toBeVisible();
     await expect(p.getByRole('button', { name: /Importeer|Vervang/ })).toHaveCount(0);
     await expect(p.locator('.import-bevestig')).toHaveCount(0);
+    await expect(p.locator('.import-onderaan').getByRole('link', { name: '← Overzicht' })).toBeVisible(); // ontwerpgate S5
   });
 
   test('mislukt opslaan: "Het importeren is niet gelukt. Er is niets opgeslagen; probeer het opnieuw."', async ({ page }) => {
     await open(page);
     const p = paneel(page);
     await kies(page, FIXTURE);
-    await page.route('**/api/beheer/import?*', (r) => r.abort());
+    await page.route('**/api/beheer/import', (r) => r.abort());
     await p.getByRole('button', { name: 'Importeer 23 boekingen in 2024' }).click();
     const fout = p.locator('.import-bevestig > .melding');
     await expect(fout).toHaveText('Het importeren is niet gelukt. Er is niets opgeslagen; probeer het opnieuw.');
@@ -368,7 +379,6 @@ test.describe('afwijkende indeling', () => {
     const regels = p.locator('.import-indeling li');
     await expect(regels).toHaveText([
       'Tabblad Mei ontbreekt.',
-      'April, kolom S, rij 17: hier staat tekst in plaats van een bedrag.',
       'Juni: cel D1 (jaar) is leeg.',
       'Augustus: geen somrij gevonden onder de boekingen.',
     ]);

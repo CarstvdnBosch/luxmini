@@ -1,12 +1,12 @@
-// Beheer: een minimale zip-lezer voor de import van een xlsx (brief 2026-11-07-beheer-administratie, S5, R18).
-// Geen bibliotheek: de centrale map wordt zelf gelezen en uitpakken gebeurt met DecompressionStream('deflate-raw'), dat zowel in
-// Cloudflare Workers als in Node 22 bestaat. Alleen wat een xlsx nodig heeft: methode 0 (opgeslagen) en 8 (deflate), geen zip64,
+// LUX mini — beheer: een minimale zip-lezer voor de import van een xlsx (brief 2026-11-07-beheer-administratie, S5, R18).
+// Draait in de browser (ronde 2: het lezen kost te veel CPU voor de Worker) en in de tests; geen bibliotheek: de centrale map
+// wordt zelf gelezen en uitpakken gebeurt met DecompressionStream('deflate-raw') (browsers en Node 22). Alleen wat een xlsx nodig heeft: methode 0 (opgeslagen) en 8 (deflate), geen zip64,
 // geen versleuteling. Tegen een "zip-bom" is de uitgepakte grootte per bestand en in totaal begrensd.
-// Er wordt niets bewaard of gelogd; alles gebeurt in het geheugen van dit ene verzoek.
+// Er wordt niets bewaard of verstuurd; alles gebeurt in het geheugen van de pagina.
 
 export const ZIP_HANDTEKENING = [0x50, 0x4b, 0x03, 0x04]; // "PK\3\4": het begin van elke xlsx
-export const MAX_UITGEPAKT_BESTAND = 40 * 1024 * 1024;
-export const MAX_UITGEPAKT_TOTAAL = 80 * 1024 * 1024;
+export const MAX_UITGEPAKT_BESTAND = 8 * 1024 * 1024; // per bestand in de zip
+export const MAX_UITGEPAKT_TOTAAL = 16 * 1024 * 1024; // alles samen
 const MAX_BESTANDEN = 2000;
 
 export class ZipFout extends Error {}
