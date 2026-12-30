@@ -590,14 +590,15 @@ dl.gegevens.export-gegevens { margin: 0 0 12px; }
 .klant-import-form .acties { margin-top: 12px; }
 .klant-import-samen { margin: 0 0 12px; max-width: 720px; }
 .klant-import-kies { margin: 0 0 12px; }
-.klant-import-lijst { list-style: none; margin: 0; padding: 0; max-width: 720px; }
+.klant-import-kolom { max-width: 720px; } /* lijst, Annuleren en .vast in één kolom, zoals .boeking-form */
+.klant-import-lijst { list-style: none; margin: 0; padding: 0; }
 .klant-import-kaart { overflow-wrap: anywhere; scroll-margin-top: 16px; scroll-margin-bottom: calc(var(--balk-h, 76px) + 16px); }
 .klant-import-kaart:focus-visible { outline: 2px solid var(--inkt); outline-offset: 2px; }
 .klant-import-kaart .vinkje { margin: 0; }
 .klant-import-kaart .vinkje label { min-width: 0; }
 .klant-import-kaart input[type="checkbox"] { scroll-margin-top: 16px; scroll-margin-bottom: calc(var(--balk-h, 76px) + 16px); }
 /* Staat uit: leeg vakje + gestippeld label; Niet te kiezen: geen vakje, grijsblauw vlak en een lijn links (K-O13, niet alleen kleur) */
-.klant-import-reden { margin: 4px 0 8px; }
+.klant-import-reden { margin: 4px 0 8px 32px; } /* springt in met de tekst */
 .klant-import-reden .status { font-size: 16px; white-space: normal; }
 .klant-import-kaart.niet-kiesbaar { background: var(--grijsblauw); border-color: var(--grijsblauw); }
 .klant-import-naam { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-size: 16px; }
@@ -618,6 +619,8 @@ dl.gegevens.export-gegevens { margin: 0 0 12px; }
 .klant-import-tel { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .klant-import-balkfout { margin: 2px 0 0; }
 @media (max-width: 760px) {
+  .facturen > .paneel-kop.klant-import-kop { margin-bottom: 4px; } /* stap 1 op 390 × 664: minder ruimte boven de Let op */
+  .klant-import-reden { margin-left: 0; }
   .klant-import-regels, .klant-import-kaart .import-meldingen, .klant-import-kaart > .fout { margin-left: 0; padding-left: 0; }
   .klant-import-kaart .import-meldingen { padding-left: 20px; }
   .klant-import-kaart > .fout { padding-left: 10px; }

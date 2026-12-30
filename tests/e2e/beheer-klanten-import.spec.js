@@ -59,7 +59,7 @@ test.describe('importeren uit Wix: plek en rol (criterium 1, K-O11)', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Contacten importeren uit Wix' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Facturen' })).toHaveAttribute('aria-selected', 'true');
     await open(page, '/beheer#klanten', { opslag: 'leeg' });
-    await expect(page.locator('.leeg-lijst').getByRole('link', { name: 'Importeren uit Wix' })).toBeVisible();
+    await expect(page.locator('.leeg-lijst').getByRole('link', { name: 'Contacten importeren uit Wix' })).toBeVisible();
   });
   test('lezen: geen importlink in de DOM, #klanten/import gaat naar #klanten, POST geeft 403', async ({ page }) => {
     const sessie = await open(page, '/beheer#klanten', { rol: 'lezen' });
@@ -107,7 +107,7 @@ test.describe('importeren uit Wix: voorvertoning en opslaan', () => {
     await expect(kop).toBeFocused();
     await expect(page.getByLabel('Wix-export (.csv)')).toHaveCount(0);
     await expect(page.locator('.klant-import-samen')).toHaveText('6 gekozen. 5 staan uit; je kunt ze zelf aanzetten. 3 kun je niet kiezen.');
-    await expect(page.locator('.klant-import-tel')).toHaveText('6 van 11 gekozen');
+    await expect(page.locator('.klant-import-tel')).toHaveText('6 van 11 kiesbare gekozen');
     // in bestandsvolgorde, per contact de juiste staat (K-O12, K-O13)
     const kaarten = page.locator('.klant-import-kaart');
     await expect(kaarten).toHaveCount(14);
@@ -151,18 +151,23 @@ test.describe('importeren uit Wix: voorvertoning en opslaan', () => {
     // geen tabstop op een kaart die je niet kunt kiezen
     expect(await page.locator('.niet-kiesbaar [tabindex="0"], .niet-kiesbaar input, .niet-kiesbaar button').count()).toBe(0);
     await netjes(page, 'voorvertoning');
+    // de vaste balk volgt de kolom van 720 px (ontwerpgate ronde 1): Opslaan onder de rechterrand van de kaarten
+    const vp = page.viewportSize();
+    const [kaartBox, knopBox, balkBox] = await Promise.all([kaarten.first().boundingBox(), page.getByRole('button', { name: 'Opslaan', exact: true }).boundingBox(), page.locator('.klant-import-balk').boundingBox()]);
+    expect(Math.abs((knopBox.x + knopBox.width) - (kaartBox.x + kaartBox.width)), 'rechterrand Opslaan = rechterrand kaarten').toBeLessThanOrEqual(1);
+    if (vp.width >= 1025) expect(balkBox.width, 'balk niet breder dan de kolom plus de zijmarges').toBeLessThanOrEqual(720 + 2 * 32 + 1);
 
     // Alles kiezen · Niets kiezen passen de telling direct aan (K-O14)
     await page.getByRole('button', { name: 'Alles kiezen' }).click();
-    await expect(page.locator('.klant-import-tel')).toHaveText('11 van 11 gekozen');
+    await expect(page.locator('.klant-import-tel')).toHaveText('11 van 11 kiesbare gekozen');
     await page.getByRole('button', { name: 'Niets kiezen' }).click();
-    await expect(page.locator('.klant-import-tel')).toHaveText('0 van 11 gekozen');
+    await expect(page.locator('.klant-import-tel')).toHaveText('0 van 11 kiesbare gekozen');
     await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
     await expect(page.locator('.klant-import-balkfout')).toHaveText('Kies minstens één contact.');
     expect(posts.filter((p) => p.url.includes('/klanten/import'))).toHaveLength(0);
     // weer de standaardkeuze: de zes die aan stonden
     for (const nr of VERWACHT.contacten.filter((c) => c.gekozen).map((c) => c.nr)) await page.locator(`#ki-${nr}`).check();
-    await expect(page.locator('.klant-import-tel')).toHaveText('6 van 11 gekozen');
+    await expect(page.locator('.klant-import-tel')).toHaveText('6 van 11 kiesbare gekozen');
     await expect(page.locator('.klant-import-balkfout')).toBeHidden();
 
     await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
@@ -209,7 +214,7 @@ test.describe('importeren uit Wix: voorvertoning en opslaan', () => {
     await page.getByRole('link', { name: 'Contacten importeren uit Wix' }).click();
     await kies(page);
     await expect(page.locator('.klant-import-niet', { hasText: 'Staat al in je klanten' })).toHaveCount(8);
-    await expect(page.locator('.klant-import-tel')).toHaveText('0 van 5 gekozen');
+    await expect(page.locator('.klant-import-tel')).toHaveText('0 van 5 kiesbare gekozen');
   });
 
   test('Annuleren en "Kies een ander bestand" slaan niets op', async ({ page }) => {
@@ -252,7 +257,7 @@ test.describe('importeren uit Wix: voorvertoning en opslaan', () => {
     await open(page);
     await kies(page, csv('Naam;Email\nProef;proef@voorbeeld.test\n', 'ander.csv'));
     await expect(page.getByRole('heading', { level: 2, name: 'Dit lijkt geen contactenexport van Wix' })).toBeFocused();
-    await expect(page.locator('.import-indeling')).toContainText('Er is niets opgeslagen.');
+    await expect(page.locator('.import-indeling > p')).toHaveText('Er is niets opgeslagen. Deze kolommen ontbreken:');
     await expect(page.locator('.import-indeling li')).toHaveText(['Voornaam', 'Achternaam', 'E-mail 1']);
     await expect(page.locator('input[type=checkbox], .klant-import-balk')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Opslaan', exact: true })).toHaveCount(0);
@@ -271,6 +276,18 @@ test.describe('importeren uit Wix: voorvertoning en opslaan', () => {
 
 // ---------- K-O14, K-O17: vaste balk en smalle schermen ----------
 test.describe('importeren uit Wix: vaste balk en smalle schermen (K-O14, K-O17)', () => {
+  test('1440 × 900: Opslaan staat onder de rechterrand van de kaarten, de balk volgt de kolom van 720 px', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    await kies(page);
+    const kaart = await page.locator('.klant-import-kaart').first().boundingBox();
+    const knop = await page.getByRole('button', { name: 'Opslaan', exact: true }).boundingBox();
+    const balk = await page.locator('.klant-import-balk').boundingBox();
+    expect(kaart.width).toBeLessThanOrEqual(720);
+    expect(Math.abs((knop.x + knop.width) - (kaart.x + kaart.width))).toBeLessThanOrEqual(1);
+    expect(balk.width).toBeLessThanOrEqual(720 + 2 * 32 + 1);
+    expect(balk.x).toBeLessThanOrEqual(kaart.x);
+  });
   for (const [b, hoogte] of [[390, 664], [360, 640], [768, 1024], [1440, 900]]) {
     test(`${b} × ${hoogte}: balk altijd in beeld, bedekt geen vakje met focus, geen horizontaal scrollen`, async ({ page }) => {
       await page.setViewportSize({ width: b, height: hoogte });

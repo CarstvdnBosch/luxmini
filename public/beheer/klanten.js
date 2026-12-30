@@ -56,7 +56,7 @@ export async function toonKlanten(k, versie) {
     k.scherm(versie, k.terugLink(), balk,
       h('div', { class: 'leeg-lijst' }, h('p', { text: 'Nog geen klanten.' }),
         k.magSchrijven ? h('a', { class: 'knop', href: '#klant/nieuw', text: '+ Nieuwe klant' }) : null,
-        k.magSchrijven ? h('a', { class: 'knop', href: '#klanten/import', text: 'Importeren uit Wix' }) : null));
+        k.magSchrijven ? h('a', { class: 'knop', href: '#klanten/import', text: 'Contacten importeren uit Wix' }) : null));
     return kop;
   }
 

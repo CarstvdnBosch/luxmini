@@ -87,7 +87,7 @@ export function toonKlantenImport(k, versie) {
     opnieuw.addEventListener('click', () => stap1(true));
     if (!toon(terugKlanten(), kop,
       h('div', { class: 'melding import-indeling' },
-        h('p', { text: 'Dit lijkt geen contactenexport van Wix. Er is niets opgeslagen. Deze kolommen ontbreken:' }),
+        h('p', { text: 'Er is niets opgeslagen. Deze kolommen ontbreken:' }),
         h('ul', {}, ontbreekt.map((t) => h('li', { text: t })))),
       h('p', { class: 'import-carst', text: 'Kies de export van je contacten in Wix (Contacten → Exporteren, als CSV).' }),
       h('div', { class: 'acties' }, opnieuw))) return;
@@ -152,7 +152,7 @@ export function toonKlantenImport(k, versie) {
     const balkFout = h('p', { class: 'fout klant-import-balkfout', role: 'alert', hidden: true });
     const werkTelBij = () => {
       const s = st();
-      tel.textContent = `${s.gekozen.length} van ${s.kiesbaar} gekozen`;
+      tel.textContent = `${s.gekozen.length} van ${s.kiesbaar} kiesbare gekozen`;
       if (s.gekozen.length) balkFout.hidden = true;
     };
     for (const vak of vakjes.values()) vak.addEventListener('change', werkTelBij);
@@ -251,7 +251,9 @@ export function toonKlantenImport(k, versie) {
       } finally { bezig = false; opslaan.disabled = false; }
     });
 
-    delen.push(h('div', { class: 'acties klant-import-kies' }, alles, niets), lijst, h('div', { class: 'acties klant-import-onder' }, annuleer), balk);
+    // lijst, Annuleren en de vaste balk in één kolom van 720 px, zoals .boeking-form: Opslaan staat onder de rechterrand van de kaarten
+    delen.push(h('div', { class: 'acties klant-import-kies' }, alles, niets),
+      h('div', { class: 'klant-import-kolom' }, lijst, h('div', { class: 'acties klant-import-onder' }, annuleer), balk));
     if (!toon(...delen)) return;
     focusKop(kop);
   }
