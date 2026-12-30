@@ -78,6 +78,11 @@ test.describe('importeren uit Wix: plek en rol (criterium 1, K-O11)', () => {
     for (const el of [page.locator('.import-letop'), page.getByLabel('Wix-export (.csv)'), page.getByRole('button', { name: 'Bekijk de voorvertoning' })]) {
       await expect(el).toBeInViewport({ ratio: 1 });
     }
+    // marge voor verschil in tekenen (CI tekent iets hoger): de onderrand van de knop ligt minstens 40 px boven de vouw
+    const knop = await page.getByRole('button', { name: 'Bekijk de voorvertoning' }).boundingBox();
+    expect(knop.y + knop.height, 'onderrand Bekijk de voorvertoning ≤ 624 px').toBeLessThanOrEqual(664 - 40);
+    expect(knop.height).toBeGreaterThanOrEqual(44);
+    expect((await page.getByLabel('Wix-export (.csv)').boundingBox()).height).toBeGreaterThanOrEqual(48);
     await expect(page.locator('.import-letop')).toContainText('zonder namen of adressen');
     expect(await page.locator('#klanten-app .knop-hoofd').count()).toBe(1);
     await netjes(page, 'stap 1');

@@ -617,7 +617,14 @@ dl.gegevens.export-gegevens { margin: 0 0 12px; }
 .klant-import-tel { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .klant-import-balkfout { margin: 2px 0 0; }
 @media (max-width: 760px) {
-  .facturen > .paneel-kop.klant-import-kop { margin-bottom: 4px; } /* stap 1 op 390 × 664: minder ruimte boven de Let op */
+  /* stap 1 compact tot 760 px (K-O11): op 390 × 664 staat "Bekijk de voorvertoning" met ≥ 40 px marge boven de vouw;
+     tekst blijft 16 px, tikdoelen en velden ≥ 44/48 px */
+  .paneel:has(.klant-import-form) { padding-top: 12px; }
+  .facturen > .paneel-kop.klant-import-kop { margin-bottom: 4px; }
+  .import-letop.klant-import-letop { padding: 8px 12px; margin-bottom: 8px; }
+  .facturen .klant-import-form input[type="file"] { padding: 4px; } /* zoals de S5-import: 48 px hoog */
+  .klant-import-form .veld-blok { margin-bottom: 8px; }
+  .klant-import-form .acties { margin-top: 8px; }
   .klant-import-reden { margin-left: 0; }
   .klant-import-regels, .klant-import-kaart .import-meldingen, .klant-import-kaart > .fout { margin-left: 0; padding-left: 0; }
   .klant-import-kaart .import-meldingen { padding-left: 20px; }
