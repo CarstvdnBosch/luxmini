@@ -130,7 +130,10 @@ test.describe('boekingen: lijst', () => {
   test('per maand, nieuwste eerst; desktop tabel met caption en th scope, mobiel kaarten; uitgaven met − en "uitgegeven"', async ({ page }) => {
     await open(page);
     const maanden = paneel(page).getByRole('heading', { level: 3 });
-    await expect(maanden).toHaveText([`Juni ${J}`, `Maart ${J}`, `Januari ${J}`]);
+    // S3 (O35): ook de lege maanden, t/m de huidige maand (of juni, de laatste maand met boekingen), nieuwste eerst
+    const NAMEN = ['Januari', 'Februari', 'Maart', 'April', 'Mei', 'Juni', 'Juli', 'Augustus', 'September', 'Oktober', 'November', 'December'];
+    const tot = Math.max(new Date().getMonth() + 1, 6);
+    await expect(maanden).toHaveText(NAMEN.slice(0, tot).reverse().map((n) => `${n} ${J}`));
     for (const k of await maanden.evaluateAll((els) => els.map((e) => [getComputedStyle(e).fontFamily, getComputedStyle(e).fontSize]))) {
       expect(k[0]).toMatch(/Libre Caslon Display/);
       expect(k[1]).toBe('22px');

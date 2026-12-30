@@ -34,18 +34,20 @@ De testmodus bestaat **alleen** in `scripts/serveer.mjs` (de lokale testserver),
 node scripts/serveer.mjs                         # rol schrijven
 BEHEER_TESTROL=lezen node scripts/serveer.mjs    # rol lezen
 # of per verzoek: header  x-testrol: schrijven | lezen | geen   (geen = niet ingelogd → 403)
-#                 header  x-testopslag: geen | leeg | zonder-instellingen   (geen = zoals zonder BEHEER_DB → 503)
+#                 header  x-testopslag: geen | leeg | zonder-instellingen | afwijkend   (geen = zoals zonder BEHEER_DB → 503)
 #                 header  x-testsessie: <naam>   (eigen, verse opslag in het geheugen)
 python3 scripts/schermafdrukken.py beheer-schrijven beheer-lezen
 python3 scripts/schermafdrukken.py beheer-facturen-schrijven beheer-factuur-nieuw-schrijven beheer-instellingen-lezen beheer-print-lezen
 python3 scripts/schermafdrukken.py beheer-boekingen-schrijven beheer-boeking-nieuw-schrijven beheer-boekingen-lezen beheer-boekingen-leeg-schrijven beheer-boekingen-leeg-lezen
 # nieuw boekjaar (S7), ook op 360 px:
 python3 scripts/schermafdrukken.py beheer-overzicht-schrijven beheer-overzicht-lezen beheer-overzicht-afgesloten-schrijven beheer-overzicht-afgesloten-lezen beheer-overzicht-leeg-schrijven beheer-overzicht-leeg-lezen beheer-boekjaar-nieuw-schrijven beheer-boekjaar-eerste-schrijven beheer-boekjaar-afsluiten-schrijven beheer-boekjaar-heropenen-schrijven beheer-boekingen-nieuw-jaar-schrijven
+# saldi en controle (S3), ook op 360 px:
+python3 scripts/schermafdrukken.py beheer-overzicht-schrijven beheer-overzicht-melding-schrijven beheer-overzicht-melding-lezen beheer-overzicht-leeg-jaar-lezen beheer-boekingen-schrijven beheer-boekingen-maandlink-schrijven beheer-boekingen-maandlink-lezen
 ```
 
-De verzonnen testgegevens staan in `scripts/beheer-testopslag.mjs`: vier testklanten (één met een apart verzendadres), testinstellingen (IBAN `NL00TEST0000000000`, btw-id `NL000000000B00`, tenaamstelling "Test Tenaamstelling"), één concept en twee definitieve facturen (één betaald, één deels betaald met 9 % en korting). Boekjaren (S2): het lopende jaar (open, met verzonnen boekingen in januari, maart en juni), het jaar ervoor (afgesloten, twee boekingen) en het jaar erna (open en leeg). De beginsaldi lopen door (S7): elk beginsaldo is het eindsaldo van december van het jaar ervoor, dus "Nieuw boekjaar" stelt in de testmodus € 383,10 voor. Met `x-testopslag: leeg` zijn er ook geen boekjaren.
+De verzonnen testgegevens staan in `scripts/beheer-testopslag.mjs`: vier testklanten (één met een apart verzendadres), testinstellingen (IBAN `NL00TEST0000000000`, btw-id `NL000000000B00`, tenaamstelling "Test Tenaamstelling"), één concept en twee definitieve facturen (één betaald, één deels betaald met 9 % en korting). Boekjaren (S2): het lopende jaar (open, met verzonnen boekingen in januari, maart en juni), het jaar ervoor (afgesloten, twee boekingen) en het jaar erna (open en leeg). De beginsaldi lopen door (S7): elk beginsaldo is het eindsaldo van december van het jaar ervoor, dus "Nieuw boekjaar" stelt in de testmodus € 383,10 voor. Met `x-testopslag: leeg` zijn er ook geen boekjaren. Met `x-testopslag: afwijkend` (S3) klopt het lopende jaar niet: het beginsaldo is € 250,00 (wijkt af van het eindsaldo december van het jaar ervoor, € 253,00) en in maart staat de verzonnen boeking "Testverkoop dubbel geteld" waarvan de verdeling over de rubrieken niet optelt.
 
-Tests: `tests/beheer-*.test.js` (JWT met een zelf gemaakt sleutelpaar, de echte Worker, migraties, testmodus nooit in `src/`, facturen), `tests/e2e/beheer.spec.js`, `tests/e2e/beheer-factuur.spec.js`, `tests/e2e/beheer-boekingen.spec.js`, `tests/e2e/beheer-boekjaar.spec.js` (S7) en `tests/e2e/beheer-toegankelijkheid.spec.js` (axe). De rooktest (`scripts/rooktest.sh`) controleert live dat `/beheer` en `/api/beheer/boekingen` zonder inlog nooit 200 geven.
+Tests: `tests/beheer-*.test.js` (JWT met een zelf gemaakt sleutelpaar, de echte Worker, migraties, testmodus nooit in `src/`, facturen), `tests/e2e/beheer.spec.js`, `tests/e2e/beheer-factuur.spec.js`, `tests/e2e/beheer-boekingen.spec.js`, `tests/e2e/beheer-boekjaar.spec.js` (S7), `tests/e2e/beheer-overzicht.spec.js` (S3) en `tests/e2e/beheer-toegankelijkheid.spec.js` (axe). De rooktest (`scripts/rooktest.sh`) controleert live dat `/beheer` en `/api/beheer/boekingen` zonder inlog nooit 200 geven.
 
 ## Facturen (brief 2026-12-28-beheer-factuur)
 
@@ -88,7 +90,7 @@ Zonder `BEHEER_DB` geven al deze routes **503** "Opslag nog niet ingesteld" en t
 
 ## Boekingen (S2, issue #45)
 
-In de tab **Boekingen** houdt Carien haar inkomsten en uitgaven bij, per boekjaar. Saldi per maand (S3), btw per kwartaal (S4), importeren (S5) en exporteren (S6) volgen in eigen pull requests. Een boekjaar beginnen, afsluiten en heropenen staat onder **Overzicht** (S7, hieronder).
+In de tab **Boekingen** houdt Carien haar inkomsten en uitgaven bij, per boekjaar. Bij elke maand staan het beginsaldo en, onder de boekingen, Bij, Af en het eindsaldo (S3, hieronder). Btw per kwartaal (S4), importeren (S5) en exporteren (S6) volgen in eigen pull requests. Een boekjaar beginnen, afsluiten en heropenen staat onder **Overzicht** (S7, hieronder).
 
 > **Let op:** zonder boekjaar toont de tab "Er is nog geen boekjaar. Zodra er een boekjaar is, kun je hier je boekingen invoeren." met de link **Begin een boekjaar onder Overzicht** (bij de accountant: "…zie je hier de boekingen.", zonder link).
 
@@ -118,7 +120,7 @@ Ongeldige invoer geeft **422** met een melding per veld; een afgesloten boekjaar
 
 ## Nieuw boekjaar, afsluiten en heropenen (S7, issue #50)
 
-Onder **Overzicht** staat het blok **Boekjaren** (alleen voor `schrijven`). De saldi per maand en de btw per kwartaal komen er later boven (S3, S4).
+Onder **Overzicht** staat onderaan het blok **Boekjaren** (alleen voor `schrijven`). Daarboven staan de Controle en de Saldi per maand (S3); de btw per kwartaal komt ertussen (S4).
 
 **Het eerste boekjaar** (live is er nog geen): Overzicht → **+ Nieuw boekjaar**. Vul het **jaar** in (staat op het lopende jaar), het **beginsaldo op 1 januari** (bank en kas samen; rood staan mag, met een minteken: `-50,00`) en het **rekeningnummer (IBAN)**, vooraf ingevuld uit Instellingen voor facturen als dat er is. **Begin boekjaar 2027** maakt het jaar; daarna staat tab Boekingen open op dat jaar en kun je meteen boeken.
 
@@ -135,6 +137,19 @@ Onder **Overzicht** staat het blok **Boekjaren** (alleen voor `schrijven`). De s
 | `POST /api/beheer/boekjaren/<jaar>/afsluiten` · `/heropenen` | afsluiten of heropenen; onbekend jaar **404** |
 
 Rol `lezen` krijgt **403** op alle POST-routes. Het eindsaldo van december komt uit `src/beheer/saldi.js`, de gedeelde rekenmodule die S3 hergebruikt. **Migratie:** S7 heeft geen nieuwe migratie nodig (de kolommen `iban`, `beginsaldo_cent` en `afgesloten` staan al in `0001_beheer.sql`).
+
+## Saldi per maand en controle (S3, issue #46)
+
+**Tab Overzicht** toont bovenaan de **Controle** en daaronder de **Saldi per maand** (januari → december; Maand · Beginsaldo · Bij · Af · Eindsaldo en "Heel 2027"; op de telefoon een kaart per maand). Gerekend zoals de Excel: beginsaldo januari = beginsaldo van het boekjaar, elke volgende maand begint met het eindsaldo van de maand ervoor, bij = alle ontvangsten (bank en kas), af = alle uitgaven, eindsaldo = begin + bij − af; één saldo over bank en kas samen (V4). Te zien zijn: van een voorbij jaar alle twaalf maanden, van het lopende jaar januari t/m de huidige maand (of later als er al boekingen zijn), nooit lege toekomstige maanden. Een jaar zonder boekingen toont alleen "Nog geen boekingen in 2027." en het beginsaldo. **Tab Boekingen** toont dezelfde maanden met dezelfde bedragen: boven elke maand het beginsaldo, eronder Bij, Af en het eindsaldo; een lege maand "Geen boekingen in maart." met begin- en eindsaldo.
+
+**Controle:** "Alles klopt in 2027. Vergelijk het eindsaldo met je bankafschrift." betekent dat de administratie in zichzelf klopt (niet dat het saldo gelijk is aan de bank). Klopt iets niet, dan staat er per maand wat er mis is, met een link naar die maand in Boekingen (`#boekingen/2027/03`; de afwijkende boeking heeft het label "Verdeling klopt niet"). De controle toetst: (a) boekingen waarvan de verdeling over de rubrieken niet optelt tot het bedrag (kan door oude of geïmporteerde gegevens, S5) en (b) of het beginsaldo van januari gelijk is aan het eindsaldo van december van het vorige jaar (bestaat dat jaar; vangt ook een heropend en daarna gewijzigd vorig jaar op).
+
+| Route | Wat |
+|---|---|
+| `GET /api/beheer/overzicht?jaar=<jaar>` | `beginsaldo_cent` en `overzicht`: twaalf maanden (`begin_cent`, `bij_cent`, `af_cent`, `eind_cent`, `aantal`, `afwijkend`), `totaal`, `laatste_maand` en `controle` (`klopt`, `punten` met de tekst); ook voor rol `lezen`; onbekend jaar **404** |
+| `GET /api/beheer/boekingen?jaar=<jaar>` | zoals S2, nu met hetzelfde `overzicht` erbij |
+
+Al het rekenwerk staat in `src/beheer/saldi.js` (`maandSaldi`, `jaarOverzicht`, `verdelingKlopt`), dezelfde module die S7 gebruikt en S5/S6 gaan gebruiken; het scherm rekent niet zelf. **Migratie:** S3 heeft geen nieuwe migratie nodig.
 
 ## Voorwaarden voor Carst
 

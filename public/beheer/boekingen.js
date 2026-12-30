@@ -3,7 +3,10 @@
 // #boeking/<id> (invulscherm). Patroon van facturen.js: alle tekst via textContent (nooit als HTML), voor rol lezen en in een
 // afgesloten boekjaar worden geen knoppen, links of velden gemaakt om iets te veranderen. Bedragen met reken.js (zoals de Worker).
 // S7: overzicht.js (tab Overzicht, nieuw boekjaar) hergebruikt de hulpfuncties hieronder en deelt het gekozen boekjaar (O23).
-import { naarCenten, toonBedrag, toonDatum, MIN } from './reken.js';
+// S3: bij elke maand het beginsaldo boven en Bij, Af en het eindsaldo onder (O14, O36), lege maanden met de saldi (O17, O35)
+// en #boekingen/<jaar>/<mm> (de maandlink van de controle op Overzicht: die maand krijgt de focus, O37). De saldi rekent de
+// Worker (src/beheer/saldi.js); hier worden ze alleen getoond.
+import { naarCenten, toonBedrag, toonDatum, MIN, zichtbareMaanden, laatsteDag, maandNaam as naamVanMaand } from './reken.js';
 
 const app = document.getElementById('boekingen-app');
 const statusRegel = document.getElementById('boeking-status');
@@ -27,8 +30,6 @@ export const leeg = (el) => { while (el.firstChild) el.removeChild(el.firstChild
 let teller = 0;
 const nieuwId = (voor) => `bk-${voor}-${++teller}`;
 
-const MAANDEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
-const maandNaam = (jm) => { const [j, m] = jm.split('-'); const n = MAANDEN[Number(m) - 1] || ''; return `${n.charAt(0).toUpperCase()}${n.slice(1)} ${j}`; };
 const vandaagLokaal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const lopendJaar = () => new Date().getFullYear();
 const NETWERKFOUT = 'Opslaan lukte niet. Je invoer staat er nog; probeer het opnieuw.';
@@ -163,8 +164,8 @@ async function start() {
 function adres() {
   const naam = (location.hash || '').slice(1);
   if (naam === 'boekingen') return { scherm: 'lijst', jaar: null };
-  let m = /^boekingen\/([0-9]{4})$/.exec(naam);
-  if (m) return { scherm: 'lijst', jaar: Number(m[1]) };
+  let m = /^boekingen\/([0-9]{4})(?:\/(0[1-9]|1[0-2]))?$/.exec(naam);
+  if (m) return { scherm: 'lijst', jaar: Number(m[1]), maand: m[2] ? Number(m[2]) : null };
   if (naam === 'boeking/nieuw') return { scherm: 'nieuw' };
   m = /^boeking\/([0-9]{1,12})$/.exec(naam);
   if (m) return { scherm: 'boeking', id: Number(m[1]) };
@@ -189,9 +190,18 @@ async function route() {
   forceerFocus = false;
   eersteKeer = false;
   let kop = null;
-  if (a.scherm === 'lijst') kop = await toonLijst(versie, a.jaar);
+  if (a.scherm === 'lijst') kop = await toonLijst(versie, a.jaar, a.maand);
   else kop = await toonFormulier(versie, a.scherm === 'boeking' ? a.id : null);
   if (versie !== schermVersie) return;
+  if (a.scherm === 'lijst' && a.maand && a.jaar === gekozenJaar) {
+    // maandlink uit de controle (O37): de kop van die maand krijgt de focus en staat bovenaan (scroll-margin)
+    const maand = app.querySelector(`#bk-maand-${a.jaar}-${String(a.maand).padStart(2, '0')}`);
+    if (maand) {
+      maand.focus({ preventScroll: true });
+      maand.scrollIntoView({ block: 'start', behavior: 'instant' });
+      return;
+    }
+  }
   if (focusNaLijst && a.scherm === 'lijst') {
     const maand = app.querySelector(`#bk-maand-${focusNaLijst}`);
     focusNaLijst = null;
@@ -238,7 +248,7 @@ const btwUitleg = (code) => { const b = rubriekLijst && rubriekLijst.btw_codes.f
 const rekeningTekst = (r) => (r === 'kas' ? 'Kas' : 'Bank');
 
 // ---------- Lijst per maand (O12, O13, O16, O17, O23, O24) ----------
-async function toonLijst(versie, gevraagdJaar) {
+async function toonLijst(versie, gevraagdJaar, gevraagdeMaand = null) {
   const [jr, rr] = await Promise.all([api('boekjaren'), rubrieken()]);
   if (!jr.ok) return geenOpslag(versie, jr);
   if (!rr.ok) return geenOpslag(versie, rr);
@@ -256,9 +266,11 @@ async function toonLijst(versie, gevraagdJaar) {
     return kop;
   }
 
-  const jaar = gevraagdJaar && jaren.some((j) => j.jaar === gevraagdJaar) ? gevraagdJaar : standaardJaar(jaren);
+  const bestaat = gevraagdJaar && jaren.some((j) => j.jaar === gevraagdJaar);
+  const jaar = bestaat ? gevraagdJaar : standaardJaar(jaren);
   gekozenJaar = jaar;
-  if (location.hash !== `#boekingen/${jaar}` && history.replaceState) history.replaceState(null, '', `#boekingen/${jaar}`);
+  const adresNu = bestaat && gevraagdeMaand ? `#boekingen/${jaar}/${String(gevraagdeMaand).padStart(2, '0')}` : `#boekingen/${jaar}`;
+  if (location.hash !== adresNu && history.replaceState) history.replaceState(null, '', adresNu);
 
   // Jaarkeuze (O23): één <select>, wordt bij een ander jaar niet opnieuw gemaakt (focus blijft)
   const keuzeId = 'bk-jaar';
@@ -275,7 +287,7 @@ async function toonLijst(versie, gevraagdJaar) {
     if (v !== jaarVersie) return false;
     leeg(inhoud);
     if (!r.ok) { inhoud.append(h('p', { class: 'melding', text: r.status === 503 ? 'De boekingen zijn nog niet beschikbaar: de opslag is nog niet ingesteld.' : 'De boekingen konden niet worden geladen. Ververs de pagina.' })); return true; }
-    const { afgesloten, boekingen } = r.data;
+    const { afgesloten, boekingen, overzicht } = r.data;
     const schrijfbaar = magSchrijven && !afgesloten;
     if (nieuw) nieuw.hidden = !schrijfbaar;
     if (afgesloten) inhoud.append(h('p', { class: 'meekijken afgesloten-regel', text: `Boekjaar ${j} is afgesloten. Je kunt het bekijken en exporteren.` }));
@@ -286,11 +298,14 @@ async function toonLijst(versie, gevraagdJaar) {
     }
     const perMaand = new Map();
     for (const b of boekingen) {
-      const m = b.datum.slice(0, 7);
+      const m = Number(b.datum.slice(5, 7));
       if (!perMaand.has(m)) perMaand.set(m, []);
       perMaand.get(m).push(b);
     }
-    for (const m of [...perMaand.keys()].sort().reverse()) inhoud.append(maandBlok(m, perMaand.get(m), schrijfbaar));
+    // zichtbare maanden, nieuwste eerst (O35): ook lege maanden, met hun saldi; nooit toekomstige maanden zonder boekingen
+    for (let m = zichtbareMaanden(j, overzicht.laatste_maand); m >= 1; m--) {
+      inhoud.append(maandBlok(j, overzicht.maanden[m - 1], perMaand.get(m) || [], schrijfbaar));
+    }
     return true;
   }
 
@@ -311,20 +326,37 @@ function bedragDelen(b) {
   return [h('span', { class: 'sr-only', text: uit ? 'uitgegeven ' : 'ontvangen ' }), uit ? `${MIN} ${toonBedrag(b.bedrag_cent)}` : toonBedrag(b.bedrag_cent)];
 }
 
-function maandBlok(jm, boekingen, schrijfbaar) {
-  const naam = maandNaam(jm);
-  const kopId = `bk-maand-${jm}`;
+// Een saldoregel: label links, bedrag rechts (tabular-nums); negatief als "− € 12,50" (toonBedrag), nooit alleen kleur.
+const saldoRegel = (label, cent, klasse = '') => h('p', { class: `saldo-regel ${klasse}`.trim() }, h('span', { text: label }), h('span', { class: 'n', text: toonBedrag(cent) }));
+
+function maandBlok(jaar, saldo, boekingen, schrijfbaar) {
+  const mm = String(saldo.maand).padStart(2, '0');
+  const klein = naamVanMaand(saldo.maand);
+  const naam = `${naamVanMaand(saldo.maand, true)} ${jaar}`;
+  const kopId = `bk-maand-${jaar}-${mm}`;
+  const kop = h('h3', { class: 'groep-kop', id: kopId, tabindex: '-1', text: naam });
+
+  // Lege maand (O17, O35): de kop, de zin en één regel met begin- en eindsaldo
+  if (!boekingen.length) {
+    return h('section', { class: 'maand maand-leeg', 'aria-labelledby': kopId }, kop,
+      h('p', { class: 'maand-zin', text: `Geen boekingen in ${klein}.` }),
+      h('p', { class: 'saldo-regel kort', text: `Beginsaldo ${toonBedrag(saldo.begin_cent)} · Eindsaldo ${toonBedrag(saldo.eind_cent)}` }));
+  }
+
+  const afwijkend = new Set(saldo.afwijkend || []);
+  const foutLabel = () => h('span', { class: 'label-fout', text: 'Verdeling klopt niet' });
   const ul = h('ul', { class: 'lijst-kaarten' });
   const tbody = h('tbody');
   for (const b of boekingen) {
     const meta = [toonDatum(b.datum), rubriekNaam(b.rubriek), `btw ${b.btw_code}`, rekeningTekst(b.rekening), b.dagafschrift_nr ? `dagafschrift ${b.dagafschrift_nr}` : null].filter(Boolean).join(' · ');
-    const delen = [h('span', { class: 'b-oms', text: b.omschrijving }), h('span', { class: 'l-bedrag' }, bedragDelen(b)), h('span', { class: 'l-meta', text: meta })];
+    const fout = afwijkend.has(b.id);
+    const delen = [h('span', { class: 'b-oms', text: b.omschrijving }), h('span', { class: 'l-bedrag' }, bedragDelen(b)), h('span', { class: 'l-meta', text: meta }), fout ? foutLabel() : null];
     // rol schrijven in een open boekjaar: de hele kaart is één link (O12); anders geen link, alle velden zichtbaar (O24)
     ul.append(h('li', {}, schrijfbaar ? h('a', { href: `#boeking/${b.id}` }, delen) : h('div', { class: 'b-kaart' }, delen)));
     const uit = b.richting === 'uitgegeven';
     const rij = h('tr', {},
       h('td', { class: 'datum', text: toonDatum(b.datum) }),
-      h('td', { class: 'oms' }, schrijfbaar ? h('a', { href: `#boeking/${b.id}`, text: b.omschrijving }) : b.omschrijving),
+      h('td', { class: 'oms' }, schrijfbaar ? h('a', { href: `#boeking/${b.id}`, text: b.omschrijving }) : b.omschrijving, fout ? foutLabel() : null),
       h('td', { class: 'rubriek', text: rubriekNaam(b.rubriek).replace(/\//g, '/\u200B') }), // mag na "/" breken, nooit midden in een woord
       h('td', { text: String(b.btw_code) }),
       h('td', { text: rekeningTekst(b.rekening) }),
@@ -339,8 +371,16 @@ function maandBlok(jm, boekingen, schrijfbaar) {
     h('thead', {}, h('tr', {},
       ['Datum', 'Omschrijving', 'Rubriek', 'Btw', 'Bank/kas'].map((t) => h('th', { scope: 'col', text: t })),
       h('th', { scope: 'col', class: 'n', text: 'Ontvangen' }), h('th', { scope: 'col', class: 'n', text: 'Uitgegeven' }))),
-    tbody);
-  return h('section', { class: 'maand', 'aria-labelledby': kopId }, h('h3', { class: 'groep-kop', id: kopId, tabindex: '-1', text: naam }), ul, tabel);
+    tbody,
+    // Totaal van de maand (O36): bij in Ontvangen, af in Uitgegeven
+    h('tfoot', {}, h('tr', {}, h('th', { scope: 'row', colspan: '5', text: 'Totaal' }),
+      h('td', { class: 'n', text: toonBedrag(saldo.bij_cent) }), h('td', { class: 'n', text: toonBedrag(saldo.af_cent) }))));
+  // Onder de maand (O14, O36): op de telefoon Bij, Af en Eindsaldo; vanaf 761 px staan Bij en Af in de tfoot, dus alleen het eindsaldo
+  const rij = (dt, cent, klasse) => h('div', { class: klasse }, h('dt', { text: dt }), h('dd', { class: 'n', text: toonBedrag(cent) }));
+  const onder = h('dl', { class: 'maand-saldi' },
+    rij('Bij', saldo.bij_cent, 'alleen-smal'), rij('Af', saldo.af_cent, 'alleen-smal'),
+    rij(`Eindsaldo ${laatsteDag(jaar, saldo.maand)} ${klein}`, saldo.eind_cent, 'eind'));
+  return h('section', { class: 'maand', 'aria-labelledby': kopId }, kop, saldoRegel(`Beginsaldo 1 ${klein}`, saldo.begin_cent, 'begin'), ul, tabel, onder);
 }
 
 // ---------- Invulscherm: nieuwe boeking en wijzigen (Ontwerprichting 3, O7–O11, O18, O25–O27) ----------

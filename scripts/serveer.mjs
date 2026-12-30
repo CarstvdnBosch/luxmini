@@ -8,9 +8,10 @@
 // maar met een nep-verificatie met vaste rol en een opslag in het geheugen met verzonnen gegevens.
 //   rol per verzoek:      header  x-testrol: schrijven | lezen | geen   (geen = niet ingelogd → 403)
 //   rol voor de server:   BEHEER_TESTROL=lezen node scripts/serveer.mjs   (standaard: schrijven)
-//   opslag per verzoek:   header  x-testopslag: geen | leeg | zonder-instellingen
+//   opslag per verzoek:   header  x-testopslag: geen | leeg | zonder-instellingen | afwijkend
 //                         geen = opslag null (zoals zonder BEHEER_DB → 503); leeg = geen klanten en facturen;
-//                         zonder-instellingen = btw-id, IBAN en tenaamstelling nog leeg. Zonder header: verzonnen testgegevens
+//                         zonder-instellingen = btw-id, IBAN en tenaamstelling nog leeg; afwijkend = het lopende boekjaar klopt
+//                         niet (beginsaldo wijkt af, in maart een boeking waarvan de verdeling niet optelt; S3, O38). Zonder header: verzonnen testgegevens
 //                         (scripts/beheer-testopslag.mjs: vier klanten, ingevulde testinstellingen, één concept, twee definitieve facturen).
 //   eigen opslag:         header  x-testsessie: <naam>   elke naam krijgt een eigen, verse opslag in het geheugen, zodat tests
 //                         die facturen maken elkaar niet storen (brief 2026-12-28-beheer-factuur, criterium 19).
@@ -83,7 +84,7 @@ function testOpslagVoor(request) {
   const sleutel = `${(request.headers.get('x-testsessie') || '').slice(0, 80)}|${soort}`;
   if (!testOpslagen.has(sleutel)) {
     if (testOpslagen.size > 500) testOpslagen.clear(); // nooit onbeperkt groeien
-    testOpslagen.set(sleutel, maakTestOpslag({ leeg: soort === 'leeg', zonderInstellingen: soort === 'zonder-instellingen' }));
+    testOpslagen.set(sleutel, maakTestOpslag({ leeg: soort === 'leeg', zonderInstellingen: soort === 'zonder-instellingen', afwijkend: soort === 'afwijkend' }));
   }
   return testOpslagen.get(sleutel);
 }

@@ -33,8 +33,11 @@ const kopieKlant = (k) => Object.fromEntries(KLANT_VELDEN.map((v) => [v, k[v] ||
  * @param {{ leeg?: boolean, zonderInstellingen?: boolean }} opties
  *   leeg: geen klanten, facturen en boekjaren (voor de unit-tests van de nummering en de lege staat)
  *   zonderInstellingen: btw-id, IBAN en tenaamstelling nog niet ingevuld
+ *   afwijkend: het lopende jaar klopt niet (S3, O38): het beginsaldo wijkt af van het eindsaldo december van het jaar ervoor
+ *              en in maart staat een boeking waarvan de verdeling over de rubrieken niet optelt (dubbel geteld); in juni een
+ *              grote verkoop (€ 12.345,67); het lege jaar erna heeft ook een afwijkend beginsaldo
  */
-export function maakTestOpslag({ leeg = false, zonderInstellingen = false } = {}) {
+export function maakTestOpslag({ leeg = false, zonderInstellingen = false, afwijkend = false } = {}) {
   let instellingen = { ...(zonderInstellingen ? LEGE_INSTELLINGEN : TEST_INSTELLINGEN), gewijzigd_door: '', gewijzigd_op: '' };
   const klanten = new Map();
   const facturen = new Map();
@@ -123,8 +126,10 @@ export function maakTestOpslag({ leeg = false, zonderInstellingen = false } = {}
     const wie = 'schrijver@voorbeeld.test';
     const j = new Date().getFullYear();
     // de beginsaldi lopen door: beginsaldo = eindsaldo december van het jaar ervoor (S7)
-    boekjaren.set(j + 1, { jaar: j + 1, afgesloten: false, iban: 'NL00TEST0000000000', beginsaldo_cent: 38310 });
-    boekjaren.set(j, { jaar: j, afgesloten: false, iban: 'NL00TEST0000000000', beginsaldo_cent: 25300 });
+    // afwijkend (S3): begin lopend jaar € 250,00 in plaats van € 253,00, plus € 40,00 ontvangen in maart en een grote verkoop van
+    // € 12.345,67 in juni → eind € 12.765,77; het jaar erna (leeg) begint met € 400,00, dus ook daar wijkt het beginsaldo af
+    boekjaren.set(j + 1, { jaar: j + 1, afgesloten: false, iban: 'NL00TEST0000000000', beginsaldo_cent: afwijkend ? 40000 : 38310 });
+    boekjaren.set(j, { jaar: j, afgesloten: false, iban: 'NL00TEST0000000000', beginsaldo_cent: afwijkend ? 25000 : 25300 });
     boekjaren.set(j - 1, { jaar: j - 1, afgesloten: true, iban: 'NL00TEST0000000000', beginsaldo_cent: 20000 });
     const boek = (jaar, datum, richting, rekening, bedrag_cent, rubriekcode, btw_code, omschrijving, dagafschrift_nr = '') =>
       nieuweBoekingNu({ jaar, datum: `${jaar}-${datum}`, richting, rekening, bedrag_cent, btw_code, omschrijving, dagafschrift_nr, verdeling: [{ rubriekcode, bedrag_cent }] }, wie);
@@ -137,6 +142,13 @@ export function maakTestOpslag({ leeg = false, zonderInstellingen = false } = {}
     boek(j, '03-15', 'uitgegeven', 'bank', 695, 4100, 0, 'Testporto pakket');
     boek(j, '06-20', 'ontvangen', 'bank', 10000, 510, 0, 'Teststorting privé', '12');
     boek(j, '06-21', 'uitgegeven', 'bank', 2450, 1400, 2, 'Testinkoop siliconen kralen', '12');
+    if (afwijkend) {
+      // € 40,00 ontvangen, verdeeld over 1300 (€ 40,00) én 1500 (€ 8,40): telt op tot € 48,40, dus klopt niet (verzonnen)
+      nieuweBoekingNu({ jaar: j, datum: `${j}-03-20`, richting: 'ontvangen', rekening: 'bank', bedrag_cent: 4000, btw_code: 1,
+        omschrijving: 'Testverkoop dubbel geteld', dagafschrift_nr: '7', verdeling: [{ rubriekcode: 1300, bedrag_cent: 4000 }, { rubriekcode: 1500, bedrag_cent: 840 }] }, wie);
+      // een groot verzonnen bedrag, zodat de kolommen van de saldi-tabel ook met vijf cijfers voor de komma passen (ronde 2)
+      boek(j, '06-25', 'ontvangen', 'bank', 1234567, 1300, 1, 'Testverkoop grote order');
+    }
   }
   const RUBRIEKEN = [
     [510, 'Privé (storting/opname)'], [1300, 'Verkopen'], [1400, 'Inkopen'], [1500, 'Omzetbelasting (ontvangen/betaald)'], [4000, 'Verzekering'],

@@ -3,16 +3,17 @@
 // "Boekjaren" met "+ Nieuw boekjaar" en afsluiten/heropenen) en #boekjaar/nieuw (het scherm is de bevestiging).
 // Patroon van boekingen.js en facturen.js: alle tekst via textContent, voor rol lezen worden geen knoppen, links of velden
 // gemaakt om iets te veranderen. Hulpfuncties en het gekozen boekjaar (O23) komen uit boekingen.js.
-// De saldi per maand (S3) komen later op de plek van de zin "Hier komen de saldi …"; het blok "Boekjaren" blijft onderaan.
+// S3 (#46; Ontwerprichting S3 punt 1–5 en 7, O33–O38): bovenaan de Controle ("Alles klopt in <jaar>." of per maand wat niet
+// klopt, met een link naar #boekingen/<jaar>/<mm>), daaronder de Saldi per maand; het blok "Boekjaren" blijft onderaan.
+// Alle bedragen en de woorden van de controle komen van de Worker (GET /api/beheer/overzicht, src/beheer/saldi.js).
 import { h, leeg, api, bevestig, toonFouten, gekozenBoekjaar, kiesBoekjaar, standaardJaar, naarNieuwBoekjaar } from './boekingen.js';
-import { naarCenten, toonBedrag, toonIban } from './reken.js';
+import { naarCenten, toonBedrag, toonIban, zichtbareMaanden, maandNaam } from './reken.js';
 
 const app = document.getElementById('overzicht-app');
 const statusRegel = document.getElementById('overzicht-status');
 if (app) start();
 
 const NIET_GEMAAKT = 'Het boekjaar is niet gemaakt. Je invoer staat er nog; probeer het opnieuw.';
-const ZIN_LATER = 'Hier komen de saldi per maand en de btw per kwartaal.';
 const IBAN_HULP = 'Zoals op je bankpas: landcode, 2 cijfers en je rekeningnummer.'; // zoals Instellingen voor facturen
 
 // Zichtbare statusmelding van Overzicht (role="status"); alleenVoorlezen: geen vak in beeld (bijv. "Boekjaar 2026").
@@ -114,7 +115,20 @@ async function toonOverzicht(versie, gevraagdJaar) {
   keuze.value = String(jaar);
   const balk = h('div', { class: 'balkje' }, kop, h('div', { class: 'jaarkeuze' }, h('label', { class: 'veld', for: keuzeId, text: 'Boekjaar' }), keuze));
   const regel = h('p', { class: 'meekijken afgesloten-regel', hidden: true });
-  const zin = h('p', { class: 'overzicht-zin', text: ZIN_LATER });
+  const inhoud = h('div', { class: 'overzicht-inhoud' });
+  let tekenVersie = 0;
+  async function tekenJaar(j) {
+    const v = ++tekenVersie;
+    const r = await api('overzicht?jaar=' + j);
+    if (v !== tekenVersie) return false;
+    leeg(inhoud);
+    if (!r.ok) {
+      inhoud.append(h('p', { class: 'melding', text: r.status === 503 ? 'Het overzicht is nog niet beschikbaar: de opslag is nog niet ingesteld.' : 'Het overzicht kon niet worden geladen. Ververs de pagina.' }));
+      return true;
+    }
+    inhoud.append(...jaarBlokken(j, r.data));
+    return true;
+  }
 
   // Blok "Boekjaren" (alleen rol schrijven, O15, O31): "+ Nieuw boekjaar" en afsluiten/heropenen van het gekozen jaar
   let blok = null;
@@ -139,13 +153,15 @@ async function toonOverzicht(versie, gevraagdJaar) {
   }
   bijwerken();
 
-  keuze.addEventListener('change', () => {
+  keuze.addEventListener('change', async () => {
     jaar = Number(keuze.value);
-    kiesBoekjaar(jaar);
-    if (history.replaceState) history.replaceState(null, '', `#overzicht/${jaar}`);
+    const j = jaar;
+    kiesBoekjaar(j);
+    if (history.replaceState) history.replaceState(null, '', `#overzicht/${j}`);
     if (fout) fout.hidden = true;
     bijwerken();
-    meld(`Boekjaar ${jaar}`, true);
+    // de blokken opnieuw getekend zonder herladen; het <select> blijft (punt 7, O23)
+    if (await tekenJaar(j)) meld(`Boekjaar ${j}`, true);
   });
 
   // Afsluiten en heropenen (punt 4; O31, V5): altijd met een bevestiging, "Annuleren" heeft de focus
@@ -179,8 +195,75 @@ async function toonOverzicht(versie, gevraagdJaar) {
     } finally { bezig = false; }
   }
 
-  if (!scherm(versie, balk, regel, zin, blok)) return null;
+  await tekenJaar(jaar);
+  if (!scherm(versie, balk, regel, inhoud, blok)) return null;
   return kop;
+}
+
+// ---------- Controle en saldi per maand (S3; Ontwerprichting S3 punt 1–3, 5; O6, O13, O17, O21, O33–O35) ----------
+const saldoTekst = (cent) => toonBedrag(cent); // "€ 1.234,56", negatief "− € 12,50" (nooit alleen kleur)
+const regels = (paren) => h('dl', { class: 's-regels' }, paren.map(([dt, cent, klasse]) => h('div', { class: klasse || null }, h('dt', { text: dt }), h('dd', { class: 'n', text: saldoTekst(cent) }))));
+
+function jaarBlokken(jaar, data) {
+  const o = data.overzicht;
+  // Jaar zonder boekingen (punt 3): de zin en het beginsaldo, zonder saldi; de controle alleen als het beginsaldo afwijkt
+  // (regel b; regel a kan zonder boekingen niet voorkomen)
+  if (!o.aantal) {
+    return [o.controle.klopt ? null : controleBlok(jaar, o.controle), h('div', { class: 'overzicht-leeg' },
+      h('p', { text: `Nog geen boekingen in ${jaar}.` }),
+      h('p', { text: `Beginsaldo op 1 januari ${jaar}: ${saldoTekst(data.beginsaldo_cent)}` }))].filter(Boolean);
+  }
+  return [controleBlok(jaar, o.controle), saldiBlok(jaar, o)];
+}
+
+function controleBlok(jaar, controle) {
+  const kopId = 'ov-controle-kop';
+  const kop = h('h3', { class: 'groep-kop', id: kopId, text: 'Controle' });
+  let uitslag;
+  if (controle.klopt) {
+    // Alles klopt (punt 5): vlak op salie, inkt, vinkje; de administratie klopt in zichzelf, daarom de toevoeging over de bank
+    uitslag = h('p', { class: 'controle-klopt' }, h('span', { class: 'vink', 'aria-hidden': 'true', text: '✓' }),
+      h('span', { text: `Alles klopt in ${jaar}. Vergelijk het eindsaldo met je bankafschrift.` }));
+  } else if (controle.punten.every((p) => !p.link)) {
+    // Jaar zonder boekingen met een afwijkend beginsaldo (S3 ronde 3): alleen de zin van de Worker, zonder maandlink
+    uitslag = h('div', { class: 'melding controle-fout' }, controle.punten.map((p) => h('p', { text: p.tekst })));
+  } else {
+    // Iets klopt niet: per maand één regel in de woorden van de Worker, met de link naar die maand (ook voor rol lezen, O37)
+    uitslag = h('div', { class: 'melding controle-fout' },
+      h('p', { text: `Niet alles klopt in ${jaar}. Bekijk de maanden hieronder.` }),
+      h('ul', { class: 'controle-punten' }, controle.punten.map((p) => h('li', {},
+        h('span', { text: p.tekst }),
+        p.link ? h('a', { class: 'terug', href: `#boekingen/${jaar}/${String(p.maand).padStart(2, '0')}`, text: p.link }) : null))));
+  }
+  return h('section', { class: 'controle-blok', 'aria-labelledby': kopId }, kop, uitslag);
+}
+
+function saldiBlok(jaar, o) {
+  const kopId = 'ov-saldi-kop';
+  const n = zichtbareMaanden(jaar, o.laatste_maand);
+  const maanden = o.maanden.slice(0, n); // januari → december, alleen de zichtbare maanden (O35)
+  const t = o.totaal;
+
+  // Desktop (≥ 761 px): tabel met caption, th scope en tfoot "Heel <jaar>" (O21, O34)
+  const tabel = h('table', { class: 'lijst-tabel saldi-tabel' },
+    h('caption', { class: 'sr-only', text: `Saldi per maand ${jaar}` }),
+    h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: 'Maand' }),
+      ['Beginsaldo', 'Bij', 'Af', 'Eindsaldo'].map((k) => h('th', { scope: 'col', class: 'n', text: k })))),
+    h('tbody', {}, maanden.map((m) => h('tr', { class: 'lees' }, h('th', { scope: 'row', text: maandNaam(m.maand, true) }),
+      [m.begin_cent, m.bij_cent, m.af_cent, m.eind_cent].map((c) => h('td', { class: 'n', text: saldoTekst(c) }))))),
+    h('tfoot', {}, h('tr', {}, h('th', { scope: 'row', text: `Heel ${jaar}` }),
+      [t.begin_cent, t.bij_cent, t.af_cent, t.eind_cent].map((c) => h('td', { class: 'n', text: saldoTekst(c) })))));
+
+  // Telefoon: per maand een kaart zonder link (lege maand één regel), daarna "Heel <jaar>"
+  const kaart = (titel, paren) => h('li', { class: 'saldo-kaart' }, h('p', { class: 's-maand', text: titel }), regels(paren));
+  const kaarten = h('ul', { class: 'saldo-kaarten' },
+    maanden.map((m) => (m.aantal
+      ? kaart(maandNaam(m.maand, true), [['Beginsaldo', m.begin_cent], ['Bij', m.bij_cent], ['Af', m.af_cent], ['Eindsaldo', m.eind_cent, 'eind']])
+      : h('li', { class: 'saldo-kaart leeg' }, h('p', { class: 'saldo-regel' }, h('span', { text: `${maandNaam(m.maand, true)} · geen boekingen` }), h('span', { class: 'n', text: saldoTekst(m.eind_cent) }))))),
+    kaart(`Heel ${jaar}`, [['Beginsaldo', t.begin_cent], ['Bij', t.bij_cent], ['Af', t.af_cent], ['Eindsaldo', t.eind_cent, 'eind']]));
+  kaarten.lastElementChild.classList.add('heel');
+
+  return h('section', { class: 'saldi-blok', 'aria-labelledby': kopId }, h('h3', { class: 'groep-kop', id: kopId, text: 'Saldi per maand' }), tabel, kaarten);
 }
 
 // ---------- Nieuw boekjaar (punt 2 en 3; O20, O29, O30) ----------
