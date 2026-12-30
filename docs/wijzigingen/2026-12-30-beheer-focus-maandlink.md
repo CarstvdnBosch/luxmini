@@ -39,7 +39,7 @@ n.v.t. (alleen gedrag van de focus, niets zichtbaars).
 |---|---|---|
 | Plannen | website-bouwer (kleine technische fix, op verzoek van de hoofdsessie) | Oorzaak gevonden en nagebootst (zie Oorzaak). |
 | Bouwen | website-bouwer | `vervangInhoud` in boekingen.js, gebruikt door `scherm()` in overzicht.js en boekingen.js. Spec regel 59 (schrijven, desktop) 30× met 4 workers: vóór 2 van 90 rood (3 rondes: 1, 0 en 1 rood; minstens één bevestigd op regel 106, "element(s) not found"); na 0 van 90 rood (3 rondes van 30 groen). Beheer-specs desktop/tablet/mobiel zonder axe-toetsen: 331 groen, 0 rood. `npm test`: 405 groen, 0 rood, 1 overgeslagen. Volledige `npm run check` lokaal niet mogelijk: geen echte axe (shim), geen WebKit en geen npm-registry; dat draait in CI. |
-| Controleren | website-controleur | |
-| Ontwerpgate | website-ontwerper | |
+| Controleren | website-controleur | AKKOORD — oorzaak nagebootst (vóór de fix 4/4 focus op body, na de fix 4/4 op de link); spec :59 60/60 groen (30× met 4 workers); npm test 405/0; tests en grenzen niet versoepeld |
+| Ontwerpgate | website-ontwerper | n.v.t. (niets zichtbaars) |
 | Preview bekeken | [mens] | |
 | Live gezet (merge) | [mens] | |
