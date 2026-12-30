@@ -345,6 +345,39 @@ Ontwerpcriteria: O15, O16, O21, O22 (plus wat de ontwerper voor het Exporteren-s
 
 Verdeling: S5 = Ontwerprichting S5 punt 1–5 en O42–O49 (+ O2, O7, O13, O15, O18, O20–O23, O32). S6 = Ontwerprichting S6 punt 1–6 en O50–O57 (+ O13, O15, O16, O21–O23). Volgorde: eerst S6 bouwen (export levert de round-trip-fixture voor S5) is toegestaan; de pull requests blijven gescheiden.
 
+### Ontwerprichting S6 · herzien naar de echte Excel (website-ontwerper, 30 dec.; vervangt punt 4–6 en O53–O55 hierboven)
+
+**Hulpregel punt 1 wordt:** "Download de administratie als Excel voor de accountant, met dezelfde tabbladen als je Excel: een tabblad per maand, OB Aangifte en Q1–Q4 Belastingdienst. De Q-tabbladen zijn eenvoudiger: alleen de bedragen, zonder het formulier en de afbeeldingen." Met kasboekingen in de periode een tweede `.hulp`: "Net als je Excel rekent het eindsaldo in het bestand alleen de bank. In Overzicht tellen kasboekingen nog mee tot bank en kas apart worden getoond." Punt 2 en 3 blijven.
+
+**4. Maandtabbladen** (indeling van de echte Excel, V15 bevestigd 30 dec.)
+- Tabbladen: `Jan` … `Dec`, `OB Aangifte`, `Q1 Belastingdienst` … `Q4 Belastingdienst`. Een kwartaalexport heeft alleen de Q-tab van dat kwartaal. Geen tabkleuren, samengevoegde cellen, bladbeveiliging, voorwaardelijke opmaak of afbeeldingen.
+- Kop: C1 "Lux mini"; D1 het jaar (Jan getal, Feb–Dec `=Jan!$D$1`, notatie `0`); E3 "Periode"; E4 `="01-mm-"&D1&" t/m <laatste dag>-mm-"&D1` (juiste laatste dag, ook 29 februari); E5 "Rekeningnummer"; E6 IBAN als tekst in groepen van vier; C7 "Beginsaldo"; C8 Jan bedrag, Feb–Dec `=<vorige tab>!C10`; C9 "Eindsaldo"; C10 `=C8+E8-E10`; E7 "Totaal bij (EUR)", E8 `=D<somrij>`; E9 "Totaal af (EUR)", E10 `=E<somrij>` (saldo alleen bank, zoals de Excel).
+- Legenda: I8 "1= af te dragen 21%", I9 "2= voorbelasting 21%", I10 "0= tarief 0%"; K8 "Verkopen", K9 "Inkopen en kosten", K10 "Belasting, onderwijs, verzekeringen, postdiensten, kinderopvang, kansspelen". Rij 2, 11, 12, 13 leeg.
+- Rij 14: D "Bank", F "Kas", I 1, J 2, K "Prive", M "Verkopen", O "Inkopen", Q "Omzetbelasting", S "Kosten". Rij 15 (notatie `0`): D 1100, F 1000, I "Af te dragen", J "Voorbelasting", K 510, M 1300, O 1400, Q 1500, S–AA 4000–4800. Rij 16: A "datum", B "dagafschr.", C "omschrijving", D/F "ontvangsten", E/G "uitgaven", K "storting", L "opname", M "ontvangsten", O "uitgaven", Q "ontvangen", R "betaald", S "verzekering", T "porto", U "bedrijfsben.", V "rente/bank", W "km vergoed", X "kantoorkstn", Y "communicatie", Z "representatiekstn", AA "overige kstn", AB–AD "Controle=0"; H, N, P leeg.
+- Boekingen vanaf rij 17, op datum; per rij I `IF(H=1,D/121*21,0)`, J `IF(H=2,E/121*21,0)`, AB `(D+F)-(K+M+Q)`, AC `(E+G)-(L+O+R+SUM(S:AA))`, AD `AB+AC`, steeds naar de eigen rij. Somrij direct eronder: `=SUM(X17:X<laatste>)` in D t/m AD (niet in H, N, P), zonder "Totaal". Lege maand: één lege rij 17 en de somrij op rij 18 (`=SUM(D17:D17)`).
+- Kwartaalexport: maanden buiten het kwartaal zonder boekingen; C8 van de eerste maand van het kwartaal is een vast bedrag (het banksaldo op de 1e van die maand); maanden buiten het kwartaal krijgen in C3 "Niet in deze export (alleen het <n>e kwartaal)."
+
+**5. Notatie, opmaak, vastzetten, breedtes**
+- Bedragen `"€" #,##0.00` (C8, C10, E8, E10, D–G, I–M, O, Q–AD, somrij); datums `d/mm/yy`; D1, rij 15 en H `0`; E6 tekst; I, J, AB–AD tonen € 0,00.
+- Standaardletter van Excel, 11 pt; geen kleur voor negatief. C1 vet 14 pt; rij 14–16 (A–AD) vet op grijsblauw `#E0E6E7` met dunne onderrand onder 16; C10, E8, E10 vet; somrij vet met dunne bovenrand.
+- Vastzetten rij 1–16 en kolom A–C (`xSplit 3`, `ySplit 16`, linksboven D17), cursor A17.
+- Breedtes (tekens): A 9, B 11, C 40, D–G 13, H 5, I–M 13, N 2, O 13, P 2, Q–Y 13, Z 18, AA–AD 13.
+
+**6. OB Aangifte en Q1–Q4**
+- OB Aangifte rij 4–15 = jan–dec: H `=<Tab>!M<somrij>`, I `=H/1,21`, K `=I*0,21`, M `=<Tab>!I<somrij>` (ter info), Q `=<Tab>!J<somrij>`, S `=K-Q`; U4–U7 "1e kwartaal" … "4e kwartaal", W4–W7 `=SUM(S4:S6)` … `=SUM(S13:S15)`. H1 "OB Aangifte <jaar>" (vet 14 pt); rij 3 kop (vet, grijsblauw): G "Maand", H "Verkopen", I "Omzet", K "Btw 21%", M "Af te dragen", Q "Voorbelasting", S "Saldo", U "Kwartaal", W "Te betalen"; G4–G15 maandnamen; H17 "Facturen tellen hier niet mee."; notatie `"€" #,##0.00`; breedtes A–F 2, G 11, H–S 13 (lege tussenkolommen J, L, N, O, P, R 2), T 2, U 13, V 2, W 13. **Het oude blok links (C3–F27) komt niet mee.**
+- Q<n> Belastingdienst: B2 "Omzetbelasting <n>e kwartaal <jaar>" (vet 14 pt); B3 de periode ("1 januari t/m 31 maart <jaar>" enz.); rij 5 kop (vet, grijsblauw) D "Omzet", E "Omzetbelasting"; rij 6 B "1a Leveringen/diensten belast met hoog tarief", D `=SUM('OB Aangifte'!I<r>:I<r+2>)`, E `=SUM('OB Aangifte'!K<r>:K<r+2>)`; rij 8 B "5b Voorbelasting", E `=SUM('OB Aangifte'!Q<r>:Q<r+2>)`; rij 10 (vet, dunne bovenrand) B `=IF(E6-E8>0,"Totaal te betalen",IF(E6-E8<0,"Totaal terug te vragen","Niets te betalen of terug te vragen"))`, E `=ABS(E6-E8)`; B12 "Berekend uit tab OB Aangifte. Facturen tellen hier niet mee."; notatie `"€" #,##0.00`; breedtes A 2, B 46, C 2, D 14, E 14. Geen afbeeldingen, logo of huisstijl van de Belastingdienst; niet afgerond op hele euro's.
+- Jaarexport opent op `Jan`, kwartaalexport op `Q<n> Belastingdienst`. `workbook.xml` met `<calcPr fullCalcOnLoad="1"/>`; documenteigenschappen zonder naam of e-mail; functienamen in het Engels.
+
+**Ontwerpcriteria (vervangen O53–O55):**
+- **O53** Elk maandtabblad volgt punt 4 (unit-test op `sheet*.xml`: tabnamen en volgorde; C1, D1, E3/E4 met juiste laatste dag (ook schrikkeljaar), E5/E6, C7–C10, E7–E10 alleen bank, legenda; rij 14–16 letterlijk; boekingen vanaf rij 17 met I, J, AB–AD naar de eigen rij; somrij direct eronder (lege maand rij 18); geen samengevoegde cellen of afbeeldingen).
+- **O54** Notaties, opmaak, vastzetten (D17) en breedtes volgens punt 5 (unit-test op `styles.xml`, `<pane>`, `<cols>`); het jaar staat als 2026, een code als 1300, een datum als 5/01/26, een bedrag als € 1.234,56; geen `#####` bij −€ 12.345,67.
+- **O55** OB Aangifte en Q-tabs volgens punt 6: H–S per maand in rij 4–15, W4–W7, geen blok C3–F27; Q-tabs met 1a, 5b en totaal als formules; na herberekening in LibreOffice zijn W4–W7 en E10 van de Q-tab gelijk aan het btw-saldo per kwartaal in de app (S4); kwartaalexport alleen zijn eigen Q-tab en opent daarop, jaarexport op `Jan`; geen persoonsgegevens in `docProps`.
+
+**Besluiten hoofdsessie (30 dec.) op de open punten van de ontwerper:**
+1. **Opgeslagen waarden:** de export schrijft bij elke formule ook de waarde die de Worker zelf uit dezelfde boekingen berekent (in centen, afgerond zoals de Excel), naast `fullCalcOnLoad`. Zo is de download direct leesbaar in voorbeeldweergaven en direct weer te importeren (round-trip met S5: de import van een export geeft dezelfde boekingen en "Klopt" voor alle maanden). Dit vervangt het verbod op opgeslagen waarden in S6 criterium 3.
+2. **Vergelijking eindsaldo:** C10 wordt vergeleken met het banksaldo (`saldi-basis.js`, zoals de import), niet met het saldo bank + kas van Overzicht (tot S3b).
+3. **Omvang en LET OP van S6:** de export heeft nu wel Q1–Q4 (eenvoudig); V16 wordt: de accountant bevestigt dat deze export (met eenvoudige Q-tabs) volstaat.
+
 ### Vergelijking met de echte Excel 2026 (hoofdsessie, 30 dec.; besluiten Carst 30 dec.)
 
 Carst deelde op 30 dec. de echte `administratie_LUX-Mini_2026.xlsx` in de chat. Het bestand en zijn bedragen, omschrijvingen en IBAN komen **nooit** in de repo, tests of briefs; hieronder alleen de indeling (geen gegevens).
