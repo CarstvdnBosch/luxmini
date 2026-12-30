@@ -16,7 +16,7 @@ async function open(page, pad = '/beheer#klanten/import', { rol = 'schrijven', o
   await page.goto('about:blank');
   await page.goto(pad);
   await wachtOpRust(page);
-  await expect(page.locator('#facturen-app h2').first()).toBeVisible();
+  await expect(page.locator('#klanten-app h2').first()).toBeVisible();
   return sessie;
 }
 async function kies(page, bestand = csv()) {
@@ -31,7 +31,7 @@ async function netjes(page, wat) {
     const doelen = [...document.querySelectorAll('main a[href], main button, [role=tab], main input:not([type=checkbox])')].filter(zichtbaar);
     return {
       klein: doelen.filter((e) => { const r = e.getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5; }).map((e) => `${e.tagName} ${e.textContent.trim().slice(0, 30)}`),
-      kleineTekst: [...document.querySelectorAll('#facturen-app p, #facturen-app li, #facturen-app label, #facturen-app span, #facturen-app strong, #facturen-app a, #facturen-app button')].filter(zichtbaar)
+      kleineTekst: [...document.querySelectorAll('#klanten-app p, #klanten-app li, #klanten-app label, #klanten-app span, #klanten-app strong, #klanten-app a, #klanten-app button')].filter(zichtbaar)
         .filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => `${e.tagName}.${e.className} ${e.textContent.trim().slice(0, 30)}`),
       vakLabel: [...document.querySelectorAll('.klant-import-kaart .vinkje')].filter(zichtbaar).filter((e) => e.getBoundingClientRect().height < 43.5).length,
     };
@@ -44,7 +44,7 @@ async function netjes(page, wat) {
 
 // ---------- Criterium 1, K-O10, K-O11: plek en rol ----------
 test.describe('importeren uit Wix: plek en rol (criterium 1, K-O11)', () => {
-  test('schrijven: link onderaan de lijst en in de lege staat; Facturen blijft actief', async ({ page }) => {
+  test('schrijven: link onderaan de lijst en in de lege staat; tab Klanten blijft actief', async ({ page }) => {
     await open(page, '/beheer#klanten');
     const link = page.getByRole('link', { name: 'Contacten importeren uit Wix' });
     await expect(link).toBeVisible();
@@ -52,12 +52,12 @@ test.describe('importeren uit Wix: plek en rol (criterium 1, K-O11)', () => {
     await link.click();
     await expect(page).toHaveURL(/#klanten\/import$/);
     await expect(page.getByRole('heading', { level: 2, name: 'Contacten importeren uit Wix' })).toBeFocused();
-    await expect(page.getByRole('tab', { name: 'Facturen' })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('#facturen-app > :first-child')).toHaveText('← Klanten');
+    await expect(page.getByRole('tab', { name: 'Klanten' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#klanten-app > :first-child')).toHaveText('← Klanten');
     await page.reload();
     await wachtOpRust(page);
     await expect(page.getByRole('heading', { level: 2, name: 'Contacten importeren uit Wix' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Facturen' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Klanten' })).toHaveAttribute('aria-selected', 'true');
     await open(page, '/beheer#klanten', { opslag: 'leeg' });
     await expect(page.locator('.leeg-lijst').getByRole('link', { name: 'Contacten importeren uit Wix' })).toBeVisible();
   });
@@ -79,7 +79,7 @@ test.describe('importeren uit Wix: plek en rol (criterium 1, K-O11)', () => {
       await expect(el).toBeInViewport({ ratio: 1 });
     }
     await expect(page.locator('.import-letop')).toContainText('zonder namen of adressen');
-    expect(await page.locator('#facturen-app .knop-hoofd').count()).toBe(1);
+    expect(await page.locator('#klanten-app .knop-hoofd').count()).toBe(1);
     await netjes(page, 'stap 1');
   });
   test('bestandsfouten: geen bestand, geen .csv, groter dan 1 MB', async ({ page }) => {
@@ -172,7 +172,7 @@ test.describe('importeren uit Wix: voorvertoning en opslaan', () => {
 
     await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
     await expect(page).toHaveURL(/#klanten$/);
-    await expect(page.locator('#factuur-status')).toHaveText('6 klanten toegevoegd.');
+    await expect(page.locator('#klant-status')).toHaveText('6 klanten toegevoegd.');
     await expect(page.getByRole('heading', { level: 2, name: 'Klanten' })).toBeFocused();
     await expect(page.locator('.aantal-klanten')).toHaveText('15 klanten');
     for (const c of VERWACHT.contacten.filter((x) => x.gekozen)) {
@@ -198,7 +198,9 @@ test.describe('importeren uit Wix: voorvertoning en opslaan', () => {
     // de nieuwe klanten staan ook in de klantzoeker van "Nieuwe factuur" (K-O16)
     await page.goto('/beheer#factuur/nieuw');
     await wachtOpRust(page);
-    await page.getByRole('searchbox', { name: 'Zoek een klant' }).fill('Drieadres');
+    await expect(page.getByRole('tab', { name: 'Facturen' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#paneel-facturen').getByRole('heading', { level: 2, name: /^Nieuwe factuur/ })).toBeVisible();
+    await page.locator('#paneel-facturen').getByRole('searchbox', { name: 'Zoek een klant' }).fill('Drieadres');
     await expect(page.locator('.treffers')).toContainText('Proef Drieadres');
 
     // geen gegevens in de console (criterium 9)
@@ -210,7 +212,7 @@ test.describe('importeren uit Wix: voorvertoning en opslaan', () => {
     await open(page);
     await kies(page);
     await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
-    await expect(page.locator('#factuur-status')).toHaveText('6 klanten toegevoegd.');
+    await expect(page.locator('#klant-status')).toHaveText('6 klanten toegevoegd.');
     await page.getByRole('link', { name: 'Contacten importeren uit Wix' }).click();
     await kies(page);
     await expect(page.locator('.klant-import-niet', { hasText: 'Staat al in je klanten' })).toHaveCount(8);
@@ -234,7 +236,7 @@ test.describe('importeren uit Wix: voorvertoning en opslaan', () => {
     const sessie = await open(page);
     await kies(page, csv(FIXTURE.replace('komma@voorbeeld.test', 'kapot adres@voorbeeld.test')));
     await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
-    const melding = page.locator('#facturen-app > .melding[role=alert]');
+    const melding = page.locator('#klanten-app > .melding[role=alert]');
     await expect(melding).toBeFocused();
     await expect(melding).toContainText('Er is niets opgeslagen. Bij 1 contact klopt iets niet:');
     await expect(melding).toContainText('Zet het vinkje uit en sla opnieuw op.');
@@ -249,7 +251,7 @@ test.describe('importeren uit Wix: voorvertoning en opslaan', () => {
     // vinkje uit en opnieuw: dan lukt het
     await page.locator('#ki-2').uncheck();
     await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
-    await expect(page.locator('#factuur-status')).toHaveText('5 klanten toegevoegd.');
+    await expect(page.locator('#klant-status')).toHaveText('5 klanten toegevoegd.');
     await netjes(page, 'na import');
   });
 

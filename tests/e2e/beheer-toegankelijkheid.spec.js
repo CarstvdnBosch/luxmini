@@ -23,7 +23,7 @@ const samenvatting = (v) => v.map((o) => `${o.id}: ${o.help}\n` + o.nodes.slice(
 for (const rol of ['schrijven', 'lezen']) {
   test.describe(`beheer, rol ${rol}`, () => {
     test.use({ extraHTTPHeaders: { 'x-testrol': rol } });
-    for (const tab of ['Facturen', 'Boekingen', 'Overzicht', 'Exporteren']) {
+    for (const tab of ['Facturen', 'Klanten', 'Boekingen', 'Overzicht', 'Export']) {
       test(`toegankelijkheid beheer, tab ${tab} (${rol})`, async ({ page }) => {
         await page.goto('/beheer');
         await wachtOpRust(page);
@@ -406,7 +406,7 @@ async function openKlanten(page, pad, rol, extra = {}) {
   await page.goto('about:blank');
   await page.goto(pad);
   await wachtOpRust(page);
-  await expect(page.locator('#paneel-facturen h2')).toBeVisible();
+  await expect(page.locator('[role=tabpanel]:not([hidden]) h2').first()).toBeVisible();
   return sessie;
 }
 for (const rol of ['schrijven', 'lezen']) {
@@ -422,7 +422,7 @@ for (const rol of ['schrijven', 'lezen']) {
       await openKlanten(page, '/beheer#klanten', rol, { 'x-testopslag': 'geen' });
       await axe(page, `klanten zonder opslag ${rol}`);
       await openKlanten(page, '/beheer#facturen', rol);
-      await axe(page, `factuurlijst met link Klanten ${rol}`);
+      await axe(page, `factuurlijst met vijf tabs ${rol}`);
       for (const id of [1, 4, 2, 7, 8]) {
         await openKlanten(page, `/beheer#klant/${id}`, rol);
         await axe(page, `klant ${id} ${rol}`);
@@ -443,7 +443,7 @@ test.describe('klanten, rol schrijven: invullen', () => {
     await page.getByLabel('Verzendadres is anders').check();
     await axe(page, 'nieuwe klant met verzendadres');
     await page.getByRole('button', { name: 'Klant opslaan' }).click();
-    await expect(page.locator('#factuur-status')).toHaveText('Klant opgeslagen.');
+    await expect(page.locator('#klant-status')).toHaveText('Klant opgeslagen.');
     await axe(page, 'klant opgeslagen');
     const sessie = await openKlanten(page, '/beheer#klant/1', 'schrijven');
     await page.request.put('/api/beheer/klanten/1', { headers: { Origin: new URL(page.url()).origin, 'x-testrol': 'schrijven', 'x-testsessie': sessie }, data: { naam: 'Testklant Jansen', versie: 1 } });
@@ -487,7 +487,7 @@ test.describe('klanten importeren uit Wix, rol schrijven', () => {
     await axe(page, 'import fout per contact');
     await page.locator('#ki-2').uncheck();
     await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
-    await expect(page.locator('#factuur-status')).toHaveText('5 klanten toegevoegd.');
+    await expect(page.locator('#klant-status')).toHaveText('5 klanten toegevoegd.');
     await axe(page, 'klantenlijst na import');
   });
 });

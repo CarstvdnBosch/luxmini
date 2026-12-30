@@ -9,7 +9,7 @@ const ROLLEN = [
   { rol: 'schrijven', email: 'schrijver@voorbeeld.test' },
   { rol: 'lezen', email: 'meekijker@voorbeeld.test' },
 ];
-const TABS = ['Facturen', 'Boekingen', 'Overzicht', 'Exporteren'];
+const TABS = ['Facturen', 'Klanten', 'Boekingen', 'Overzicht', 'Export']; // vijf tabs (besluit Carst 30 dec.)
 
 for (const { rol, email } of ROLLEN) {
   test.describe(`beheer, rol ${rol}`, () => {
@@ -32,7 +32,7 @@ for (const { rol, email } of ROLLEN) {
       // criterium 2: Uitloggen gaat naar Access
       await expect(page.getByRole('link', { name: 'Uitloggen' })).toHaveAttribute('href', '/cdn-cgi/access/logout');
 
-      // tabs (O4; factuurbrief O1): vier, op één regel, min. 44 px hoog, Facturen actief
+      // tabs (O4; factuurbrief O1; besluit Carst 30 dec.): vijf, op één regel, min. 44 px hoog, Facturen actief
       const tabs = page.getByRole('tab');
       await expect(tabs).toHaveText(TABS);
       const vakken = await tabs.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), h: r.height, right: r.right }; }));
@@ -70,14 +70,17 @@ for (const { rol, email } of ROLLEN) {
       if (info.project.name !== 'desktop') return; // toetsenbord: één keer is genoeg
       await page.getByRole('tab', { name: 'Overzicht' }).focus();
       await page.keyboard.press('ArrowRight');
-      await expect(page.getByRole('tab', { name: 'Exporteren' })).toBeFocused();
-      await expect(page.getByRole('tab', { name: 'Exporteren' })).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByRole('tab', { name: 'Export' })).toBeFocused();
+      await expect(page.getByRole('tab', { name: 'Export' })).toHaveAttribute('aria-selected', 'true');
       await page.keyboard.press('ArrowRight');
       await expect(page.getByRole('tab', { name: 'Facturen' })).toBeFocused();
       await page.keyboard.press('End');
-      await expect(page.getByRole('tab', { name: 'Exporteren' })).toBeFocused();
+      await expect(page.getByRole('tab', { name: 'Export' })).toBeFocused();
       await page.keyboard.press('Home');
       await expect(page.getByRole('tab', { name: 'Facturen' })).toBeFocused();
+      await page.keyboard.press('ArrowRight');
+      await expect(page.getByRole('tab', { name: 'Klanten' })).toBeFocused();
+      await expect(page.getByRole('tab', { name: 'Klanten' })).toHaveAttribute('aria-selected', 'true');
       await page.keyboard.press('ArrowRight');
       await expect(page.getByRole('tab', { name: 'Boekingen' })).toBeFocused();
       // focus zichtbaar (O22): 2 px inkt
@@ -88,7 +91,7 @@ for (const { rol, email } of ROLLEN) {
       await expect(page.locator('#paneel-boekingen')).toBeFocused();
       // een tab-adres opent die tab direct
       await page.goto('/beheer#exporteren');
-      await expect(page.getByRole('tab', { name: 'Exporteren' })).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByRole('tab', { name: 'Export' })).toHaveAttribute('aria-selected', 'true');
     });
 
     test(`mobiel: tikdoelen, 16 px en niets buiten beeld (${rol})`, async ({ page }, info) => {

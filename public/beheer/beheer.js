@@ -1,11 +1,12 @@
 // LUX mini — beheer (luxmini.nl/beheer). Eigen script; main.js wordt hier niet geladen (O1).
 // S1: tabs en de ingelogde (GET /api/beheer/ik). Facturen (brief 2026-12-28-beheer-factuur, O1): Facturen is de eerste
 // en standaardtab; de schermen van Facturen staan in facturen.js en hebben adressen achter # (#facturen, #factuur/nieuw,
-// #factuur/<id>, #facturen/instellingen), waarbij de tab Facturen actief blijft; ook de klantschermen #klanten, #klant/nieuw en
-// #klant/<id> (klanten.js, brief 2026-12-30-beheer-klanten) horen bij de tab Facturen. Boekingen (S2) staat in boekingen.js:
+// #factuur/<id>, #facturen/instellingen), waarbij de tab Facturen actief blijft. Klanten (brief 2026-12-30-beheer-klanten,
+// besluit Carst 30 dec.: eigen tab na Facturen): #klanten, #klant/nieuw, #klant/<id> en #klanten/import (klanten.js en
+// klanten-import.js, gerouteerd door facturen.js) met de tab Klanten actief. Boekingen (S2) staat in boekingen.js:
 // #boekingen/<jaar>[/<mm>], #boeking/nieuw en #boeking/<id>, met de tab Boekingen actief. Overzicht (S7) staat in overzicht.js:
 // #overzicht, #overzicht/<jaar> en #boekjaar/nieuw, met de tab Overzicht actief; de import (S5, import.js) staat op #import.
-// Exporteren (S6) staat in export.js: #exporteren en #exporteren/<jaar>, met de tab Exporteren actief.
+// Export (S6; tab "Export" sinds 30 dec.) staat in export.js: #exporteren en #exporteren/<jaar>, met de tab Export actief.
 (function () {
   'use strict';
 
@@ -23,7 +24,10 @@
     if (focus) tab.focus();
     if (!adresBijwerken) return;
     var doel = '#' + tab.id.replace(/^tab-/, '');
-    if (doel === '#facturen') {
+    if (doel === '#klanten') {
+      // terug naar de klantenlijst, behalve als je al op een klantscherm bent; facturen.js luistert naar hashchange
+      if (!/^#(klanten|klant)(\/|$)/.test(location.hash)) location.hash = doel;
+    } else if (doel === '#facturen') {
       // terug naar de lijst; facturen.js luistert naar hashchange
       if (location.hash !== doel) location.hash = doel;
     } else if (doel === '#boekingen') {
@@ -54,10 +58,11 @@
 
   // een adres met #overzicht of #exporteren opent die tab (ook als alleen het #-deel verandert);
   // #facturen, #factuur/… en #facturen/… horen bij de tab Facturen; #boekingen/… en #boeking/… bij de tab Boekingen;
-  // #overzicht/… en #boekjaar/… bij de tab Overzicht; #exporteren/… bij de tab Exporteren
+  // #klanten, #klant/… en #klanten/import bij de tab Klanten; #overzicht/… en #boekjaar/… bij de tab Overzicht; #exporteren/… bij de tab Export
   function tabUitAdres() {
     var naam = (location.hash || '').slice(1);
-    if (/^(facturen|factuur|klanten|klant)(\/|$)/.test(naam)) naam = 'facturen'; // klanten: subscherm van Facturen (K1)
+    if (/^(klanten|klant)(\/|$)/.test(naam)) naam = 'klanten'; // eigen tab (besluit Carst 30 dec.)
+    else if (/^(facturen|factuur)(\/|$)/.test(naam)) naam = 'facturen';
     else if (/^(boekingen|boeking)(\/|$)/.test(naam)) naam = 'boekingen';
     else if (/^(overzicht|boekjaar)(\/|$)/.test(naam) || /^import(-maand-[0-9]{2})?$/.test(naam)) naam = 'overzicht';
     else if (/^exporteren(\/|$)/.test(naam)) naam = 'exporteren';

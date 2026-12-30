@@ -80,7 +80,7 @@ function scherm(versie, ...inhoud) {
 
 // ---------- Het scherm (punt 1–3) ----------
 async function toonExport(versie, gevraagdJaar) {
-  const kop = h('h2', { class: 'paneel-kop', id: 'export-kop', tabindex: '-1', text: 'Exporteren' });
+  const kop = h('h2', { class: 'paneel-kop', id: 'export-kop', tabindex: '-1', text: 'Export' });
   const jr = await api('boekjaren');
   if (!jr.ok) {
     scherm(versie, kop, h('p', { class: 'melding', text: jr.status === 503 ? MELDING.geenOpslag : MELDING.laden }));

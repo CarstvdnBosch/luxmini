@@ -13,7 +13,7 @@ async function open(page, pad = '/beheer#klanten', { rol = 'schrijven', opslag, 
   await page.goto('about:blank');
   await page.goto(pad);
   await wachtOpRust(page);
-  await expect(page.locator('#facturen-app h2').first()).toBeVisible();
+  await expect(page.locator('[role=tabpanel]:not([hidden]) h2').first()).toBeVisible();
   return sessie;
 }
 const geenHorizontaalScrollen = (page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
@@ -43,65 +43,68 @@ async function verwachtNetjes(page, wat) {
   expect(m.kleineTekst, `${wat}: tekst ≥ 16 px`).toEqual([]);
 }
 
-// ---------- K-O1, K-O2, K-O3: plek en terug-links ----------
-test.describe('klanten: plek onder Facturen (criterium 1, K-O1–K-O3)', () => {
-  test('op #klanten, #klant/nieuw en #klant/<id> blijft Facturen actief, ook na vernieuwen en Terug; vier tabs', async ({ page }) => {
+// ---------- K-O1, K-O2, K-O3: plek en terug-links (besluit Carst 30 dec.: eigen tab Klanten) ----------
+test.describe('klanten: eigen tab na Facturen (criterium 1, K-O1–K-O3)', () => {
+  test('op #klanten, #klant/nieuw, #klant/<id> en #klanten/import is Klanten actief, ook na vernieuwen en Terug; vijf tabs', async ({ page }) => {
     await open(page, '/beheer#facturen');
-    await expect(page.getByRole('tab')).toHaveText(['Facturen', 'Boekingen', 'Overzicht', 'Exporteren']);
-    const klanten = page.getByRole('link', { name: 'Klanten', exact: true });
-    await klanten.click();
+    await expect(page.getByRole('tab')).toHaveText(['Facturen', 'Klanten', 'Boekingen', 'Overzicht', 'Export']);
+    // de link "Klanten" op de factuurlijst is vervallen
+    await expect(page.locator('#klanten-app').getByRole('link', { name: 'Klanten', exact: true })).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Klanten' }).click();
     await expect(page).toHaveURL(/#klanten$/);
-    await expect(page.getByRole('heading', { level: 2, name: 'Klanten' })).toBeFocused();
-    for (const adres of ['#klanten', '#klant/nieuw', '#klant/2']) {
+    await expect(page.getByRole('tab', { name: 'Klanten' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#paneel-klanten').getByRole('heading', { level: 2, name: 'Klanten' })).toBeVisible();
+    for (const adres of ['#klanten', '#klant/nieuw', '#klant/2', '#klanten/import']) {
       await page.goto('/beheer' + adres);
       await page.reload();
       await wachtOpRust(page);
-      await expect(page.getByRole('tab', { name: 'Facturen' })).toHaveAttribute('aria-selected', 'true');
-      await expect(page.locator('#paneel-facturen')).toBeVisible();
-      // begint met een terug-link van ≥ 44 px; hooguit één hoofdknop
-      const eerste = page.locator('#facturen-app > :first-child');
-      await expect(eerste).toHaveClass(/terug/);
-      await expect(eerste).toHaveText(adres === '#klanten' ? '← Facturen' : '← Klanten');
-      expect((await eerste.boundingBox()).height).toBeGreaterThanOrEqual(44);
-      expect(await page.locator('#facturen-app .knop-hoofd').count()).toBeLessThanOrEqual(1);
+      await expect(page.getByRole('tab', { name: 'Klanten' })).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByRole('tab', { name: 'Facturen' })).toHaveAttribute('aria-selected', 'false');
+      await expect(page.locator('#paneel-klanten')).toBeVisible();
+      await expect(page.locator('#paneel-facturen')).toBeHidden();
+      const eerste = page.locator('#klanten-app > :first-child');
+      if (adres === '#klanten') {
+        // de lijst begint met de kopregel; "← Facturen" is vervallen
+        await expect(eerste).toHaveClass(/balkje/);
+        await expect(page.getByRole('link', { name: '← Facturen' })).toHaveCount(0);
+      } else {
+        // klantscherm en import beginnen met "← Klanten" (≥ 44 px)
+        await expect(eerste).toHaveClass(/terug/);
+        await expect(eerste).toHaveText('← Klanten');
+        expect((await eerste.boundingBox()).height).toBeGreaterThanOrEqual(44);
+      }
+      expect(await page.locator('#klanten-app .knop-hoofd').count()).toBeLessThanOrEqual(1);
     }
     await page.goBack();
-    await expect(page.getByRole('heading', { level: 2, name: 'Nieuwe klant' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Facturen' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { level: 2, name: 'Testklant Bakker' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Klanten' })).toHaveAttribute('aria-selected', 'true');
     await page.getByRole('link', { name: '← Klanten' }).click();
     await expect(page).toHaveURL(/#klanten$/);
-    await page.getByRole('link', { name: '← Facturen' }).click();
-    await expect(page).toHaveURL(/#facturen$/);
-    // de tab Facturen vanuit een klant: terug naar de factuurlijst
+    // de tab Klanten vanuit een klantscherm blijft op dat scherm; vanuit een andere tab terug naar de lijst
     await page.goto('/beheer#klant/1');
+    await page.getByRole('tab', { name: 'Klanten' }).click();
+    await expect(page).toHaveURL(/#klant\/1$/);
     await page.getByRole('tab', { name: 'Boekingen' }).click();
+    await page.getByRole('tab', { name: 'Klanten' }).click();
+    await expect(page).toHaveURL(/#klanten$/);
     await page.getByRole('tab', { name: 'Facturen' }).click();
     await expect(page).toHaveURL(/#facturen$/);
+    await expect(page.locator('#paneel-facturen').getByRole('heading', { level: 2, name: 'Facturen' })).toBeVisible();
   });
 
   for (const hoogte of [844, 664]) {
-    test(`K-O2: link "Klanten" en "+ Nieuwe factuur" zonder scrollen in beeld (390 × ${hoogte})`, async ({ page }, info) => {
+    test(`K-O2: tab "Klanten" (≥ 44 px) en "+ Nieuwe factuur" zonder scrollen in beeld (390 × ${hoogte})`, async ({ page }, info) => {
       test.skip(info.project.name !== 'mobiel', 'maat wordt hier zelf gezet');
       await page.setViewportSize({ width: 390, height: hoogte });
       await open(page, '/beheer#facturen');
-      for (const naam of ['Klanten', '+ Nieuwe factuur']) {
-        const b = await page.getByRole('link', { name: naam, exact: true }).boundingBox();
-        expect(b.y + b.height, naam).toBeLessThanOrEqual(hoogte);
-        expect(b.height, naam).toBeGreaterThanOrEqual(44);
+      for (const el of [page.getByRole('tab', { name: 'Klanten' }), page.getByRole('link', { name: '+ Nieuwe factuur', exact: true })]) {
+        const b = await el.boundingBox();
+        expect(b.y + b.height).toBeLessThanOrEqual(hoogte);
+        expect(b.height).toBeGreaterThanOrEqual(44);
+        expect(b.width).toBeGreaterThanOrEqual(44);
       }
     });
   }
-
-  test('link "Klanten": vanaf 761 px naast de kop, tot 760 px op een eigen regel; ≥ 44 px', async ({ page }, info) => {
-    await open(page, '/beheer#facturen');
-    const kop = await page.getByRole('heading', { level: 2, name: 'Facturen' }).boundingBox();
-    const link = await page.getByRole('link', { name: 'Klanten', exact: true }).boundingBox();
-    expect(link.height).toBeGreaterThanOrEqual(44);
-    const breed = (page.viewportSize() || { width: 0 }).width >= 761;
-    if (breed) expect(link.x).toBeGreaterThan(kop.x + kop.width);
-    else expect(link.y).toBeGreaterThanOrEqual(kop.y + kop.height - 1);
-    expect(info.project.name).toBeTruthy();
-  });
 });
 
 // ---------- Lijst (criterium 2, K-O4, K-O5) ----------
@@ -168,8 +171,8 @@ test.describe('klanten: lijst', () => {
     await expect(page.locator('.leeg-lijst')).toHaveText('Nog geen klanten.');
     for (const adres of ['#klanten', '#klant/1', '#klant/nieuw']) {
       await open(page, '/beheer' + adres, { opslag: 'geen' });
-      await expect(page.locator('#facturen-app .melding')).toHaveText('De klanten zijn nog niet beschikbaar: de opslag is nog niet ingesteld.');
-      await expect(page.locator('#facturen-app input')).toHaveCount(0);
+      await expect(page.locator('#klanten-app .melding')).toHaveText('De klanten zijn nog niet beschikbaar: de opslag is nog niet ingesteld.');
+      await expect(page.locator('#klanten-app input')).toHaveCount(0);
     }
   });
 });
@@ -207,8 +210,8 @@ test.describe('klanten: nieuw en wijzigen', () => {
     await page.getByLabel('Straat en huisnummer (verzenden)').fill('Pakketstraat 1');
     await page.getByRole('button', { name: 'Klant opslaan' }).click();
     await expect(page).toHaveURL(/#klant\/\d+$/);
-    await expect(page.locator('#factuur-status')).toHaveText('Klant opgeslagen.');
-    await expect(page.locator('#factuur-status')).toHaveAttribute('role', 'status');
+    await expect(page.locator('#klant-status')).toHaveText('Klant opgeslagen.');
+    await expect(page.locator('#klant-status')).toHaveAttribute('role', 'status');
     await expect(page.getByRole('heading', { level: 2, name: 'Proefklant Nieuw' })).toBeVisible();
     await expect(page.getByLabel('Straat en huisnummer (verzenden)')).toHaveValue('Pakketstraat 1');
     await expect(page.locator('.klant-facturen')).toContainText('Nog geen facturen voor deze klant.');
@@ -221,7 +224,7 @@ test.describe('klanten: nieuw en wijzigen', () => {
     const sessie = await open(page, '/beheer#klant/1');
     await page.getByLabel('Plaats', { exact: true }).fill('Nieuwe Testplaats');
     await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
-    await expect(page.locator('#factuur-status')).toHaveText('Klant opgeslagen.');
+    await expect(page.locator('#klant-status')).toHaveText('Klant opgeslagen.');
     // iemand anders wijzigt intussen (zelfde opslag, eigen verzoek)
     const r = await page.request.put('/api/beheer/klanten/1', { headers: { Origin: new URL(page.url()).origin, 'x-testrol': 'schrijven', 'x-testsessie': sessie }, data: { naam: 'Testklant Jansen', plaats: 'Andere Plaats', versie: 2 } });
     expect(r.status()).toBe(200);
@@ -239,7 +242,7 @@ test.describe('klanten: nieuw en wijzigen', () => {
     await expect(page.getByLabel('Plaats', { exact: true })).toHaveValue('Andere Plaats');
     await page.getByLabel('Plaats', { exact: true }).fill('Mijn Plaats');
     await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
-    await expect(page.locator('#factuur-status')).toHaveText('Klant opgeslagen.');
+    await expect(page.locator('#klant-status')).toHaveText('Klant opgeslagen.');
   });
 
   test('wijzigen vanuit het factuurscherm stuurt de versie mee (V8)', async ({ page }) => {
@@ -298,7 +301,7 @@ test.describe('klanten: facturen en verwijderen', () => {
     await knop.click();
     await page.getByRole('dialog').getByRole('button', { name: 'Verwijderen' }).click();
     await expect(page).toHaveURL(/#klanten$/);
-    await expect(page.locator('#factuur-status')).toHaveText('Proefklant Verzend is verwijderd.');
+    await expect(page.locator('#klant-status')).toHaveText('Proefklant Verzend is verwijderd.');
     await expect(page.getByRole('heading', { level: 2, name: 'Klanten' })).toBeFocused();
     await expect(page.locator('.aantal-klanten')).toHaveText('8 klanten');
     await expect(page.locator('.lijst-uitkomst')).not.toContainText('Proefklant Verzend');
@@ -309,7 +312,7 @@ test.describe('klanten: facturen en verwijderen', () => {
     await page.getByLabel('Naam', { exact: true }).fill('Proefklant Hernoemd');
     await page.getByLabel('Straat en huisnummer', { exact: true }).fill('Nieuwe Proefweg 99');
     await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
-    await expect(page.locator('#factuur-status')).toHaveText('Klant opgeslagen.');
+    await expect(page.locator('#klant-status')).toHaveText('Klant opgeslagen.');
     await expect(page.getByRole('heading', { level: 2, name: 'Proefklant Hernoemd' })).toBeVisible();
     // de definitieve factuur in de lijst van de klant toont de naam uit de vaste kopie
     await expect(page.locator('.klant-facturen')).toContainText('Op de factuur: Testklant Bakker');
@@ -325,7 +328,7 @@ test.describe('klanten: facturen en verwijderen', () => {
     await wachtOpRust(page);
     await page.getByLabel('Naam', { exact: true }).fill('Proefklant Concept Nieuw');
     await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
-    await expect(page.locator('#factuur-status')).toHaveText('Klant opgeslagen.');
+    await expect(page.locator('#klant-status')).toHaveText('Klant opgeslagen.');
     await page.goto('/beheer#factuur/3');
     await expect(page.locator('.klantkaart')).toContainText('Proefklant Concept Nieuw');
     await page.goto('/beheer/print/3');
@@ -341,7 +344,7 @@ test.describe('klanten: rol lezen', () => {
     await expect(page.getByRole('link', { name: '+ Nieuwe klant' })).toHaveCount(0);
     await expect(page.getByRole('searchbox', { name: 'Zoek een klant' })).toBeVisible();
     await open(page, '/beheer#klant/2', { rol: 'lezen' });
-    await expect(page.locator('#facturen-app form, #facturen-app button, #facturen-app input:not([type=search]), #facturen-app textarea, #facturen-app select')).toHaveCount(0);
+    await expect(page.locator('#klanten-app form, #klanten-app button, #klanten-app input:not([type=search]), #klanten-app textarea, #klanten-app select')).toHaveCount(0);
     await expect(page.locator('.klant-verwijderen')).toHaveCount(0);
     const dl = page.locator('dl.gegevens');
     await expect(dl).toContainText('Testklant Bakker');
@@ -354,7 +357,7 @@ test.describe('klanten: rol lezen', () => {
     await expect(page.locator('dl.gegevens')).toContainText('jansen@voorbeeld.test');
     await open(page, '/beheer#klant/nieuw', { rol: 'lezen' });
     await expect(page).toHaveURL(/#klanten$/);
-    await expect(page.locator('#facturen-app form')).toHaveCount(0);
+    await expect(page.locator('#klanten-app form')).toHaveCount(0);
   });
 });
 
@@ -379,7 +382,7 @@ test.describe('klanten: maten (criterium 10, K-O17)', () => {
       await open(page, '/beheer#klanten', { opslag: 'leeg' });
       await verwachtNetjes(page, 'lege lijst');
       await open(page, '/beheer#facturen');
-      await verwachtNetjes(page, 'factuurlijst met link Klanten');
+      await verwachtNetjes(page, 'factuurlijst met vijf tabs');
       expect(await geenHorizontaalScrollen(page)).toBe(true);
     });
   }
@@ -387,10 +390,14 @@ test.describe('klanten: maten (criterium 10, K-O17)', () => {
   test('alles met het toetsenbord: lijst → klant → opslaan', async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', 'toetsenbord op desktop');
     await open(page, '/beheer#facturen');
-    await page.getByRole('link', { name: 'Klanten', exact: true }).focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { level: 2, name: 'Klanten' })).toBeFocused();
-    await page.keyboard.press('Tab'); // ← Facturen staat boven de kop; Tab gaat naar "+ Nieuwe klant"
+    await page.getByRole('tab', { name: 'Facturen' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab', { name: 'Klanten' })).toBeFocused();
+    await expect(page).toHaveURL(/#klanten$/);
+    await expect(page.locator('#paneel-klanten').getByRole('heading', { level: 2, name: 'Klanten' })).toBeVisible();
+    await page.keyboard.press('Tab'); // van de tabrij naar het paneel
+    await expect(page.locator('#paneel-klanten')).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: '+ Nieuwe klant' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('searchbox', { name: 'Zoek een klant' })).toBeFocused();
@@ -402,6 +409,6 @@ test.describe('klanten: maten (criterium 10, K-O17)', () => {
     await page.getByLabel('Telefoon (optioneel)').focus();
     await page.keyboard.type('06 – 00 00 00 09');
     await page.keyboard.press('Enter');
-    await expect(page.locator('#factuur-status')).toHaveText('Klant opgeslagen.');
+    await expect(page.locator('#klant-status')).toHaveText('Klant opgeslagen.');
   });
 });

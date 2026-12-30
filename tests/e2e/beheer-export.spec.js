@@ -1,4 +1,4 @@
-// Beheer S6: tab Exporteren, in testmodus (scripts/serveer.mjs; brief 2026-11-07-beheer-administratie, S6 criteria 1, 8 en 9;
+// Beheer S6: tab Export (heette Exporteren; besluit Carst 30 dec.), in testmodus (scripts/serveer.mjs; brief 2026-11-07-beheer-administratie, S6 criteria 1, 8 en 9;
 // Ontwerprichting S6 punt 1–3 met de herziene hulpregel; O15, O16, O23, O50–O52). De klok van de browser staat op 15 mei van het
 // lopende jaar: 1e kwartaal voorbij, 2e loopt nog, 3e en 4e nog niet begonnen (staan er niet). Het jaar ervoor is afgesloten,
 // het jaar erna is open en leeg. Het gedownloade bestand wordt hier met de lezer van de import (S5) teruggelezen.
@@ -35,7 +35,7 @@ test.describe('exporteren', () => {
   for (const rol of ['schrijven', 'lezen']) {
     test(`heel jaar en kwartaal (${rol}): periode, samenvatting, download en status; het bestand is weer te importeren (O51, O52)`, async ({ page }) => {
       await open(page, '/beheer#exporteren', { rol });
-      await expect(p(page).getByRole('heading', { level: 2, name: 'Exporteren' })).toBeVisible();
+      await expect(p(page).getByRole('heading', { level: 2, name: 'Export', exact: true })).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`#exporteren/${J}$`));
       await expect(p(page).getByLabel('Boekjaar')).toHaveValue(String(J));
       await expect(p(page).locator('.export-hulp').first()).toHaveText(HULP);
@@ -114,7 +114,7 @@ test.describe('exporteren', () => {
     await p(page).getByLabel('Boekjaar').selectOption(String(J - 1));
     await page.getByRole('tab', { name: 'Boekingen' }).click();
     await expect(page.locator('#paneel-boekingen select')).toHaveValue(String(J - 1));
-    await page.getByRole('tab', { name: 'Exporteren' }).click();
+    await page.getByRole('tab', { name: 'Export' }).click();
     await expect(p(page).getByLabel('Boekjaar')).toHaveValue(String(J - 1));
   });
 
@@ -150,13 +150,13 @@ test.describe('exporteren', () => {
 
   test('de tab opent de export van het gekozen jaar; een adres met #exporteren/<jaar> opent de tab', async ({ page }) => {
     await open(page, '/beheer', { wacht: false });
-    await page.getByRole('tab', { name: 'Exporteren' }).click();
-    await expect(page.getByRole('tab', { name: 'Exporteren' })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('tab', { name: 'Export' }).click();
+    await expect(page.getByRole('tab', { name: 'Export' })).toHaveAttribute('aria-selected', 'true');
     await expect(page).toHaveURL(new RegExp(`#exporteren/${J}$`));
     await expect(p(page).locator('#ex-download')).toBeVisible();
     await page.goto('about:blank');
     await page.goto(`/beheer#exporteren/${J - 1}`);
-    await expect(page.getByRole('tab', { name: 'Exporteren' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Export' })).toHaveAttribute('aria-selected', 'true');
     await expect(p(page).getByLabel('Boekjaar')).toHaveValue(String(J - 1));
   });
 

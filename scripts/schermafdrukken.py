@@ -35,7 +35,7 @@ Importeren (S5, O49; alleen rol schrijven, met de VERZONNEN fixture en kopieën 
 nieuw jaar 2024), "-afwijkingen-" (rijmeldingen en vinkje, lopend jaar), "-vervangen-" (de dialoog open), "-afgesloten-" (jaar
 ervoor), "-indeling-" (afwijkende indeling) en "-resultaat-" (Overzicht na importeren); daarnaast "beheer-overzicht-lezen" zonder
 importknop. Alle importschermen ook op 360 px.
-Exporteren (S6, O57; beide rollen, klok op 15 mei van het lopende jaar): "beheer-export-jaar-<rol>" (heel jaar, standaard),
+Export (tab heette Exporteren; S6, O57; beide rollen, klok op 15 mei van het lopende jaar): "beheer-export-jaar-<rol>" (heel jaar, standaard),
 "-kwartaal-" (2e kwartaal, loopt nog), "-afgesloten-" (jaar ervoor, met de O16-regel), "-leeg-" (jaar erna, geen boekingen),
 "-bezig-" (het ophalen bij de download wordt tegengehouden: "Bezig met maken…") en "-fout-" (het ophalen mislukt: de melding).
 Ook op 360 px.
@@ -43,7 +43,7 @@ Klanten (brief 2026-12-30-beheer-klanten, K1): voor beide rollen "beheer-klanten
 (testopslag "leeg"), "beheer-klanten-zoek-geen-<rol>" (zoeken zonder treffers) en "beheer-klant-<variant>-<rol>" met de varianten
 geen-factuur (Jansen), concept (de Vries), definitief (Smit) en verzendadres (apart verzendadres, zonder factuur); voor rol
 schrijven "beheer-klant-nieuw-schrijven", "beheer-klant-fout-schrijven" (nieuwe klant met fouten), "beheer-klant-gewijzigd-409-schrijven"
-en "beheer-klant-verwijderen-schrijven" (bevestiging open). "beheer-facturen-<rol>" toont de link Klanten. De schermen met een * in
+en "beheer-klant-verwijderen-schrijven" (bevestiging open). "beheer-facturen-<rol>" toont de vijf tabs (sinds 30 dec. is Klanten een eigen tab). De schermen met een * in
 de brief (lijst, facturen, klantvarianten, nieuw, verwijderen) ook op 390 × 664 (code "k").
 Contacten importeren uit Wix (K2; alleen rol schrijven, met de VERZONNEN fixture tests/fixtures/wix-contacten-voorbeeld.csv):
 "beheer-klanten-import-schrijven" (stap 1), "beheer-klanten-import-voorvertoning-schrijven" (boven, midden en onder: de afdrukken
@@ -79,7 +79,7 @@ for _rol in ("schrijven", "lezen"):
     BEHEER[f"beheer-boekingen-maandlink-{_rol}"] = (_rol, "beheer#overzicht", "afwijkend", "maandlink")
     # btw per kwartaal (S4): klok op 15 mei, zodat er een lopend en een nog niet begonnen kwartaal is
     BEHEER[f"beheer-overzicht-btw-{_rol}"] = (_rol, "beheer#overzicht", None, "klok-mei")
-# klanten (brief 2026-12-30-beheer-klanten, K1): subschermen van Facturen
+# klanten (brief 2026-12-30-beheer-klanten, K1): eigen tab Klanten (besluit Carst 30 dec.)
 KLANT_VARIANTEN = {"geen-factuur": 1, "concept": 4, "definitief": 3, "verzendadres": 7}
 for _rol in ("schrijven", "lezen"):
     BEHEER[f"beheer-klanten-{_rol}"] = (_rol, "beheer#klanten")

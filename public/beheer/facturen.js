@@ -10,6 +10,9 @@ import { toonKlantenImport } from './klanten-import.js';
 const app = document.getElementById('facturen-app');
 const statusRegel = document.getElementById('factuur-status');
 const paneel = document.getElementById('paneel-facturen');
+// Klanten: eigen tab en paneel (besluit Carst 30 dec.), met een eigen statusmelding; de adressen regelt dit bestand
+const klantenApp = document.getElementById('klanten-app');
+const klantStatus = document.getElementById('klant-status');
 if (app) start();
 
 // ---------- Hulp ----------
@@ -34,13 +37,13 @@ const nieuwId = (voor) => `${voor}-${++teller}`;
 // of tot je naar een ander scherm gaat; role="status" leest hem voor.
 let meldingMeenemen = false;
 /** meenemen: de melding blijft staan op het volgende scherm (bijv. "Concept weggehaald" op de lijst). */
-function meld(tekst, meenemen = false) {
-  if (!statusRegel) return;
+function meld(tekst, meenemen = false, regel = statusRegel) {
+  if (!regel) return;
   meldingMeenemen = meenemen;
-  statusRegel.textContent = '';
-  setTimeout(() => { statusRegel.textContent = tekst; }, 30);
+  regel.textContent = '';
+  setTimeout(() => { regel.textContent = tekst; }, 30);
 }
-function wisMelding() { if (statusRegel && statusRegel.textContent) statusRegel.textContent = ''; }
+function wisMelding() { for (const r of [statusRegel, klantStatus]) if (r && r.textContent) r.textContent = ''; }
 
 async function api(pad, { methode = 'GET', body } = {}) {
   const opties = { method: methode, credentials: 'same-origin', headers: { Accept: 'application/json' } };
@@ -160,6 +163,7 @@ async function start() {
   magSchrijven = ik.rol === 'schrijven';
   window.addEventListener('hashchange', route);
   app.addEventListener('input', wisMelding);
+  if (klantenApp) klantenApp.addEventListener('input', wisMelding);
   route();
 }
 
@@ -171,7 +175,7 @@ function adres() {
   const m = /^factuur\/([0-9]{1,12})$/.exec(naam);
   if (m) return { scherm: 'factuur', id: Number(m[1]) };
   if (/^(facturen|factuur)(\/|$)/.test(naam)) return { scherm: 'lijst' };
-  // Klanten (brief 2026-12-30-beheer-klanten, K1): subschermen van de tab Facturen
+  // Klanten (brief 2026-12-30-beheer-klanten): eigen tab Klanten (besluit Carst 30 dec.), adressen hier geregeld
   if (naam === 'klanten') return { scherm: 'klanten' };
   if (naam === 'klant/nieuw') return { scherm: 'klant-nieuw' };
   if (naam === 'klanten/import') return { scherm: 'klanten-import' }; // K2: contacten importeren uit Wix
@@ -203,16 +207,19 @@ async function route() {
   if (focus && kop && versie === schermVersie) kop.focus();
 }
 
-function scherm(versie, ...inhoud) {
-  if (versie !== schermVersie) return false;
-  leeg(app);
-  app.className = 'facturen';
-  app.append(...inhoud.flat(Infinity).filter((x) => x != null && x !== false));
+function toonIn(houder, regel, klasse, versie, inhoud) {
+  if (versie !== schermVersie || !houder) return false;
+  leeg(houder);
+  houder.className = klasse;
+  houder.append(...inhoud.flat(Infinity).filter((x) => x != null && x !== false));
   // de statusmelding direct onder de paginakop (of onder de kopregel met "+ Nieuwe factuur")
-  const kop = app.querySelector(':scope > .balkje') || app.querySelector(':scope > .paneel-kop');
-  if (statusRegel && kop) kop.after(statusRegel);
+  const kop = houder.querySelector(':scope > .balkje') || houder.querySelector(':scope > .paneel-kop');
+  if (regel && kop) kop.after(regel);
   return true;
 }
+function scherm(versie, ...inhoud) { return toonIn(app, statusRegel, 'facturen', versie, inhoud); }
+// de klantschermen staan in het paneel van de tab Klanten (besluit Carst 30 dec.)
+function klantScherm(versie, ...inhoud) { return toonIn(klantenApp, klantStatus, 'facturen klanten', versie, inhoud); }
 
 function geenOpslag(versie, r) {
   if (r.status === 503) {
@@ -230,7 +237,7 @@ const terugLink = () => h('a', { class: 'terug', href: '#facturen', text: '← F
 
 // Wat de klantschermen (klanten.js) van hier gebruiken: dezelfde hulp, velden, meldingen en hetzelfde scherm (K1).
 const klantHulp = () => ({
-  h, leeg, veld, toonFouten, bevestig, api, meld, scherm, statusLabel, toonBedrag, toonDatum, terugLink,
+  h, leeg, veld, toonFouten, bevestig, api, meld: (tekst, meenemen) => meld(tekst, meenemen, klantStatus), scherm: klantScherm, statusLabel, toonBedrag, toonDatum,
   magSchrijven, huidig: () => schermVersie, opnieuw: route,
 });
 
@@ -243,8 +250,7 @@ async function toonLijst(versie) {
   if (!r.ok) return geenOpslag(versie, r);
   const facturen = r.data.facturen || [];
   const kop = h('h2', { class: 'paneel-kop', id: 'facturen-kop', tabindex: '-1', text: 'Facturen' });
-  // link naar Klanten (brief 2026-12-30-beheer-klanten, Ontwerprichting: subscherm onder Facturen, geen vijfde tab)
-  const balk = h('div', { class: 'balkje' }, kop, h('a', { class: 'terug naar-klanten', href: '#klanten', text: 'Klanten' }),
+  const balk = h('div', { class: 'balkje' }, kop,
     magSchrijven ? h('a', { class: 'knop knop-hoofd', href: '#factuur/nieuw', text: '+ Nieuwe factuur' }) : null);
 
   if (!facturen.length) {

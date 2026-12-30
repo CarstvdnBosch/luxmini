@@ -48,7 +48,7 @@ main { display: block; max-width: var(--breed); margin: 0 auto; padding: 0 var(-
 .meekijken { margin: 16px 0 0; padding: 10px 14px; background: var(--grijsblauw); font-size: 16px; }
 .melding { margin: 16px 0 0; padding: 10px 14px; border: 2px solid var(--inkt); font-size: 16px; }
 
-/* ---------- Tabs: op elke breedte op één regel, min. 44 px (O4) ---------- */
+/* ---------- Tabs: vijf, op elke breedte op één regel, min. 44 px (O4; besluit Carst 30 dec.: tab Klanten) ---------- */
 .tabs { display: flex; margin-top: 16px; border-bottom: 1px solid var(--grijsblauw); }
 .tab {
   flex: 0 1 auto; min-height: 48px; padding: 10px 20px; margin: 0;
@@ -71,7 +71,10 @@ main { display: block; max-width: var(--breed); margin: 0 auto; padding: 0 var(-
   .kop-titel { order: 3; flex: 1 1 100%; font-size: 26px; }
   .kop-uit, .kop-naam:not([hidden]) + .kop-uit { order: 2; margin-left: auto; }
   .kop-naam { order: 4; flex: 1 1 100%; margin: 0; }
-  .tab { flex: 1 1 0; padding: 10px 2px; }
+  /* vijf tabs (besluit Carst 30 dec.): op 360 px passen ze niet binnen de zijmarges (ca. 313 px nodig, 301 px ruimte), dus
+     loopt de tabrij tot 760 px in de zijmarge (tot 8 px van de schermrand); de letters blijven 16 px, nooit afgekapt */
+  .tabs { margin-left: calc(var(--rand) * -1); margin-right: calc(var(--rand) * -1); padding: 0 8px; }
+  .tab { flex: 1 1 auto; padding: 10px 2px; }
 }
 
 /* =====================================================================
@@ -554,14 +557,9 @@ dl.gegevens.export-gegevens { margin: 0 0 12px; }
 
 /* =====================================================================
    Klanten (brief 2026-12-30-beheer-klanten, K1; Ontwerprichting K1, K-O1–K-O10, K-O17)
-   Subscherm onder Facturen (geen vijfde tab). Hergebruikt .balkje, .terug, .zoek, .lijst-kaarten, .lijst-tabel, .leeg-lijst,
+   Eigen tab Klanten (besluit Carst 30 dec.). Hergebruikt .balkje, .terug, .zoek, .lijst-kaarten, .lijst-tabel, .leeg-lijst,
    .factuur-form (velden), dl.gegevens, .apart, .melding en dialog.venster.
    ===================================================================== */
-/* Link "Klanten" op de factuurlijst: vanaf 761 px rechts van de kop (knop rechts), tot 760 px op een eigen regel */
-.balkje .naar-klanten { margin-right: auto; }
-@media (max-width: 760px) {
-  .balkje .naar-klanten { order: 3; flex: 1 1 100%; margin-right: 0; }
-}
 .klant-zoek { max-width: 480px; }
 .aantal-klanten { margin: 0 0 12px; }
 .klant-kaarten .l-klant, .klant-kaarten .l-meta { grid-column: 1 / -1; }
