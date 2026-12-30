@@ -107,10 +107,11 @@ function isSomrij(cellen) {
 
 /**
  * Een melding bij een maand. soort: 'niet-opgeslagen' (de rij wordt niet opgeslagen), 'verdeling' (de controlekolommen
- * AB–AD zouden niet 0 zijn) of 'info' (wel opgeslagen, ter info). Een maand "Klopt" als het eindsaldo gelijk is aan C10 en er
+ * AB–AD zouden niet 0 zijn), 'c10' (geen opgeslagen eindsaldo) of 'info' (wel opgeslagen, alleen ter info; de tekst begint met
+ * "Ter info: ", ronde 3). Een maand "Klopt" als het eindsaldo gelijk is aan C10 en er
  * geen 'verdeling'-melding is (ronde 2); een overgeslagen rij met een bedrag laat het eindsaldo al afwijken.
  */
-const melding = (rij, tekst, soort) => ({ rij, tekst, soort, opgeslagen: soort !== 'niet-opgeslagen' });
+const melding = (rij, tekst, soort, extra = {}) => ({ rij, tekst: soort === 'info' ? `Ter info: ${tekst}` : tekst, soort, opgeslagen: soort !== 'niet-opgeslagen', ...extra });
 
 /** Leest één maandtabblad. */
 function leesMaand(maand, blad, date1904) {
@@ -152,7 +153,7 @@ function leesMaand(maand, blad, date1904) {
     if (r < EERSTE_RIJ || r >= somrij) continue;
     const c = rijen.get(r);
     if (INVOERKOLOMMEN.every((k) => leeg(c.get(k)))) continue; // lege rijen (ook met alleen formules) overslaan
-    const meld = (tekst, soort) => uit.meldingen.push(melding(r, `${M}, rij ${r}: ${tekst}`, soort));
+    const meld = (tekst, soort, extra) => uit.meldingen.push(melding(r, `${M}, rij ${r}: ${tekst}`, soort, extra));
 
     // tekst of een foutwaarde in een bedrag- of rubriekkolom: de cel telt als leeg (besluit hoofdsessie 30 dec.)
     for (const k of [KOLOM.D, KOLOM.E, KOLOM.F, KOLOM.G, ...RUBRIEKKOLOMMEN.map((x) => x.kolom)]) {
@@ -166,6 +167,9 @@ function leesMaand(maand, blad, date1904) {
     const kol = kolomNaam(b.k);
     if (b.cent < 0) { meld(`het bedrag in kolom ${kol} is negatief. Deze rij wordt niet opgeslagen.`, 'niet-opgeslagen'); continue; }
     if (b.cent > MAX_BEDRAG) { meld(`het bedrag in kolom ${kol} is hoger dan het maximum van € 1.000.000,00. Deze rij wordt niet opgeslagen.`, 'niet-opgeslagen'); continue; }
+    // een rubriekbedrag boven het maximum zou de Worker de hele import laten weigeren: vooraf melden (ronde 3)
+    const teHoog = RUBRIEKKOLOMMEN.find((rk) => Math.abs(centen(c.get(rk.kolom))) > MAX_BEDRAG);
+    if (teHoog) { meld(`het bedrag in kolom ${teHoog.letters} is hoger dan het maximum van € 1.000.000,00. Deze rij wordt niet opgeslagen.`, 'niet-opgeslagen'); continue; }
     const omschrijving = tekstVan(c.get(KOLOM.omschrijving));
     if (!omschrijving) { meld('geen omschrijving in kolom C. Deze rij wordt niet opgeslagen.', 'niet-opgeslagen'); continue; }
     if (omschrijving.length > MAX_OMSCHRIJVING) { meld(`de omschrijving in kolom C is langer dan ${MAX_OMSCHRIJVING} tekens. Deze rij wordt niet opgeslagen.`, 'niet-opgeslagen'); continue; }
@@ -201,7 +205,7 @@ function leesMaand(maand, blad, date1904) {
  * Leest en controleert een xlsx (bytes). Geeft één van:
  *   { soort: 'bestand', fout }                       geen xlsx of niet te lezen (melding van het bestandsveld, O44)
  *   { soort: 'indeling', indeling: [regel…] }         afwijkende indeling: niets opslaan (criterium 5, O47)
- *   { soort: 'ok', jaar, iban, beginsaldo_cent, boekingen, maanden, aantal, overgeslagen, klopt, btw_codes }
+ *   { soort: 'ok', jaar, iban, beginsaldo_cent, boekingen, maanden, aantal, overgeslagen, klopt, btw_codes, kas, datum_aangepast }
  */
 export async function leesImport(bytes) {
   let werkmap;
@@ -251,7 +255,7 @@ export function controleerWerkmap({ date1904 = false, bladen = [] }) {
       // onleesbare datum of buiten het boekjaar: op de 1e van de maand van het tabblad (besluit Carst 30 dec., 2)
       if (!b.datum || Number(b.datum.slice(0, 4)) !== jaar) {
         b.datum = `${jaar}-${String(g.maand).padStart(2, '0')}-01`;
-        g.meldingen.push(melding(b.rij, `${M}, rij ${b.rij}: de datum is niet te lezen of valt buiten ${jaar}. Opgeslagen op 1 ${MAANDNAMEN[g.maand - 1]} ${jaar}; pas de datum aan in Boekingen.`, 'info'));
+        g.meldingen.push(melding(b.rij, `${M}, rij ${b.rij}: de datum is niet te lezen of valt buiten ${jaar}. Opgeslagen op 1 ${MAANDNAMEN[g.maand - 1]} ${jaar}; pas de datum aan in Boekingen.`, 'info', { datum_aangepast: true }));
       } else if (Number(b.datum.slice(5, 7)) !== g.maand) {
         g.meldingen.push(melding(b.rij, `${M}, rij ${b.rij}: de datum valt in ${MAANDNAMEN[Number(b.datum.slice(5, 7)) - 1]}. De boeking komt daar te staan.`, 'info'));
       }
@@ -265,8 +269,7 @@ export function controleerWerkmap({ date1904 = false, bladen = [] }) {
   const maanden = gelezen.map((g) => {
     const M = maandTekst(g.maand);
     const extra = [];
-    if (g.eind_excel_cent === null) extra.push(melding(10, `${M}: cel C10 (eindsaldo) heeft geen opgeslagen waarde. Open het bestand in Excel en sla het opnieuw op.`, 'info'));
-    if (g.boekingen.some((b) => b.rekening === 'kas')) extra.push(melding(10, `${M}: er staan kasboekingen in (kolom F/G). Je Excel telt die niet mee in het eindsaldo; de app telt ze nu nog wel mee.`, 'info'));
+    if (g.eind_excel_cent === null) extra.push(melding(10, `${M}: cel C10 (eindsaldo) heeft geen opgeslagen waarde. Open het bestand in Excel en sla het opnieuw op.`, 'c10'));
     // btw-controle (punt 5, ter info): som I en J van de app tegen de opgeslagen waarden in de somrij
     if (g.i_excel_cent !== null && g.j_excel_cent !== null) {
       const i = naarCent121(g.boekingen.reduce((s, b) => s + I_121(b), 0));
@@ -282,8 +285,12 @@ export function controleerWerkmap({ date1904 = false, bladen = [] }) {
   });
   const overgeslagen = maanden.reduce((s, m) => s + m.meldingen.filter((x) => x.soort === 'niet-opgeslagen').length, 0);
   const btw_codes = [0, 1, 2].map((c) => op.filter((b) => b.btw_code === c).length);
+  // kasboekingen: één zin boven "Per maand" (ronde 3), niet meer per maand
+  const kas = op.some((b) => b.rekening === 'kas');
+  // boekingen met een aangepaste datum, per maand van het tabblad (voor de status na importeren)
+  const datum_aangepast = maanden.map((m) => ({ maand: m.maand, aantal: m.meldingen.filter((x) => x.datum_aangepast).length })).filter((x) => x.aantal);
   return {
     soort: 'ok', jaar, iban: jan.iban, beginsaldo_cent: jan.begin_cent,
-    boekingen: op.map(({ rij, ...b }) => b), maanden, aantal: op.length, overgeslagen, klopt: maanden.every((m) => m.klopt), btw_codes,
+    boekingen: op.map(({ rij, ...b }) => b), maanden, aantal: op.length, overgeslagen, klopt: maanden.every((m) => m.klopt), btw_codes, kas, datum_aangepast,
   };
 }

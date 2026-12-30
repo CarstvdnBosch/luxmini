@@ -184,15 +184,18 @@ test.describe('voorvertoning en importeren', () => {
     // "Het bestand wordt gelezen." blijft niet staan, ook niet bij een snel antwoord
     await page.waitForTimeout(100);
     await expect(page.locator('#overzicht-status')).toHaveText('');
-    await expect(p.locator('.controle-klopt')).toHaveText('✓Alles klopt: 23 boekingen in 12 maanden. Het eindsaldo van elke maand is gelijk aan dat in je Excel.');
+    await expect(p.locator('.controle-klopt')).toHaveText('✓Alles klopt: 23 boekingen in 12 maanden. Het eindsaldo van elke maand is gelijk aan dat in je Excel. Bij 2 maanden staat een opmerking; lees ze voordat je importeert.');
+    // kasboekingen: één zin boven "Per maand", geen melding per maand (ronde 3)
+    await expect(p.locator('.import-kas')).toHaveText('Je Excel rekent het eindsaldo zonder kas. Deze vergelijking doet dat ook; in Overzicht tellen kasboekingen nog mee tot bank en kas apart worden getoond.');
+    await expect(p.locator('.import-meldingen li', { hasText: /kas/i })).toHaveCount(0);
     await expect(p.locator('.controle-klopt .vink')).toHaveAttribute('aria-hidden', 'true');
     await expect(p.locator('dl.import-gegevens dt')).toHaveText(['Boekjaar', 'Rekeningnummer', 'Beginsaldo op 1 januari', 'Btw-codes', 'Wat er gebeurt']);
-    await expect(p.locator('dl.import-gegevens dd')).toHaveText(['2024', 'NL00 TEST 0000 0000 00', '€ 500,00', '0: 9 boekingen · 1: 7 boekingen · 2: 7 boekingen',
+    await expect(p.locator('dl.import-gegevens dd')).toHaveText(['2024', 'NL00 TEST 0000 0000 00', '€ 500,00', 'geen btw: 9 · af te dragen 21%: 7 · voorbelasting 21%: 7',
       'Boekjaar 2024 bestaat nog niet en wordt aangemaakt.']);
     // meldingen ter info staan bij hun maand, ook als alles klopt (ronde 2)
     const infos = MOBIEL.includes(info.project.name) ? p.locator('.import-kaarten .import-meldingen li') : p.locator('.import-tabel .import-meldingen li');
-    await expect(infos.filter({ hasText: 'Augustus, rij 17: in kolom D staat tekst in plaats van een bedrag; die tekst is niet overgenomen.' })).toHaveCount(1);
-    await expect(infos.filter({ hasText: 'September, rij 18: de datum is niet te lezen of valt buiten 2024. Opgeslagen op 1 september 2024; pas de datum aan in Boekingen.' })).toHaveCount(1);
+    await expect(infos.filter({ hasText: 'Ter info: Augustus, rij 17: in kolom D staat tekst in plaats van een bedrag; die tekst is niet overgenomen.' })).toHaveCount(1);
+    await expect(infos.filter({ hasText: 'Ter info: September, rij 18: de datum is niet te lezen of valt buiten 2024. Opgeslagen op 1 september 2024; pas de datum aan in Boekingen.' })).toHaveCount(1);
     await expect(p.getByRole('heading', { level: 3, name: 'Per maand' })).toBeVisible();
     if (MOBIEL.includes(info.project.name)) {
       await expect(p.locator('.import-tabel')).toBeHidden();
@@ -216,7 +219,7 @@ test.describe('voorvertoning en importeren', () => {
     await p.getByRole('button', { name: 'Importeer 23 boekingen in 2024' }).click();
     await expect(page).toHaveURL(/#overzicht\/2024$/);
     await expect(p.getByRole('heading', { level: 2, name: 'Overzicht' })).toBeFocused();
-    await expect(page.locator('#overzicht-status')).toHaveText('Boekjaar 2024 is geïmporteerd: 23 boekingen.');
+    await expect(page.locator('#overzicht-status')).toHaveText('Boekjaar 2024 is geïmporteerd: 23 boekingen. Pas in Boekingen de datum aan van 1 boeking: september.');
     await expect(p.getByRole('combobox', { name: 'Boekjaar' })).toHaveValue('2024');
     await expect(p.locator('.controle-klopt')).toHaveText(/Alles klopt in 2024\./);
     if (MOBIEL.includes(info.project.name)) expect(await inBeeld(p.locator('.controle-blok'), page), 'Controle direct in beeld (O48)').toBe(true);
@@ -271,7 +274,7 @@ test.describe('voorvertoning en importeren', () => {
     await vink.check();
     await expect(p.locator('.import-akkoord .fout')).toHaveCount(0);
     await knop.click();
-    await expect(page.locator('#overzicht-status')).toHaveText('Boekjaar 2024 is geïmporteerd: 22 boekingen. 1 rij is niet opgeslagen; zie de voorvertoning.');
+    await expect(page.locator('#overzicht-status')).toHaveText('Boekjaar 2024 is geïmporteerd: 22 boekingen. 1 rij is niet opgeslagen; zie de voorvertoning. Pas in Boekingen de datum aan van 1 boeking: september.');
     // de Controle in Overzicht meldt de verdeling van juni
     await expect(p.locator('.controle-fout')).toContainText('Juni 2024: bij 1 boeking telt de verdeling over de rubrieken niet op tot het bedrag.');
   });
@@ -298,7 +301,7 @@ test.describe('voorvertoning en importeren', () => {
     await knop.click();
     await page.getByRole('dialog').getByRole('button', { name: 'Vervangen' }).click();
     await expect(page).toHaveURL(new RegExp(`#overzicht/${J}$`));
-    await expect(page.locator('#overzicht-status')).toHaveText(`Boekjaar ${J} is geïmporteerd: 23 boekingen.`);
+    await expect(page.locator('#overzicht-status')).toHaveText(`Boekjaar ${J} is geïmporteerd: 23 boekingen. Pas in Boekingen de datum aan van 1 boeking: september.`);
     // het bestand verlaat de browser niet: één POST met JSON (de gelezen boekingen), geen xlsx (ronde 2)
     expect(verzoeken.map((v) => new URL(v.url).pathname)).toEqual(['/api/beheer/import']);
     expect(verzoeken[0].type).toMatch(/^application\/json/);

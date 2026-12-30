@@ -28,6 +28,15 @@ async function toestand(jaar) {
   return b.aantal_boekingen ? { soort: 'vervang', verwacht: `vervang-${b.aantal_boekingen}`, ...basis } : { soort: 'leeg', verwacht: 'leeg', ...basis };
 }
 
+/** "Pas in Boekingen de datum aan van 2 boekingen: maart en september." (ronde 3), of '' */
+function datumZin(lijst = []) {
+  const n = lijst.reduce((s, x) => s + x.aantal, 0);
+  if (!n) return '';
+  const namen = lijst.map((x) => maandNaam(x.maand));
+  const opsomming = namen.length > 1 ? `${namen.slice(0, -1).join(', ')} en ${namen.at(-1)}` : namen[0];
+  return ` Pas in Boekingen de datum aan van ${meervoud(n, 'boeking', 'boekingen')}: ${opsomming}.`;
+}
+
 /**
  * Tekent het importscherm.
  * toon(...inhoud) → false als je intussen naar een ander scherm ging; meld(tekst) = statusmelding van Overzicht;
@@ -80,11 +89,13 @@ export function toonImport({ toon, meld, wis, terugJaar, klaar }) {
         inhoud = null;
         if (uit.soort === 'bestand') return fout(uit.fout);
         if (uit.soort === 'indeling') { wis(); return indeling(uit.indeling); }
-        const boekjaar = await toestand(uit.jaar);
+        const [boekjaar, rub] = await Promise.all([toestand(uit.jaar), api('rubrieken')]);
         if (!boekjaar) return fout(MELDING.mislukt);
+        // de uitleg bij de btw-codes komt van de Worker, zoals in Boekingen (BTW_UITLEG)
+        const uitleg = Object.fromEntries(((rub.ok && rub.data.btw_codes) || []).map((b) => [b.code, b.uitleg]));
         wis();
         gelezen = uit;
-        voorvertoning({ ...uit, boekjaar });
+        voorvertoning({ ...uit, boekjaar, uitleg });
       } finally {
         bezig = false;
         knop.disabled = false;
@@ -117,6 +128,7 @@ export function toonImport({ toon, meld, wis, terugJaar, klaar }) {
     const jaar = d.jaar;
     const bj = d.boekjaar || {};
     const afwijkend = d.maanden.filter((m) => !m.klopt);
+    const metOpmerking = d.maanden.filter((m) => m.meldingen.length).length;
     const kop = h('h2', { class: 'paneel-kop import-scherm', tabindex: '-1', text: `Voorvertoning boekjaar ${jaar}` });
     const ander = h('a', { class: 'terug', href: '#import', text: '← Kies een ander bestand' });
     ander.addEventListener('click', (e) => { e.preventDefault(); stap1(true); });
@@ -124,7 +136,8 @@ export function toonImport({ toon, meld, wis, terugJaar, klaar }) {
     // Uitslag, zoals de Controle van S3
     const uitslag = d.klopt
       ? h('p', { class: 'controle-klopt' }, h('span', { class: 'vink', 'aria-hidden': 'true', text: '✓' }),
-        h('span', { text: `Alles klopt: ${meervoud(d.aantal, 'boeking', 'boekingen')} in 12 maanden. Het eindsaldo van elke maand is gelijk aan dat in je Excel.` }))
+        h('span', { text: `Alles klopt: ${meervoud(d.aantal, 'boeking', 'boekingen')} in 12 maanden. Het eindsaldo van elke maand is gelijk aan dat in je Excel.`
+          + (metOpmerking ? ` Bij ${meervoud(metOpmerking, 'maand', 'maanden')} staat een opmerking; lees ze voordat je importeert.` : '') }))
       : h('div', { class: 'melding controle-fout' },
         h('p', { text: `Niet alles klopt. In ${meervoud(afwijkend.length, 'maand', 'maanden')} wijkt iets af:` }),
         h('ul', { class: 'controle-punten import-maandlinks' }, afwijkend.map((m) => {
@@ -145,7 +158,7 @@ export function toonImport({ toon, meld, wis, terugJaar, klaar }) {
       h('dt', { text: 'Boekjaar' }), h('dd', { text: String(jaar) }),
       h('dt', { text: 'Rekeningnummer' }), h('dd', { text: toonIban(d.iban) }),
       h('dt', { text: 'Beginsaldo op 1 januari' }), h('dd', { text: toonBedrag(d.beginsaldo_cent) }),
-      h('dt', { text: 'Btw-codes' }), h('dd', { text: d.btw_codes.map((n, c) => `${c}: ${meervoud(n, 'boeking', 'boekingen')}`).join(' · ') }),
+      h('dt', { text: 'Btw-codes' }), h('dd', { text: d.btw_codes.map((n, c) => `${d.uitleg[c] || `btw-code ${c}`}: ${n}`).join(' · ') }),
       h('dt', { text: 'Wat er gebeurt' }), h('dd', { text: gebeurt }));
     // een bestaand jaar krijgt het beginsaldo uit de Excel: dat staat er dan ook (nooit stil iets veranderen)
     const anderBegin = (bj.soort === 'leeg' || bj.soort === 'vervang') && bj.beginsaldo_nu_cent !== d.beginsaldo_cent
@@ -229,7 +242,8 @@ export function toonImport({ toon, meld, wis, terugJaar, klaar }) {
           }
           const o = d.overgeslagen || 0;
           const tekst = `Boekjaar ${jaar} is geïmporteerd: ${meervoud(r.data.aantal, 'boeking', 'boekingen')}.`
-            + (o ? ` ${o === 1 ? '1 rij is' : `${o} rijen zijn`} niet opgeslagen; zie de voorvertoning.` : '');
+            + (o ? ` ${o === 1 ? '1 rij is' : `${o} rijen zijn`} niet opgeslagen; zie de voorvertoning.` : '')
+            + datumZin(d.datum_aangepast);
           gelezen = null;
           klaar(jaar, tekst);
         } finally { bezig = false; knop.disabled = false; }
@@ -237,8 +251,10 @@ export function toonImport({ toon, meld, wis, terugJaar, klaar }) {
     }
 
     const perMaandKop = h('h3', { class: 'groep-kop', id: 'imp-maanden-kop', text: 'Per maand' });
+    // kasboekingen: één zin boven "Per maand" (ronde 3)
+    const kasZin = d.kas ? h('p', { class: 'hulp import-kas', text: 'Je Excel rekent het eindsaldo zonder kas. Deze vergelijking doet dat ook; in Overzicht tellen kasboekingen nog mee tot bank en kas apart worden getoond.' }) : null;
     if (!toon(ander, kop, h('section', { class: 'import-uitslag', 'aria-label': 'Uitslag' }, uitslag), gegevens, anderBegin,
-      h('section', { class: 'import-maanden', 'aria-labelledby': 'imp-maanden-kop' }, perMaandKop, tabel, kaarten), apart)) return;
+      kasZin, h('section', { class: 'import-maanden', 'aria-labelledby': 'imp-maanden-kop' }, perMaandKop, tabel, kaarten), apart)) return;
     focusKop(kop);
   }
 

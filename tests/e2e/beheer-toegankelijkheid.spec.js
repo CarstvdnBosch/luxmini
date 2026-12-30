@@ -318,7 +318,7 @@ test.describe('importeren, rol schrijven', () => {
     await expect(page.locator('#paneel-overzicht .controle-klopt')).toBeVisible();
     await axe(page, 'voorvertoning alles klopt');
     await page.getByRole('button', { name: 'Importeer 23 boekingen in 2024' }).click();
-    await expect(page.locator('#overzicht-status')).toHaveText('Boekjaar 2024 is geïmporteerd: 23 boekingen.');
+    await expect(page.locator('#overzicht-status')).toHaveText('Boekjaar 2024 is geïmporteerd: 23 boekingen. Pas in Boekingen de datum aan van 1 boeking: september.');
     await axe(page, 'overzicht na importeren');
 
     await openOverzicht(page, '/beheer#import', 'schrijven');

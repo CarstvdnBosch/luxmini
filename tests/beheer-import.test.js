@@ -102,6 +102,8 @@ describe('import van de fixture', () => {
     assert.equal(uit.overgeslagen, 0);
     assert.equal(uit.klopt, true);
     assert.deepEqual(uit.btw_codes, VERWACHT.btw_codes);
+    assert.equal(uit.kas, VERWACHT.kas);
+    assert.deepEqual(uit.datum_aangepast, VERWACHT.datum_aangepast);
   });
 
   test('de omschrijving die met "=" begint blijft tekst', async () => {
@@ -207,8 +209,8 @@ describe('rijen en controle', () => {
     const uit = await leesImport(bouwXlsx(m));
     assert.equal(uit.soort, 'ok');
     assert.deepEqual(teksten(uit.maanden[3]), [
-      'April, rij 17: in kolom S staat tekst in plaats van een bedrag; die tekst is niet overgenomen.',
-      'April, rij 18: in kolom F staat tekst in plaats van een bedrag; die tekst is niet overgenomen.',
+      'Ter info: April, rij 17: in kolom S staat tekst in plaats van een bedrag; die tekst is niet overgenomen.',
+      'Ter info: April, rij 18: in kolom F staat tekst in plaats van een bedrag; die tekst is niet overgenomen.',
     ]);
     assert.ok(uit.maanden[3].meldingen.every((x) => x.opgeslagen));
     assert.equal(uit.aantal, 23);
@@ -220,10 +222,11 @@ describe('rijen en controle', () => {
     maand(m, 'Mrt').rijen[18].A = 'gisteren';
     maand(m, 'Mrt').rijen[19].A = { datum: '2023-03-29' };
     const uit = await leesImport(bouwXlsx(m));
-    assert.deepEqual(teksten(uit.maanden[2]).slice(1), [
-      'Maart, rij 18: de datum is niet te lezen of valt buiten 2024. Opgeslagen op 1 maart 2024; pas de datum aan in Boekingen.',
-      'Maart, rij 19: de datum is niet te lezen of valt buiten 2024. Opgeslagen op 1 maart 2024; pas de datum aan in Boekingen.',
+    assert.deepEqual(teksten(uit.maanden[2]), [
+      'Ter info: Maart, rij 18: de datum is niet te lezen of valt buiten 2024. Opgeslagen op 1 maart 2024; pas de datum aan in Boekingen.',
+      'Ter info: Maart, rij 19: de datum is niet te lezen of valt buiten 2024. Opgeslagen op 1 maart 2024; pas de datum aan in Boekingen.',
     ]);
+    assert.deepEqual(uit.datum_aangepast, [{ maand: 3, aantal: 2 }, { maand: 9, aantal: 1 }]);
     assert.deepEqual(uit.boekingen.filter((b) => b.datum === '2024-03-01').length, 3);
     assert.equal(uit.aantal, 23);
     assert.equal(uit.maanden[2].klopt, true, 'het saldo blijft gelijk aan de Excel');
@@ -241,8 +244,10 @@ describe('rijen en controle', () => {
       'Juni, rij 17: de verdeling over de rubrieken telt niet op tot het bedrag. Wordt wel opgeslagen; de Controle in Overzicht meldt hem daarna.',
       'Juni, rij 18: in kolom M staat een bedrag, maar de boeking is een uitgave. Dat bedrag telt niet mee in de verdeling.',
     ]);
-    assert.equal(teksten(uit.maanden[8])[0], 'September, rij 17: de datum valt in oktober. De boeking komt daar te staan.');
-    assert.deepEqual(teksten(uit.maanden[10]).slice(1), [
+    assert.equal(teksten(uit.maanden[8])[0], 'Ter info: September, rij 17: de datum valt in oktober. De boeking komt daar te staan.');
+    assert.deepEqual(teksten(uit.maanden[10]), [
+      // de overgeslagen rij had voorbelasting, dus ook de btw-som wijkt af van de Excel
+      'Ter info: November: de btw in je Excel (kolom I/J) wijkt af van wat de app berekent.',
       'November, rij 17: meer dan één bedrag in de kolommen D tot en met G. Deze rij wordt niet opgeslagen.',
       'November, rij 18: de btw-code in kolom H is geen 0, 1 of 2. Deze rij wordt niet opgeslagen.',
     ]);
@@ -255,6 +260,27 @@ describe('rijen en controle', () => {
     assert.equal(uit.maanden[8].klopt, false);
     assert.notEqual(uit.maanden[8].eind_berekend_cent, uit.maanden[8].eind_excel_cent);
     assert.deepEqual(uit.boekingen.find((b) => b.omschrijving === 'Verzonnen verzekering').verdeling, [{ rubriekcode: 4000, bedrag_cent: 1500 }]);
+  });
+
+  test('een rubriekbedrag boven € 1.000.000,00 wordt vooraf gemeld en de rij niet opgeslagen (de Worker weigert dan niet de hele import)', async () => {
+    const m = fixtureModel();
+    maand(m, 'Mei').rijen[17].L = 1000000.01;
+    const uit = await leesImport(bouwXlsx(m));
+    assert.deepEqual(teksten(uit.maanden[4]), ['Mei, rij 17: het bedrag in kolom L is hoger dan het maximum van € 1.000.000,00. Deze rij wordt niet opgeslagen.']);
+    assert.equal(uit.aantal, 22);
+    assert.equal(uit.overgeslagen, 1);
+    const codes = [510, 1300, 1400, 1500, 4000, 4100, 4200, 4300, 4400, 4500, 4600, 4700, 4800];
+    const { controleerImport } = await import('../src/beheer/import-api.js');
+    assert.equal(controleerImport({ jaar: uit.jaar, iban: uit.iban, beginsaldo_cent: uit.beginsaldo_cent, boekingen: uit.boekingen }, codes).fout, undefined);
+  });
+
+  test('kasboekingen: één zin boven "Per maand" (vlag kas), geen melding per maand', async () => {
+    const uit = await leesImport(FIXTURE);
+    assert.equal(uit.kas, true);
+    assert.ok(uit.maanden.every((m) => m.meldingen.every((x) => !/kas/i.test(x.tekst))));
+    const m = fixtureModel();
+    for (const mnd of m.maanden) for (const r of Object.values(mnd.rijen)) { if (r.F) { r.D = r.F; delete r.F; } if (r.G) { r.E = r.G; delete r.G; } }
+    assert.equal((await leesImport(bouwXlsx(m))).kas, false);
   });
 
   test('een C10 zonder opgeslagen waarde wijkt af en wordt genoemd', async () => {
@@ -271,8 +297,8 @@ describe('rijen en controle', () => {
     maand(m, 'Jan').j = 5.2; // de Excel telt verkeerd (bijv. een formule naar de verkeerde rij)
     maand(m, 'Apr').i = 9.4;
     const uit = await leesImport(bouwXlsx(m));
-    assert.deepEqual(teksten(uit.maanden[0]), ['Januari: de btw in je Excel (kolom I/J) wijkt af van wat de app berekent.']);
-    assert.deepEqual(teksten(uit.maanden[3]), ['April: de btw in je Excel (kolom I/J) wijkt af van wat de app berekent.']);
+    assert.deepEqual(teksten(uit.maanden[0]), ['Ter info: Januari: de btw in je Excel (kolom I/J) wijkt af van wat de app berekent.']);
+    assert.deepEqual(teksten(uit.maanden[3]), ['Ter info: April: de btw in je Excel (kolom I/J) wijkt af van wat de app berekent.']);
     assert.equal(uit.maanden[0].klopt, true);
     assert.equal(uit.klopt, true);
   });

@@ -510,23 +510,18 @@
     7
   ],
   "meldingen": {
-    "2": [
-      "Februari: er staan kasboekingen in (kolom F/G). Je Excel telt die niet mee in het eindsaldo; de app telt ze nu nog wel mee."
-    ],
-    "3": [
-      "Maart: er staan kasboekingen in (kolom F/G). Je Excel telt die niet mee in het eindsaldo; de app telt ze nu nog wel mee."
-    ],
     "8": [
-      "Augustus, rij 17: in kolom D staat tekst in plaats van een bedrag; die tekst is niet overgenomen."
+      "Ter info: Augustus, rij 17: in kolom D staat tekst in plaats van een bedrag; die tekst is niet overgenomen."
     ],
     "9": [
-      "September, rij 18: de datum is niet te lezen of valt buiten 2024. Opgeslagen op 1 september 2024; pas de datum aan in Boekingen."
-    ],
-    "11": [
-      "November: er staan kasboekingen in (kolom F/G). Je Excel telt die niet mee in het eindsaldo; de app telt ze nu nog wel mee."
-    ],
-    "12": [
-      "December: er staan kasboekingen in (kolom F/G). Je Excel telt die niet mee in het eindsaldo; de app telt ze nu nog wel mee."
+      "Ter info: September, rij 18: de datum is niet te lezen of valt buiten 2024. Opgeslagen op 1 september 2024; pas de datum aan in Boekingen."
     ]
-  }
+  },
+  "kas": true,
+  "datum_aangepast": [
+    {
+      "maand": 9,
+      "aantal": 1
+    }
+  ]
 }

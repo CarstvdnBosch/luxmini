@@ -509,6 +509,7 @@ dl.gegevens.import-gegevens { margin: 0 0 24px; max-width: 720px; }
 .import-maanden + .import-bevestig { border-top: 0; padding-top: 0; margin-top: 24px; }
 .controle-fout > p.import-uitleg { margin: 12px 0 0; font-weight: 400; }
 .import-onderaan { margin: 24px 0 0; }
+.import-kas { max-width: 720px; margin: 0 0 12px; }
 .import-bevestig > .melding { margin: 0 0 16px; }
 .import-akkoord { margin: 0 0 8px; }
 .import-akkoord .fout { margin: 0 0 8px; }
