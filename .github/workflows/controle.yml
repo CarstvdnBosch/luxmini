@@ -60,7 +60,7 @@ jobs:
   kwaliteit:
     name: "Gate 4 · Kwaliteit"
     runs-on: ubuntu-latest
-    timeout-minutes: 45  # browserinstallatie max. 18 min (2 × 8) + tests + Lighthouse met mogelijke TBT-herkansing
+    timeout-minutes: 60  # browserinstallatie max. 18 min (2 × 8) + tests (beheer groeit: ca. 37 min op 29 dec.) + Lighthouse met mogelijke TBT-herkansing; 45 → 60 met akkoord Carst (30 dec. 2026, brief 2026-12-30-gate4-tijd)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
