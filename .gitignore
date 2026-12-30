@@ -15,3 +15,8 @@ test-results/
 # Enige uitzondering (S5, R2/R3): de VERZONNEN fixture van de import (scripts/maak-fixture.mjs). Het lege sjabloon vervalt (29 dec.).
 *.xlsx
 !tests/fixtures/administratie-voorbeeld.xlsx
+
+# Klanten (brief 2026-12-30-beheer-klanten, K2): nooit een CSV met contacten committen.
+# Enige uitzondering: de VERZONNEN fixture van de klantenimport.
+*.csv
+!tests/fixtures/wix-contacten-voorbeeld.csv

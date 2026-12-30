@@ -261,6 +261,19 @@ export function maakTestOpslag({ leeg = false, zonderInstellingen = false, afwij
     },
     async klant(id) { const k = klanten.get(Number(id)); return k ? kloon(k) : null; },
     async nieuweKlant(k, wie) { return nieuweKlantNu(k, wie); },
+    // zoals de D1-batch (K2 criterium 7): in één stap, een e-mailadres dat er al is (hoofdletters tellen niet) wordt overgeslagen
+    async importeerKlanten(lijst, wie) {
+      const adressen = new Set([...klanten.values()].map((k) => (k.email || '').toLowerCase()).filter(Boolean));
+      let aangemaakt = 0;
+      for (const k of lijst) {
+        const e = (k.email || '').toLowerCase();
+        if (e && adressen.has(e)) continue;
+        if (e) adressen.add(e);
+        nieuweKlantNu(k, wie);
+        aangemaakt++;
+      }
+      return { aangemaakt, overgeslagen: lijst.length - aangemaakt };
+    },
     // zoals maakD1Opslag: alleen met de juiste versie (K1 criterium 4), in één stap
     async wijzigKlant(id, k, versie, wie) {
       const oud = klanten.get(Number(id));

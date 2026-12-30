@@ -270,6 +270,26 @@ export function maakD1Opslag(db) {
         .bind(...KLANT.map((v) => k[v] ?? ''), wie).run();
       return Number(r.meta.last_row_id);
     },
+    /**
+     * Import uit de Wix-CSV (brief 2026-12-30-beheer-klanten, K2 criterium 7): alle klanten in één D1-batch (één transactie,
+     * alles of niets). Een klant met e-mail komt er alleen in als er nog geen klant met dat adres is (hoofdletters tellen niet):
+     * de NOT EXISTS staat in dezelfde INSERT, dus ook twee imports tegelijk of een dubbel adres in dezelfde import maken geen
+     * dubbelen. Geeft { aangemaakt, overgeslagen }.
+     */
+    async importeerKlanten(lijst, wie) {
+      const kolommen = `${KLANT.join(', ')}, aangemaakt_door`;
+      const vraagtekens = KLANT.map(() => '?').join(', ');
+      const stmts = lijst.map((k) => {
+        const waarden = [...KLANT.map((v) => k[v] ?? ''), wie];
+        return k.email
+          ? db.prepare(`INSERT INTO klanten (${kolommen}) SELECT ${vraagtekens}, ?
+                        WHERE NOT EXISTS (SELECT 1 FROM klanten WHERE email <> '' AND lower(email) = lower(?))`).bind(...waarden, k.email)
+          : db.prepare(`INSERT INTO klanten (${kolommen}) VALUES (${vraagtekens}, ?)`).bind(...waarden);
+      });
+      const uit = stmts.length ? await db.batch(stmts) : [];
+      const aangemaakt = uit.reduce((s, r) => s + Number((r && r.meta && r.meta.changes) || 0), 0);
+      return { aangemaakt, overgeslagen: lijst.length - aangemaakt };
+    },
     /** Alleen met de juiste versie (brief 2026-12-30-beheer-klanten, K1 criterium 4). 'ok' | 'niet-gevonden' | 'versie' */
     async wijzigKlant(id, k, versie, wie) {
       const r = await db.prepare(`UPDATE klanten SET ${KLANT.map((v) => `${v} = ?`).join(', ')}, gewijzigd_door = ?, gewijzigd_op = ?, versie = versie + 1 WHERE id = ? AND versie = ?`)

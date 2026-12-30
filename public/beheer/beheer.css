@@ -578,3 +578,47 @@ dl.gegevens.export-gegevens { margin: 0 0 12px; }
 .klant-gegevens dl.gegevens { margin-top: 0; }
 .klant-facturen, .klant-verwijderen { max-width: 720px; }
 .verwijder-uitleg { margin: 0; max-width: 60ch; }
+
+/* =====================================================================
+   Contacten importeren uit Wix (brief 2026-12-30-beheer-klanten, K2; Ontwerprichting K2 punt 1–7, K-O11–K-O17)
+   Patroon S5: hergebruikt .import-letop, .import-form, .import-indeling, .import-carst, .import-meldingen en .import-onderaan,
+   plus .kaart, .vinkje, .status.concept, .vast, .melding en .fout; alleen wat hieronder staat is eigen (klant-import-*).
+   ===================================================================== */
+/* Stap 1: let op, bestandsveld en hoofdknop zonder scrollen op 390 × 664 (K-O11) */
+.facturen > .paneel-kop.klant-import-kop { margin-bottom: 12px; }
+.import-letop.klant-import-letop { margin-bottom: 12px; }
+.klant-import-form .acties { margin-top: 12px; }
+.klant-import-samen { margin: 0 0 12px; max-width: 720px; }
+.klant-import-kies { margin: 0 0 12px; }
+.klant-import-lijst { list-style: none; margin: 0; padding: 0; max-width: 720px; }
+.klant-import-kaart { overflow-wrap: anywhere; scroll-margin-top: 16px; scroll-margin-bottom: calc(var(--balk-h, 76px) + 16px); }
+.klant-import-kaart:focus-visible { outline: 2px solid var(--inkt); outline-offset: 2px; }
+.klant-import-kaart .vinkje { margin: 0; }
+.klant-import-kaart .vinkje label { min-width: 0; }
+.klant-import-kaart input[type="checkbox"] { scroll-margin-top: 16px; scroll-margin-bottom: calc(var(--balk-h, 76px) + 16px); }
+/* Staat uit: leeg vakje + gestippeld label; Niet te kiezen: geen vakje, grijsblauw vlak en een lijn links (K-O13, niet alleen kleur) */
+.klant-import-reden { margin: 4px 0 8px; }
+.klant-import-reden .status { font-size: 16px; white-space: normal; }
+.klant-import-kaart.niet-kiesbaar { background: var(--grijsblauw); border-color: var(--grijsblauw); }
+.klant-import-naam { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-size: 16px; }
+.klant-import-streep { display: inline-flex; justify-content: center; width: 22px; flex: none; font-weight: 700; }
+.klant-import-niet { margin: 4px 0 8px; padding-left: 10px; border-left: 3px solid var(--terracotta); font-weight: 600; font-size: 16px; }
+.klant-import-regels { list-style: none; margin: 0; padding: 0 0 0 32px; display: grid; gap: 2px; }
+.klant-import-kaart .import-meldingen { margin-left: 32px; }
+.klant-import-kaart > .fout { margin-left: 32px; }
+.klant-import-kaart.klant-import-fout { border: 2px solid var(--inkt); }
+.facturen > .melding.klant-import-fouten { margin: 0 0 16px; max-width: 720px; }
+.klant-import-fouten > p { margin: 0; }
+.klant-import-fouten > p:first-child { font-weight: 600; }
+.klant-import-foutlinks { margin: 4px 0 8px; padding-left: 20px; }
+.klant-import-onder { margin: 8px 0 0; }
+.klant-import-niets { margin: 16px 0 0; max-width: 60ch; }
+/* Vaste balk: telling en Opslaan altijd in beeld (K-O14) */
+.klant-import-balktekst { margin-right: auto; min-width: 0; }
+.klant-import-tel { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.klant-import-balkfout { margin: 2px 0 0; }
+@media (max-width: 760px) {
+  .klant-import-regels, .klant-import-kaart .import-meldingen, .klant-import-kaart > .fout { margin-left: 0; padding-left: 0; }
+  .klant-import-kaart .import-meldingen { padding-left: 20px; }
+  .klant-import-kaart > .fout { padding-left: 10px; }
+}

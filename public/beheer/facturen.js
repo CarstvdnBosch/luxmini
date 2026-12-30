@@ -5,6 +5,7 @@
 import { naarCenten, toonBedrag, bedragVeld, berekenTotalen, toonDatum, plusDagen, geldigeDatum, toonIban } from './reken.js';
 import { klantVelden, klantUitVelden } from './klantformulier.js';
 import { toonKlanten, toonKlant } from './klanten.js';
+import { toonKlantenImport } from './klanten-import.js';
 
 const app = document.getElementById('facturen-app');
 const statusRegel = document.getElementById('factuur-status');
@@ -173,6 +174,7 @@ function adres() {
   // Klanten (brief 2026-12-30-beheer-klanten, K1): subschermen van de tab Facturen
   if (naam === 'klanten') return { scherm: 'klanten' };
   if (naam === 'klant/nieuw') return { scherm: 'klant-nieuw' };
+  if (naam === 'klanten/import') return { scherm: 'klanten-import' }; // K2: contacten importeren uit Wix
   const mk = /^klant\/([0-9]{1,12})$/.exec(naam);
   if (mk) return { scherm: 'klant', id: Number(mk[1]) };
   if (/^(klanten|klant)(\/|$)/.test(naam)) return { scherm: 'klanten', vervang: true };
@@ -194,6 +196,7 @@ async function route() {
   else if (a.scherm === 'instellingen') kop = await toonInstellingen(versie);
   else if (a.scherm === 'nieuw') kop = magSchrijven ? await toonBewerken(versie, null) : (location.replace('#facturen'), null);
   else if (a.scherm === 'klanten') kop = a.vervang ? (location.replace('#klanten'), null) : await toonKlanten(klantHulp(), versie);
+  else if (a.scherm === 'klanten-import') kop = magSchrijven ? toonKlantenImport(klantHulp(), versie) : (location.replace('#klanten'), null);
   else if (a.scherm === 'klant-nieuw') kop = magSchrijven ? await toonKlant(klantHulp(), versie, null) : (location.replace('#klanten'), null);
   else if (a.scherm === 'klant') kop = await toonKlant(klantHulp(), versie, a.id);
   else kop = await toonFactuur(versie, a.id);

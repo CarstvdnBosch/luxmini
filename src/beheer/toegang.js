@@ -119,6 +119,19 @@ export function rolVoor(email, rollenTekst) {
 }
 
 /**
+ * Alle e-mailadressen uit BEHEER_ROLLEN (schrijven en lezen), in kleine letters, zonder dubbelen. Voor de "eigen adressen"
+ * van de klantenimport (brief 2026-12-30-beheer-klanten, K2, V5); zo staat er geen persoonlijk adres in de code.
+ * Ongeldige lijst: [].
+ */
+export function adressenUitRollen(rollenTekst) {
+  let rollen;
+  try { rollen = typeof rollenTekst === 'string' ? JSON.parse(rollenTekst) : rollenTekst; } catch { return []; }
+  if (!rollen || typeof rollen !== 'object') return [];
+  const alle = [...(Array.isArray(rollen.schrijven) ? rollen.schrijven : []), ...(Array.isArray(rollen.lezen) ? rollen.lezen : [])];
+  return [...new Set(alle.filter((a) => typeof a === 'string' && a.includes('@')).map((a) => a.trim().toLowerCase()))];
+}
+
+/**
  * De echte identiteit voor de Worker: JWT van Access + rol uit het secret.
  * Geeft { email, rol } of null (dan 403).
  */
