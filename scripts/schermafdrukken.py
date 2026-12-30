@@ -35,7 +35,7 @@ Importeren (S5, O49; alleen rol schrijven, met de VERZONNEN fixture en kopieën 
 nieuw jaar 2024), "-afwijkingen-" (rijmeldingen en vinkje, lopend jaar), "-vervangen-" (de dialoog open), "-afgesloten-" (jaar
 ervoor), "-indeling-" (afwijkende indeling) en "-resultaat-" (Overzicht na importeren); daarnaast "beheer-overzicht-lezen" zonder
 importknop. Alle importschermen ook op 360 px.
-Exporteren (S6, O57; beide rollen, klok op 15 mei van het lopende jaar): "beheer-export-jaar-<rol>" (heel jaar, standaard),
+Export (tab heette Exporteren; S6, O57; beide rollen, klok op 15 mei van het lopende jaar): "beheer-export-jaar-<rol>" (heel jaar, standaard),
 "-kwartaal-" (2e kwartaal, loopt nog), "-afgesloten-" (jaar ervoor, met de O16-regel), "-leeg-" (jaar erna, geen boekingen),
 "-bezig-" (het ophalen bij de download wordt tegengehouden: "Bezig met maken…") en "-fout-" (het ophalen mislukt: de melding).
 Ook op 360 px.
@@ -43,8 +43,13 @@ Klanten (brief 2026-12-30-beheer-klanten, K1): voor beide rollen "beheer-klanten
 (testopslag "leeg"), "beheer-klanten-zoek-geen-<rol>" (zoeken zonder treffers) en "beheer-klant-<variant>-<rol>" met de varianten
 geen-factuur (Jansen), concept (de Vries), definitief (Smit) en verzendadres (apart verzendadres, zonder factuur); voor rol
 schrijven "beheer-klant-nieuw-schrijven", "beheer-klant-fout-schrijven" (nieuwe klant met fouten), "beheer-klant-gewijzigd-409-schrijven"
-en "beheer-klant-verwijderen-schrijven" (bevestiging open). "beheer-facturen-<rol>" toont de link Klanten. De schermen met een * in
+en "beheer-klant-verwijderen-schrijven" (bevestiging open). "beheer-facturen-<rol>" toont de vijf tabs (sinds 30 dec. is Klanten een eigen tab). De schermen met een * in
 de brief (lijst, facturen, klantvarianten, nieuw, verwijderen) ook op 390 × 664 (code "k").
+Contacten importeren uit Wix (K2; alleen rol schrijven, met de VERZONNEN fixture tests/fixtures/wix-contacten-voorbeeld.csv):
+"beheer-klanten-import-schrijven" (stap 1), "beheer-klanten-import-voorvertoning-schrijven" (boven, midden en onder: de afdrukken
+lopen de hele pagina af), "beheer-klanten-import-geen-wix-schrijven", "beheer-klanten-import-fout-schrijven" (422, de fout bij het
+contact) en "beheer-klanten-na-import-schrijven" (de lijst met "6 klanten toegevoegd."). Stap 1, de voorvertoning en na import
+ook op 390 × 664.
 """
 import sys, pathlib, threading, functools, subprocess, socket, time, datetime
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -74,7 +79,7 @@ for _rol in ("schrijven", "lezen"):
     BEHEER[f"beheer-boekingen-maandlink-{_rol}"] = (_rol, "beheer#overzicht", "afwijkend", "maandlink")
     # btw per kwartaal (S4): klok op 15 mei, zodat er een lopend en een nog niet begonnen kwartaal is
     BEHEER[f"beheer-overzicht-btw-{_rol}"] = (_rol, "beheer#overzicht", None, "klok-mei")
-# klanten (brief 2026-12-30-beheer-klanten, K1): subschermen van Facturen
+# klanten (brief 2026-12-30-beheer-klanten, K1): eigen tab Klanten (besluit Carst 30 dec.)
 KLANT_VARIANTEN = {"geen-factuur": 1, "concept": 4, "definitief": 3, "verzendadres": 7}
 for _rol in ("schrijven", "lezen"):
     BEHEER[f"beheer-klanten-{_rol}"] = (_rol, "beheer#klanten")
@@ -89,6 +94,11 @@ BEHEER["beheer-klant-verwijderen-schrijven"] = ("schrijven", "beheer#klant/1", N
 # deze schermen ook op 390 × 664 (code "k"; de * in de brief)
 OOK_664 = {f"beheer-{n}-{r}" for n in ("facturen", "klanten", *(f"klant-{v}" for v in KLANT_VARIANTEN)) for r in ("schrijven", "lezen")}
 OOK_664 |= {"beheer-klant-nieuw-schrijven", "beheer-klant-verwijderen-schrijven"}
+# contacten importeren uit Wix (K2): alleen rol schrijven
+for _stap in ("import", "import-voorvertoning", "import-geen-wix", "import-fout", "na-import"):
+    BEHEER[f"beheer-klanten-{_stap}-schrijven"] = ("schrijven", "beheer#klanten/import", None, f"wix-{_stap}")
+OOK_664 |= {"beheer-klanten-import-schrijven", "beheer-klanten-import-voorvertoning-schrijven", "beheer-klanten-na-import-schrijven"}
+WIX_FIXTURE = PROJECT / "tests" / "fixtures" / "wix-contacten-voorbeeld.csv"
 # alleen rol schrijven (rol lezen heeft geen nieuw boekjaar en geen afsluiten/heropenen): (rol, pad, testopslag, actie)
 BEHEER["beheer-boekjaar-nieuw-schrijven"] = ("schrijven", "beheer#boekjaar/nieuw")
 BEHEER["beheer-boekjaar-eerste-schrijven"] = ("schrijven", "beheer#boekjaar/nieuw", "leeg")
@@ -197,6 +207,22 @@ def beheer_actie(page, actie):
     elif actie == "klant-verwijderen":
         page.get_by_role("button", name="Klant verwijderen").click()
         page.get_by_role("dialog").wait_for()
+    # contacten importeren uit Wix (K2), met de VERZONNEN fixture
+    elif actie.startswith("wix-") and actie != "wix-import":
+        tekst = WIX_FIXTURE.read_text(encoding="utf-8")
+        if actie == "wix-import-geen-wix":
+            tekst, naam = "Naam,Email\nProef,proef@voorbeeld.test\n", "ander.csv"
+        else:
+            naam = "contacten.csv"
+        if actie == "wix-import-fout":
+            tekst = tekst.replace("komma@voorbeeld.test", "kapot adres@voorbeeld.test")
+        page.get_by_label("Wix-export (.csv)").set_input_files({"name": naam, "mimeType": "text/csv", "buffer": tekst.encode("utf-8")})
+        page.get_by_role("button", name="Bekijk de voorvertoning").click()
+        page.locator("#klanten-app h2:focus").wait_for()
+        if actie in ("wix-import-fout", "wix-na-import"):
+            page.get_by_role("button", name="Opslaan", exact=True).click()
+            page.locator("#klanten-app > .melding[role=alert]:focus" if actie == "wix-import-fout" else "#klant-status:not(:empty)").wait_for()
+        page.evaluate("window.scrollTo(0, 0)")
 
 def export_actie(page, stand):
     """S6 (O57): zet Exporteren in de stand voor de ontwerpgate."""

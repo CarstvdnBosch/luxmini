@@ -11,6 +11,8 @@
 // afgesloten jaar, afwijkende indeling, Overzicht na importeren, en Overzicht leeg met de importlink; onderaan.
 // Exporteren (S6): heel jaar, kwartaal (loopt nog), afgesloten jaar, leeg jaar, bezig, fout, na de download en zonder boekjaar
 // (klok op 15 mei), met rol schrijven en lezen; onderaan.
+// Klanten (K1) en contacten importeren uit Wix (K2, brief 2026-12-30-beheer-klanten): onderaan.
+import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, wachtOpRust } from './hulp.js';
 import { bouwXlsx, fixtureModel, FIXTURE, metJaar, metAfwijkingen, metAndereIndeling, bestand } from './import-hulp.js';
@@ -21,7 +23,7 @@ const samenvatting = (v) => v.map((o) => `${o.id}: ${o.help}\n` + o.nodes.slice(
 for (const rol of ['schrijven', 'lezen']) {
   test.describe(`beheer, rol ${rol}`, () => {
     test.use({ extraHTTPHeaders: { 'x-testrol': rol } });
-    for (const tab of ['Facturen', 'Boekingen', 'Overzicht', 'Exporteren']) {
+    for (const tab of ['Facturen', 'Klanten', 'Boekingen', 'Overzicht', 'Export']) {
       test(`toegankelijkheid beheer, tab ${tab} (${rol})`, async ({ page }) => {
         await page.goto('/beheer');
         await wachtOpRust(page);
@@ -404,7 +406,7 @@ async function openKlanten(page, pad, rol, extra = {}) {
   await page.goto('about:blank');
   await page.goto(pad);
   await wachtOpRust(page);
-  await expect(page.locator('#paneel-facturen h2')).toBeVisible();
+  await expect(page.locator('[role=tabpanel]:not([hidden]) h2').first()).toBeVisible();
   return sessie;
 }
 for (const rol of ['schrijven', 'lezen']) {
@@ -420,7 +422,7 @@ for (const rol of ['schrijven', 'lezen']) {
       await openKlanten(page, '/beheer#klanten', rol, { 'x-testopslag': 'geen' });
       await axe(page, `klanten zonder opslag ${rol}`);
       await openKlanten(page, '/beheer#facturen', rol);
-      await axe(page, `factuurlijst met link Klanten ${rol}`);
+      await axe(page, `factuurlijst met vijf tabs ${rol}`);
       for (const id of [1, 4, 2, 7, 8]) {
         await openKlanten(page, `/beheer#klant/${id}`, rol);
         await axe(page, `klant ${id} ${rol}`);
@@ -441,7 +443,7 @@ test.describe('klanten, rol schrijven: invullen', () => {
     await page.getByLabel('Verzendadres is anders').check();
     await axe(page, 'nieuwe klant met verzendadres');
     await page.getByRole('button', { name: 'Klant opslaan' }).click();
-    await expect(page.locator('#factuur-status')).toHaveText('Klant opgeslagen.');
+    await expect(page.locator('#klant-status')).toHaveText('Klant opgeslagen.');
     await axe(page, 'klant opgeslagen');
     const sessie = await openKlanten(page, '/beheer#klant/1', 'schrijven');
     await page.request.put('/api/beheer/klanten/1', { headers: { Origin: new URL(page.url()).origin, 'x-testrol': 'schrijven', 'x-testsessie': sessie }, data: { naam: 'Testklant Jansen', versie: 1 } });
@@ -454,5 +456,38 @@ test.describe('klanten, rol schrijven: invullen', () => {
     await axe(page, 'bevestiging klant verwijderen');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+});
+
+// ---------- Contacten importeren uit Wix (brief 2026-12-30-beheer-klanten, K2 criterium 11, K-O17) ----------
+// Kiezen (ook met een bestandsfout), voorvertoning, "geen Wix-bestand", de fout per contact (422) en het resultaat; rol schrijven
+// (lezen krijgt dit scherm niet). De VERZONNEN fixture: tests/fixtures/wix-contacten-voorbeeld.csv.
+test.describe('klanten importeren uit Wix, rol schrijven', () => {
+  test('toegankelijkheid import: kiezen, fout, voorvertoning, geen Wix-bestand, fout per contact en resultaat', async ({ page }) => {
+    const tekst = readFileSync(new URL('../fixtures/wix-contacten-voorbeeld.csv', import.meta.url), 'utf8');
+    const csv = (t, name = 'contacten.csv') => ({ name, mimeType: 'text/csv', buffer: Buffer.from(t, 'utf8') });
+    const kies = async (b) => {
+      await page.getByLabel('Wix-export (.csv)').setInputFiles(b);
+      await page.getByRole('button', { name: 'Bekijk de voorvertoning' }).click();
+    };
+    await openKlanten(page, '/beheer#klanten/import', 'schrijven');
+    await axe(page, 'import kiezen');
+    await page.getByRole('button', { name: 'Bekijk de voorvertoning' }).click();
+    await expect(page.locator('.fout')).toBeVisible();
+    await axe(page, 'import kiezen met fout');
+    await kies(csv('Naam,Email\nProef,proef@voorbeeld.test\n', 'ander.csv'));
+    await expect(page.getByRole('heading', { level: 2, name: 'Dit lijkt geen contactenexport van Wix' })).toBeVisible();
+    await axe(page, 'import geen Wix-bestand');
+    await page.getByRole('button', { name: 'Kies een ander bestand' }).click();
+    await kies(csv(tekst.replace('komma@voorbeeld.test', 'kapot adres@voorbeeld.test')));
+    await expect(page.getByRole('heading', { level: 2, name: /^Voorvertoning/ })).toBeVisible();
+    await axe(page, 'import voorvertoning');
+    await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
+    await expect(page.locator('.klant-import-fout')).toHaveCount(1);
+    await axe(page, 'import fout per contact');
+    await page.locator('#ki-2').uncheck();
+    await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
+    await expect(page.locator('#klant-status')).toHaveText('5 klanten toegevoegd.');
+    await axe(page, 'klantenlijst na import');
   });
 });

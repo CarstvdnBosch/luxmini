@@ -48,7 +48,7 @@ main { display: block; max-width: var(--breed); margin: 0 auto; padding: 0 var(-
 .meekijken { margin: 16px 0 0; padding: 10px 14px; background: var(--grijsblauw); font-size: 16px; }
 .melding { margin: 16px 0 0; padding: 10px 14px; border: 2px solid var(--inkt); font-size: 16px; }
 
-/* ---------- Tabs: op elke breedte op één regel, min. 44 px (O4) ---------- */
+/* ---------- Tabs: vijf, op elke breedte op één regel, min. 44 px (O4; besluit Carst 30 dec.: tab Klanten) ---------- */
 .tabs { display: flex; margin-top: 16px; border-bottom: 1px solid var(--grijsblauw); }
 .tab {
   flex: 0 1 auto; min-height: 48px; padding: 10px 20px; margin: 0;
@@ -71,7 +71,10 @@ main { display: block; max-width: var(--breed); margin: 0 auto; padding: 0 var(-
   .kop-titel { order: 3; flex: 1 1 100%; font-size: 26px; }
   .kop-uit, .kop-naam:not([hidden]) + .kop-uit { order: 2; margin-left: auto; }
   .kop-naam { order: 4; flex: 1 1 100%; margin: 0; }
-  .tab { flex: 1 1 0; padding: 10px 2px; }
+  /* vijf tabs (besluit Carst 30 dec.): op 360 px passen ze niet binnen de zijmarges (ca. 313 px nodig, 301 px ruimte), dus
+     loopt de tabrij tot 760 px in de zijmarge (tot 8 px van de schermrand); de letters blijven 16 px, nooit afgekapt */
+  .tabs { margin-left: calc(var(--rand) * -1); margin-right: calc(var(--rand) * -1); padding: 0 8px; }
+  .tab { flex: 1 1 auto; padding: 10px 2px; }
 }
 
 /* =====================================================================
@@ -554,14 +557,9 @@ dl.gegevens.export-gegevens { margin: 0 0 12px; }
 
 /* =====================================================================
    Klanten (brief 2026-12-30-beheer-klanten, K1; Ontwerprichting K1, K-O1–K-O10, K-O17)
-   Subscherm onder Facturen (geen vijfde tab). Hergebruikt .balkje, .terug, .zoek, .lijst-kaarten, .lijst-tabel, .leeg-lijst,
+   Eigen tab Klanten (besluit Carst 30 dec.). Hergebruikt .balkje, .terug, .zoek, .lijst-kaarten, .lijst-tabel, .leeg-lijst,
    .factuur-form (velden), dl.gegevens, .apart, .melding en dialog.venster.
    ===================================================================== */
-/* Link "Klanten" op de factuurlijst: vanaf 761 px rechts van de kop (knop rechts), tot 760 px op een eigen regel */
-.balkje .naar-klanten { margin-right: auto; }
-@media (max-width: 760px) {
-  .balkje .naar-klanten { order: 3; flex: 1 1 100%; margin-right: 0; }
-}
 .klant-zoek { max-width: 480px; }
 .aantal-klanten { margin: 0 0 12px; }
 .klant-kaarten .l-klant, .klant-kaarten .l-meta { grid-column: 1 / -1; }
@@ -578,3 +576,57 @@ dl.gegevens.export-gegevens { margin: 0 0 12px; }
 .klant-gegevens dl.gegevens { margin-top: 0; }
 .klant-facturen, .klant-verwijderen { max-width: 720px; }
 .verwijder-uitleg { margin: 0; max-width: 60ch; }
+
+/* =====================================================================
+   Contacten importeren uit Wix (brief 2026-12-30-beheer-klanten, K2; Ontwerprichting K2 punt 1–7, K-O11–K-O17)
+   Patroon S5: hergebruikt .import-letop, .import-form, .import-indeling, .import-carst, .import-meldingen en .import-onderaan,
+   plus .kaart, .vinkje, .status.concept, .vast, .melding en .fout; alleen wat hieronder staat is eigen (klant-import-*).
+   ===================================================================== */
+/* Stap 1: let op, bestandsveld en hoofdknop zonder scrollen op 390 × 664 (K-O11) */
+.facturen > .paneel-kop.klant-import-kop { margin-bottom: 12px; }
+.import-letop.klant-import-letop { margin-bottom: 12px; }
+.klant-import-form .acties { margin-top: 12px; }
+.klant-import-samen { margin: 0 0 12px; max-width: 720px; }
+.klant-import-kies { margin: 0 0 12px; }
+.klant-import-kolom { max-width: 720px; } /* lijst, Annuleren en .vast in één kolom, zoals .boeking-form */
+.klant-import-lijst { list-style: none; margin: 0; padding: 0; }
+.klant-import-kaart { overflow-wrap: anywhere; scroll-margin-top: 16px; scroll-margin-bottom: calc(var(--balk-h, 76px) + 16px); }
+.klant-import-kaart:focus-visible { outline: 2px solid var(--inkt); outline-offset: 2px; }
+.klant-import-kaart .vinkje { margin: 0; }
+.klant-import-kaart .vinkje label { min-width: 0; }
+.klant-import-kaart input[type="checkbox"] { scroll-margin-top: 16px; scroll-margin-bottom: calc(var(--balk-h, 76px) + 16px); }
+/* Staat uit: leeg vakje + gestippeld label; Niet te kiezen: geen vakje, grijsblauw vlak en een lijn links (K-O13, niet alleen kleur) */
+.klant-import-reden { margin: 4px 0 8px 32px; } /* springt in met de tekst */
+.klant-import-reden .status { font-size: 16px; white-space: normal; }
+.klant-import-kaart.niet-kiesbaar { background: var(--grijsblauw); border-color: var(--grijsblauw); }
+.klant-import-naam { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-size: 16px; }
+.klant-import-streep { display: inline-flex; justify-content: center; width: 22px; flex: none; font-weight: 700; }
+.klant-import-niet { margin: 4px 0 8px; padding-left: 10px; border-left: 3px solid var(--terracotta); font-weight: 600; font-size: 16px; }
+.klant-import-regels { list-style: none; margin: 0; padding: 0 0 0 32px; display: grid; gap: 2px; }
+.klant-import-kaart .import-meldingen { margin-left: 32px; }
+.klant-import-kaart > .fout { margin-left: 32px; }
+.klant-import-kaart.klant-import-fout { border: 2px solid var(--inkt); }
+.facturen > .melding.klant-import-fouten { margin: 0 0 16px; max-width: 720px; }
+.klant-import-fouten > p { margin: 0; }
+.klant-import-fouten > p:first-child { font-weight: 600; }
+.klant-import-foutlinks { margin: 4px 0 8px; padding-left: 20px; }
+.klant-import-onder { margin: 8px 0 0; }
+.klant-import-niets { margin: 16px 0 0; max-width: 60ch; }
+/* Vaste balk: telling en Opslaan altijd in beeld (K-O14) */
+.klant-import-balktekst { margin-right: auto; min-width: 0; }
+.klant-import-tel { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.klant-import-balkfout { margin: 2px 0 0; }
+@media (max-width: 760px) {
+  /* stap 1 compact tot 760 px (K-O11): op 390 × 664 staat "Bekijk de voorvertoning" met ≥ 40 px marge boven de vouw;
+     tekst blijft 16 px, tikdoelen en velden ≥ 44/48 px */
+  .paneel:has(.klant-import-form) { padding-top: 12px; }
+  .facturen > .paneel-kop.klant-import-kop { margin-bottom: 4px; }
+  .import-letop.klant-import-letop { padding: 8px 12px; margin-bottom: 8px; }
+  .facturen .klant-import-form input[type="file"] { padding: 4px; } /* zoals de S5-import: 48 px hoog */
+  .klant-import-form .veld-blok { margin-bottom: 8px; }
+  .klant-import-form .acties { margin-top: 8px; }
+  .klant-import-reden { margin-left: 0; }
+  .klant-import-regels, .klant-import-kaart .import-meldingen, .klant-import-kaart > .fout { margin-left: 0; padding-left: 0; }
+  .klant-import-kaart .import-meldingen { padding-left: 20px; }
+  .klant-import-kaart > .fout { padding-left: 10px; }
+}

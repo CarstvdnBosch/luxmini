@@ -1,13 +1,15 @@
 // Beheer: routes voor /beheer (statische schermen) en /api/beheer/* (gegevens): facturen (facturen-api.js), boekingen
 // (boekingen-api.js, S2), boekjaren (boekjaar-api.js, S7: nieuw boekjaar, afsluiten en heropenen) en het maandoverzicht
-// (overzicht-api.js, S3: saldi per maand en controle), de import van een boekjaar uit de Excel (import-api.js, S5) en de
-// gegevens voor de export naar Excel (export-api.js, S6; het bestand zelf maakt de browser).
+// (overzicht-api.js, S3: saldi per maand en controle), de import van een boekjaar uit de Excel (import-api.js, S5), de
+// gegevens voor de export naar Excel (export-api.js, S6; het bestand zelf maakt de browser) en de import van contacten uit
+// Wix (klanten-import-api.js, brief 2026-12-30-beheer-klanten, K2).
 // Brief 2026-11-07-beheer-administratie, S1.
 //
 // De logica krijgt van buitenaf mee (R14):
 //   wieIsHet(request) → { email, rol } of null    (in src/worker.js: JWT van Cloudflare Access + BEHEER_ROLLEN)
 //   opslag            → object met de opslagfuncties, of null als er nog geen database is (dan 503)
 //   assets            → { fetch(request) } voor de statische bestanden in public/beheer/
+//   eigenAdressen     → () => [e-mailadressen]: ONTVANGER en BEHEER_ROLLEN (optioneel; K2, contacten importeren uit Wix)
 // Zo blijft deze code gelijk, waar hij ook draait.
 import { eigenOrigin } from './toegang.js';
 import { facturenRoute, printRoute } from './facturen-api.js';
@@ -16,6 +18,7 @@ import { boekjaarRoute } from './boekjaar-api.js';
 import { overzichtRoute } from './overzicht-api.js';
 import { importRoute } from './import-api.js';
 import { exportRoute } from './export-api.js';
+import { klantenImportRoute } from './klanten-import-api.js';
 
 export const BEVEILIGING = {
   'Cache-Control': 'no-store',
@@ -65,9 +68,9 @@ function logFout(code, pad) {
 /**
  * Handelt een verzoek op /beheer* of /api/beheer/* af.
  * @param {Request} request
- * @param {{ wieIsHet: (r: Request) => Promise<{email: string, rol: 'schrijven'|'lezen'}|null>, opslag: object|null, assets: { fetch: (r: Request) => Promise<Response> } }} deps
+ * @param {{ wieIsHet: (r: Request) => Promise<{email: string, rol: 'schrijven'|'lezen'}|null>, opslag: object|null, assets: { fetch: (r: Request) => Promise<Response> }, eigenAdressen?: () => string[] }} deps
  */
-export async function behandelBeheer(request, { wieIsHet, opslag, assets }) {
+export async function behandelBeheer(request, { wieIsHet, opslag, assets, eigenAdressen }) {
   const url = new URL(request.url);
   const pad = url.pathname.toLowerCase();
 
@@ -94,6 +97,9 @@ export async function behandelBeheer(request, { wieIsHet, opslag, assets }) {
       if (exportAntwoord) return exportAntwoord;
       const importAntwoord = await importRoute(request, route, { wie, opslag, json });
       if (importAntwoord) return importAntwoord;
+      // vóór de klantroutes van facturen-api.js, zodat "import" nooit als id van een klant wordt gelezen (K2 criterium 7)
+      const klantenImportAntwoord = await klantenImportRoute(request, route, { wie, opslag, json, eigenAdressen });
+      if (klantenImportAntwoord) return klantenImportAntwoord;
       const boekjaarAntwoord = await boekjaarRoute(request, route, { wie, opslag, json });
       if (boekjaarAntwoord) return boekjaarAntwoord;
       const boekingAntwoord = await boekingenRoute(request, route, { wie, opslag, json });

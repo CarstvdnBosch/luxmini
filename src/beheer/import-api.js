@@ -26,11 +26,11 @@ export const MELDING_IMPORT = {
   teGroot: 'Te veel gegevens in één keer. Er is niets opgeslagen.',
 };
 
-/** JSON-body van hooguit MAX_BODY bytes. */
-async function leesJson(request) {
+/** JSON-body van hooguit max bytes (standaard MAX_BODY; ook gebruikt door de klantenimport, K2). */
+export async function leesJson(request, max = MAX_BODY) {
   if (!/^application\/json\b/i.test(request.headers.get('Content-Type') || '')) return { status: 415, fout: MELDING_IMPORT.ongeldig };
   const lengte = Number(request.headers.get('Content-Length'));
-  if (Number.isFinite(lengte) && lengte > MAX_BODY) return { status: 413, fout: MELDING_IMPORT.teGroot };
+  if (Number.isFinite(lengte) && lengte > max) return { status: 413, fout: MELDING_IMPORT.teGroot };
   if (!request.body) return { status: 400, fout: MELDING_IMPORT.ongeldig };
   const lezer = request.body.getReader();
   const delen = [];
@@ -39,7 +39,7 @@ async function leesJson(request) {
     const { done, value } = await lezer.read();
     if (done) break;
     n += value.length;
-    if (n > MAX_BODY) { try { await lezer.cancel(); } catch { /* al gestopt */ } return { status: 413, fout: MELDING_IMPORT.teGroot }; }
+    if (n > max) { try { await lezer.cancel(); } catch { /* al gestopt */ } return { status: 413, fout: MELDING_IMPORT.teGroot }; }
     delen.push(value);
   }
   const bytes = new Uint8Array(n);

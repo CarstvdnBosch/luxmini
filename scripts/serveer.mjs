@@ -13,6 +13,8 @@
 //                         zonder-instellingen = btw-id, IBAN en tenaamstelling nog leeg; afwijkend = het lopende boekjaar klopt
 //                         niet (beginsaldo wijkt af, in maart een boeking waarvan de verdeling niet optelt; S3, O38). Zonder header: verzonnen testgegevens
 //                         (scripts/beheer-testopslag.mjs: negen klanten (K1), ingevulde testinstellingen, één concept, twee definitieve facturen).
+//   eigen adressen (K2):  ontvanger@ en de adressen van de testrollen (schrijver@ en meekijker@voorbeeld.test), zoals ONTVANGER en
+//                         BEHEER_ROLLEN op Cloudflare.
 //   eigen opslag:         header  x-testsessie: <naam>   elke naam krijgt een eigen, verse opslag in het geheugen, zodat tests
 //                         die facturen maken elkaar niet storen (brief 2026-12-28-beheer-factuur, criterium 19).
 //
@@ -122,7 +124,8 @@ async function stuurTerug(res, antwoord, methode) {
 }
 async function beheerVerzoek(req, res) {
   const request = await alsRequest(req);
-  const antwoord = await behandelBeheer(request, { wieIsHet: nepIdentiteit, opslag: testOpslagVoor(request), assets: testAssets });
+  // eigen adressen (K2): in de testmodus de nep-ontvanger en de testrollen, zoals op Cloudflare ONTVANGER en BEHEER_ROLLEN
+  const antwoord = await behandelBeheer(request, { wieIsHet: nepIdentiteit, opslag: testOpslagVoor(request), assets: testAssets, eigenAdressen: () => ['ontvanger@voorbeeld.test', ...Object.values(TESTGEBRUIKERS)] });
   await stuurTerug(res, antwoord, request.method);
 }
 

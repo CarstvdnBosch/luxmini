@@ -1,5 +1,6 @@
 // LUX mini — beheer: klanten (brief 2026-12-30-beheer-klanten, K1; Ontwerprichting K1, K-O1–K-O10, K-O17).
-// Subschermen van de tab Facturen (de tab blijft actief): #klanten (lijst), #klant/nieuw en #klant/<id>.
+// Schermen van de tab Klanten (eigen tab sinds besluit Carst 30 dec.; de adressen regelt facturen.js): #klanten (lijst), #klant/nieuw en #klant/<id>; de import uit Wix
+// (#klanten/import, K2) staat in klanten-import.js en is vanaf de lijst te bereiken.
 // facturen.js regelt de adressen en geeft zijn hulp mee (k): h, veld, toonFouten, bevestig, api, meld, scherm …,
 // zodat er één manier is om velden, meldingen en bevestigingen te maken. Het klantformulier is dezelfde component als
 // in het factuurscherm (klantformulier.js). Alle tekst van gebruikers gaat via textContent in beeld; voor rol lezen worden
@@ -46,15 +47,16 @@ let zoekTekst = '';
 export async function toonKlanten(k, versie) {
   const { h } = k;
   const r = await k.api('klanten');
-  if (!r.ok) return geenKlanten(k, versie, r, k.terugLink());
+  if (!r.ok) return geenKlanten(k, versie, r, null);
   const klanten = (r.data.klanten || []).slice().sort(opNaam);
   const kop = h('h2', { class: 'paneel-kop', id: 'klanten-kop', tabindex: '-1', text: 'Klanten' });
   const balk = h('div', { class: 'balkje' }, kop, k.magSchrijven ? h('a', { class: 'knop knop-hoofd', href: '#klant/nieuw', text: '+ Nieuwe klant' }) : null);
 
   if (!klanten.length) {
-    k.scherm(versie, k.terugLink(), balk,
+    k.scherm(versie, balk,
       h('div', { class: 'leeg-lijst' }, h('p', { text: 'Nog geen klanten.' }),
-        k.magSchrijven ? h('a', { class: 'knop', href: '#klant/nieuw', text: '+ Nieuwe klant' }) : null));
+        k.magSchrijven ? h('a', { class: 'knop', href: '#klant/nieuw', text: '+ Nieuwe klant' }) : null,
+        k.magSchrijven ? h('a', { class: 'knop', href: '#klanten/import', text: 'Contacten importeren uit Wix' }) : null));
     return kop;
   }
 
@@ -95,11 +97,13 @@ export async function toonKlanten(k, versie) {
   }
   zoek.addEventListener('input', () => { zoekTekst = zoek.value; teken(); });
   teken();
-  k.scherm(versie, k.terugLink(), balk,
+  k.scherm(versie, balk,
     h('div', { class: 'zoek veld-blok klant-zoek' },
       h('label', { class: 'veld', for: 'klant-zoek', text: 'Zoek een klant' }),
       h('p', { class: 'hulp', id: 'klant-zoek-hulp', text: 'Op naam, e-mail, plaats, postcode of telefoon.' }), zoek),
-    aantal, resultaat);
+    aantal, resultaat,
+    // K2 (K-O11): de import onderaan de lijst, alleen voor rol schrijven
+    k.magSchrijven ? h('p', { class: 'onderlink' }, h('a', { class: 'terug', href: '#klanten/import', text: 'Contacten importeren uit Wix' })) : null);
   return kop;
 }
 

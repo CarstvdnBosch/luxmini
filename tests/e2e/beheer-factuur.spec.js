@@ -37,17 +37,26 @@ async function meet(page) {
 // ---------- O1: tabs en adressen ----------
 test.describe('facturen: tabs en adressen (O1)', () => {
   for (const breedte of [360, 390, 768, 1440]) {
-    test(`vier tabs op één regel, Facturen standaard (${breedte} px)`, async ({ page }, info) => {
+    test(`vijf tabs op één regel, Facturen standaard (${breedte} px)`, async ({ page }, info) => {
       test.skip(info.project.name !== 'desktop', 'breedte wordt hier zelf gezet');
       await page.setViewportSize({ width: breedte, height: 800 });
       await open(page);
       const tabs = page.getByRole('tab');
-      await expect(tabs).toHaveText(['Facturen', 'Boekingen', 'Overzicht', 'Exporteren']);
+      await expect(tabs).toHaveText(['Facturen', 'Klanten', 'Boekingen', 'Overzicht', 'Export']);
       await expect(page.getByRole('tab', { name: 'Facturen' })).toHaveAttribute('aria-selected', 'true');
-      const vakken = await tabs.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), h: r.height, right: r.right, afgekapt: e.scrollWidth > e.clientWidth }; }));
-      expect(new Set(vakken.map((v) => v.top)).size, 'één regel').toBe(1);
-      for (const v of vakken) { expect(v.h).toBeGreaterThanOrEqual(44); expect(v.right).toBeLessThanOrEqual(breedte); expect(v.afgekapt, 'tekst niet afgekapt').toBe(false); }
-      expect(await geenHorizontaalScrollen(page)).toBe(true);
+      // vijf tabs (besluit Carst 30 dec.): met elke tab actief (vet is breder) op één regel, ≥ 44 × 44, 16 px, niet afgekapt
+      for (const actief of ['Facturen', 'Klanten', 'Boekingen', 'Overzicht', 'Export', 'Facturen']) {
+        await page.getByRole('tab', { name: actief }).click();
+        await expect(page.getByRole('tab', { name: actief })).toHaveAttribute('aria-selected', 'true');
+        const vakken = await tabs.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), h: r.height, w: r.width, left: r.left, right: r.right, px: parseFloat(getComputedStyle(e).fontSize), afgekapt: e.scrollWidth > e.clientWidth }; }));
+        expect(new Set(vakken.map((v) => v.top)).size, `één regel (${actief} actief)`).toBe(1);
+        for (const v of vakken) {
+          expect(v.h).toBeGreaterThanOrEqual(44); expect(v.w).toBeGreaterThanOrEqual(44);
+          expect(v.left).toBeGreaterThanOrEqual(0); expect(v.right).toBeLessThanOrEqual(breedte);
+          expect(v.px, 'tekst 16 px').toBeGreaterThanOrEqual(16); expect(v.afgekapt, 'tekst niet afgekapt').toBe(false);
+        }
+        expect(await geenHorizontaalScrollen(page)).toBe(true);
+      }
     });
   }
 
@@ -618,7 +627,7 @@ test.describe('facturen: statusmelding en volgorde (ontwerpgate ronde 2)', () =>
     await open(page, '/beheer#factuur/nieuw');
     await page.getByRole('button', { name: 'Opslaan' }).click();
     const fout = await page.locator('.factuur-form > .melding').boundingBox();
-    const kop = await page.locator('.facturen > .paneel-kop').boundingBox();
+    const kop = await page.locator('#facturen-app > .paneel-kop').boundingBox();
     expect(fout.y - (kop.y + kop.height)).toBeGreaterThanOrEqual(12);
   });
 });

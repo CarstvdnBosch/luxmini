@@ -12,7 +12,7 @@ import { EmailMessage } from 'cloudflare:email';
 import { bouwMail } from './formulier.js';
 import { verwerkContact, maakSiteverify } from './contact.js';
 import { behandelBeheer, isBeheerPad } from './beheer/api.js';
-import { identiteitUitAccess } from './beheer/toegang.js';
+import { identiteitUitAccess, adressenUitRollen } from './beheer/toegang.js';
 import { maakD1Opslag } from './beheer/opslag.js';
 
 export default {
@@ -38,6 +38,8 @@ export default {
         wieIsHet: (r) => identiteitUitAccess(r, env),
         opslag: env.BEHEER_DB ? maakD1Opslag(env.BEHEER_DB) : null,
         assets: env.ASSETS,
+        // K2: eigen adressen staan standaard uit bij de klantenimport (mailadres van LUX mini + de adressen uit BEHEER_ROLLEN)
+        eigenAdressen: () => [env.ONTVANGER, ...adressenUitRollen(env.BEHEER_ROLLEN)],
       });
     }
 

@@ -34,9 +34,10 @@
 
     <div class="tabs" role="tablist" aria-label="Onderdelen van de administratie">
       <button class="tab" type="button" role="tab" id="tab-facturen" aria-controls="paneel-facturen" aria-selected="true">Facturen</button>
+      <button class="tab" type="button" role="tab" id="tab-klanten" aria-controls="paneel-klanten" aria-selected="false" tabindex="-1">Klanten</button>
       <button class="tab" type="button" role="tab" id="tab-boekingen" aria-controls="paneel-boekingen" aria-selected="false" tabindex="-1">Boekingen</button>
       <button class="tab" type="button" role="tab" id="tab-overzicht" aria-controls="paneel-overzicht" aria-selected="false" tabindex="-1">Overzicht</button>
-      <button class="tab" type="button" role="tab" id="tab-exporteren" aria-controls="paneel-exporteren" aria-selected="false" tabindex="-1">Exporteren</button>
+      <button class="tab" type="button" role="tab" id="tab-exporteren" aria-controls="paneel-exporteren" aria-selected="false" tabindex="-1">Export</button>
     </div>
 
     <section class="paneel" role="tabpanel" id="paneel-facturen" aria-labelledby="tab-facturen" tabindex="0">
@@ -44,6 +45,13 @@
         <h2 class="paneel-kop">Facturen</h2>
         <p>De facturen worden geladen…</p>
       </div>
+    </section>
+    <section class="paneel" role="tabpanel" id="paneel-klanten" aria-labelledby="tab-klanten" tabindex="0" hidden>
+      <div id="klanten-app" class="facturen klanten">
+        <h2 class="paneel-kop">Klanten</h2>
+        <p>De klanten worden geladen…</p>
+      </div>
+      <p class="status-melding" id="klant-status" role="status" aria-live="polite"></p>
     </section>
     <section class="paneel" role="tabpanel" id="paneel-boekingen" aria-labelledby="tab-boekingen" tabindex="0" hidden>
       <div id="boekingen-app" class="boekingen">
@@ -61,7 +69,7 @@
     </section>
     <section class="paneel" role="tabpanel" id="paneel-exporteren" aria-labelledby="tab-exporteren" tabindex="0" hidden>
       <div id="export-app" class="boekingen exporteren">
-        <h2 class="paneel-kop">Exporteren</h2>
+        <h2 class="paneel-kop">Export</h2>
         <p>De export wordt geladen…</p>
       </div>
       <p class="status-melding" id="export-status" role="status" aria-live="polite"></p>
