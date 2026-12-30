@@ -338,7 +338,7 @@ export function werkmapBestanden({ jaar, iban = '', beginsaldo_cent = 0, boeking
     // Documenteigenschappen zonder naam of e-mail van wie exporteert (O55)
     ['docProps/core.xml', `${kop}<cp:coreProperties xmlns:cp="${NS}/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">`
       + `<dc:title>Administratie LUX mini ${jaar}${kw ? ` · ${RANG[kw - 1]} kwartaal` : ''}</dc:title><dcterms:created xsi:type="dcterms:W3CDTF">${tijd}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${tijd}</dcterms:modified></cp:coreProperties>`],
-    ['docProps/app.xml', `${kop}<Properties xmlns="${NS}/officeDocument/2006/extended-properties"><Application>Microsoft Excel</Application></Properties>`],
+    ['docProps/app.xml', `${kop}<Properties xmlns="${NS}/officeDocument/2006/extended-properties"><Application>LUX mini beheer</Application></Properties>`],
     ['xl/workbook.xml', `${kop}<workbook xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${NS}/officeDocument/2006/relationships"><workbookPr/>`
       + `<bookViews><workbookView activeTab="${actief}"/></bookViews><sheets>`
       + bladen.map((x, i) => `<sheet name="${esc(x.naam)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')

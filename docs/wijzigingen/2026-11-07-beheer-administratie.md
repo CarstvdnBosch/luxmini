@@ -347,7 +347,7 @@ Verdeling: S5 = Ontwerprichting S5 punt 1–5 en O42–O49 (+ O2, O7, O13, O15, 
 
 ### Ontwerprichting S6 · herzien naar de echte Excel (website-ontwerper, 30 dec.; vervangt punt 4–6 en O53–O55 hierboven)
 
-**Hulpregel punt 1 wordt:** "Download de administratie als Excel voor de accountant, met dezelfde tabbladen als je Excel: een tabblad per maand, OB Aangifte en Q1–Q4 Belastingdienst. De Q-tabbladen zijn eenvoudiger: alleen de bedragen, zonder het formulier en de afbeeldingen." Met kasboekingen in de periode een tweede `.hulp`: "Net als je Excel rekent het eindsaldo in het bestand alleen de bank. In Overzicht tellen kasboekingen nog mee tot bank en kas apart worden getoond." Punt 2 en 3 blijven.
+**Hulpregel punt 1 wordt:** "Download de administratie als Excel voor de accountant, met dezelfde tabbladen als je Excel: een tabblad per maand, OB Aangifte en Q1–Q4 Belastingdienst. De Q-tabbladen zijn eenvoudiger: alleen de bedragen, zonder het formulier en de afbeeldingen." Met kasboekingen in de periode een tweede `.hulp`: "Net als je Excel rekent het eindsaldo in het bestand alleen de bank. In Overzicht tellen kasboekingen nog mee tot bank en kas apart worden getoond." Punt 2 en 3 blijven; op ≤ 760 px staan de knop en de samenvatting direct onder de periode en de hulpregels onder het formulier (ontwerpgate 30 dec.).
 
 **4. Maandtabbladen** (indeling van de echte Excel, V15 bevestigd 30 dec.)
 - Tabbladen: `Jan` … `Dec`, `OB Aangifte`, `Q1 Belastingdienst` … `Q4 Belastingdienst`. Een kwartaalexport heeft alleen de Q-tab van dat kwartaal. Geen tabkleuren, samengevoegde cellen, bladbeveiliging, voorwaardelijke opmaak of afbeeldingen.
@@ -567,8 +567,8 @@ Latere stories (S3–S7) krijgen bij de start elk een eigen tabel Verloop ondera
 | Controleren | website-controleur | Ronde 2: AKKOORD — Worker controleert de import-JSON volledig, lezer in de browser lineair en begrensd, echte Excel gelezen (104 boekingen), geen echte gegevens in de repo; npm test 377/377, beheer-e2e 484 groen |
 | Ontwerpgate | website-ontwerper | Ronde 2: ONTWERP AKKOORD — kan-beterpunten van ronde 1 verwerkt, O42–O49 en mobiel gehaald; tekstpunten P1–P3 daarna verwerkt in ronde 3 |
 | Bouwen | website-bouwer | Ronde 3 (30 dec.), zonder migratie: tekstpunten van de ontwerper (teksten van de hoofdsessie, ook in Ontwerprichting S5 punt 3 en 5): "Alles klopt" noemt het aantal maanden met een opmerking; de status na importeren noemt de boekingen met een aangepaste datum en hun maanden; kasboekingen één zin boven "Per maand" in plaats van per maand; btw-codes met de uitleg van Boekingen (uit `GET /api/beheer/rubrieken`, BTW_UITLEG); meldingen die alleen informatie geven beginnen met "Ter info: ". Kan-beter van de controleur: een rubriekbedrag boven € 1.000.000,00 wordt in de browser gemeld met maand en rij en die rij niet opgeslagen, zodat de Worker niet de hele import weigert. Echte Excel (buiten de repo, alleen tellingen): 104 boekingen, 12 van 12 eindsaldi gelijk aan C10, 10 van 12 maanden "Klopt" (de 2 met een verdelingsmelding niet), 1 rij niet opgeslagen, 4 meldingen ter info, Worker-validatie ok. Lokaal groen: `npm test` (379), `beheer-import.spec` (62), de axe-stappen van de import met een lege axe. |
-| Controleren | website-controleur | |
-| Ontwerpgate | website-ontwerper | |
+| Controleren | website-controleur | AKKOORD — npm test 406/406 met LibreOffice verplicht; beheer-e2e groen (1 wankele overzichttoets, niet van S6); maand en kwartaal nagerekend; round-trip en herberekening ook met de echte Excel gelijk; geen formule-injectie of echte gegevens; niets versoepeld. Open: criterium 8/O56 en V16 (Carst/accountant) |
+| Ontwerpgate | website-ontwerper | ONTWERP AKKOORD — Exporteren duidelijk op alle breedtes en voor beide rollen; knop boven de hulpregels op ≤ 760 px akkoord voor O50; xlsx herkenbaar en leesbaar, geen ##### |
 | Preview bekeken | Carst | |
 | Live gezet (merge) | Carst | |
 
