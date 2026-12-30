@@ -422,7 +422,9 @@ for (const [naam, maak, skip] of OPSLAGEN) {
       assert.equal(nu.titel, '');
       assert.equal(nu.regels.length, 1);
       // kopie blijft vast, ook als de klant later verandert
-      await vraag(opslag, `/api/beheer/klanten/${k}`, { methode: 'PUT', body: { naam: 'Andere naam', straat: 'Ander 9', postcode: '9999 ZZ', plaats: 'Elders' } });
+      // sinds K1 (brief 2026-12-30-beheer-klanten) moet de versie mee; de wijziging moet echt slagen
+      const gewijzigd = await jsonVan(await vraag(opslag, `/api/beheer/klanten/${k}`, { methode: 'PUT', body: { naam: 'Andere naam', straat: 'Ander 9', postcode: '9999 ZZ', plaats: 'Elders', versie: (await opslag.klant(k)).versie } }));
+      assert.equal(gewijzigd.status, 200, JSON.stringify(gewijzigd.data));
       const print = await (await vraag(opslag, `/beheer/print/${c.id}`)).text();
       assert.match(print, /Testklant Nummer/);
       assert.doesNotMatch(print, /Andere naam/);
@@ -517,7 +519,9 @@ for (const [naam, maak, skip] of OPSLAGEN) {
       r = await zet(body([{ omschrijving: 'Box', aantal: '1', prijs: '-20', tarief: 21 }]));
       assert.equal(r.status, 200, JSON.stringify(r.data));
       // de klantgegevens wijzigen verandert de creditfactuur niet: hij krijgt de kopie van het origineel
-      await vraag(opslag, `/api/beheer/klanten/${k}`, { methode: 'PUT', body: { naam: 'Nieuwe naam', straat: 'Ander 9', postcode: '9999 ZZ', plaats: 'Elders' } });
+      // sinds K1 moet de versie mee; de wijziging moet echt slagen
+      const gewijzigd = await jsonVan(await vraag(opslag, `/api/beheer/klanten/${k}`, { methode: 'PUT', body: { naam: 'Nieuwe naam', straat: 'Ander 9', postcode: '9999 ZZ', plaats: 'Elders', versie: (await opslag.klant(k)).versie } }));
+      assert.equal(gewijzigd.status, 200, JSON.stringify(gewijzigd.data));
       assert.equal(r.data.factuur.klant.naam, 'Testklant Nummer');
       const d = await jsonVan(await vraag(opslag, `/api/beheer/facturen/${credit.id}/definitief`, { methode: 'POST', body: { versie: r.data.factuur.versie } }));
       assert.equal(d.status, 200, JSON.stringify(d.data));

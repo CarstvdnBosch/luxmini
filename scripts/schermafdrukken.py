@@ -39,6 +39,12 @@ Exporteren (S6, O57; beide rollen, klok op 15 mei van het lopende jaar): "beheer
 "-kwartaal-" (2e kwartaal, loopt nog), "-afgesloten-" (jaar ervoor, met de O16-regel), "-leeg-" (jaar erna, geen boekingen),
 "-bezig-" (het ophalen bij de download wordt tegengehouden: "Bezig met maken…") en "-fout-" (het ophalen mislukt: de melding).
 Ook op 360 px.
+Klanten (brief 2026-12-30-beheer-klanten, K1): voor beide rollen "beheer-klanten-<rol>" (lijst), "beheer-klanten-leeg-<rol>"
+(testopslag "leeg"), "beheer-klanten-zoek-geen-<rol>" (zoeken zonder treffers) en "beheer-klant-<variant>-<rol>" met de varianten
+geen-factuur (Jansen), concept (de Vries), definitief (Smit) en verzendadres (apart verzendadres, zonder factuur); voor rol
+schrijven "beheer-klant-nieuw-schrijven", "beheer-klant-fout-schrijven" (nieuwe klant met fouten), "beheer-klant-gewijzigd-409-schrijven"
+en "beheer-klant-verwijderen-schrijven" (bevestiging open). "beheer-facturen-<rol>" toont de link Klanten. De schermen met een * in
+de brief (lijst, facturen, klantvarianten, nieuw, verwijderen) ook op 390 × 664 (code "k").
 """
 import sys, pathlib, threading, functools, subprocess, socket, time, datetime
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -68,6 +74,21 @@ for _rol in ("schrijven", "lezen"):
     BEHEER[f"beheer-boekingen-maandlink-{_rol}"] = (_rol, "beheer#overzicht", "afwijkend", "maandlink")
     # btw per kwartaal (S4): klok op 15 mei, zodat er een lopend en een nog niet begonnen kwartaal is
     BEHEER[f"beheer-overzicht-btw-{_rol}"] = (_rol, "beheer#overzicht", None, "klok-mei")
+# klanten (brief 2026-12-30-beheer-klanten, K1): subschermen van Facturen
+KLANT_VARIANTEN = {"geen-factuur": 1, "concept": 4, "definitief": 3, "verzendadres": 7}
+for _rol in ("schrijven", "lezen"):
+    BEHEER[f"beheer-klanten-{_rol}"] = (_rol, "beheer#klanten")
+    BEHEER[f"beheer-klanten-leeg-{_rol}"] = (_rol, "beheer#klanten", "leeg")
+    BEHEER[f"beheer-klanten-zoek-geen-{_rol}"] = (_rol, "beheer#klanten", None, "klant-zoek-geen")
+    for _v, _id in KLANT_VARIANTEN.items():
+        BEHEER[f"beheer-klant-{_v}-{_rol}"] = (_rol, f"beheer#klant/{_id}")
+BEHEER["beheer-klant-nieuw-schrijven"] = ("schrijven", "beheer#klant/nieuw")
+BEHEER["beheer-klant-fout-schrijven"] = ("schrijven", "beheer#klant/nieuw", None, "klant-fout")
+BEHEER["beheer-klant-gewijzigd-409-schrijven"] = ("schrijven", "beheer#klant/1", None, "klant-409")
+BEHEER["beheer-klant-verwijderen-schrijven"] = ("schrijven", "beheer#klant/1", None, "klant-verwijderen")
+# deze schermen ook op 390 × 664 (code "k"; de * in de brief)
+OOK_664 = {f"beheer-{n}-{r}" for n in ("facturen", "klanten", *(f"klant-{v}" for v in KLANT_VARIANTEN)) for r in ("schrijven", "lezen")}
+OOK_664 |= {"beheer-klant-nieuw-schrijven", "beheer-klant-verwijderen-schrijven"}
 # alleen rol schrijven (rol lezen heeft geen nieuw boekjaar en geen afsluiten/heropenen): (rol, pad, testopslag, actie)
 BEHEER["beheer-boekjaar-nieuw-schrijven"] = ("schrijven", "beheer#boekjaar/nieuw")
 BEHEER["beheer-boekjaar-eerste-schrijven"] = ("schrijven", "beheer#boekjaar/nieuw", "leeg")
@@ -158,6 +179,24 @@ def beheer_actie(page, actie):
         import_actie(page, actie[len("import-"):])
     elif actie.startswith("export-"):
         export_actie(page, actie[len("export-"):])
+    # klanten (K1)
+    elif actie == "klant-zoek-geen":
+        page.get_by_role("searchbox", name="Zoek een klant").fill("Niemandsland")
+        page.locator(".lijst-uitkomst", has_text="Geen klanten gevonden").wait_for()
+    elif actie == "klant-fout":
+        page.get_by_label("E-mail (optioneel)").fill("fout@@voorbeeld.test")
+        page.get_by_role("button", name="Klant opslaan").click()
+        page.locator(".fout").first.wait_for()
+    elif actie == "klant-409":
+        # iemand anders wijzigt de klant intussen (zelfde testopslag), daarna opslaan met de oude versie
+        page.evaluate("""fetch('/api/beheer/klanten/1', { method: 'PUT', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ naam: 'Testklant Jansen', plaats: 'Andere Plaats', versie: 1 }) })""")
+        page.get_by_label("Plaats", exact=True).fill("Mijn Plaats")
+        page.get_by_role("button", name="Opslaan", exact=True).click()
+        page.get_by_role("button", name="Nieuwste gegevens laden").wait_for()
+    elif actie == "klant-verwijderen":
+        page.get_by_role("button", name="Klant verwijderen").click()
+        page.get_by_role("dialog").wait_for()
 
 def export_actie(page, stand):
     """S6 (O57): zet Exporteren in de stand voor de ontwerpgate."""
@@ -176,7 +215,7 @@ def export_actie(page, stand):
 PAGINAS = sys.argv[1:] or ["index.html", "werkwijze.html", "kraamcadeauboxen.html", "prematuurkleding.html", "babynest.html", "inspiratie.html", "inspiratie-kleding.html", "inspiratie-knuffels-en-babynest.html", "inspiratie-siliconen-en-hangers.html", "inspiratie-kraamcadeauboxen.html", "contact.html", *BEHEER.keys()]
 OVERLAP = 100  # px: hoogte van de vaste balk plus marge
 # touch = has_touch + is_mobile: dan gelden (hover: none) en (pointer: coarse), zoals op een echte telefoon of tablet
-SCHERMEN = {"d": (1440, 900, False), "t": (768, 1024, True), "m": (390, 844, True), "s": (360, 800, True)}
+SCHERMEN = {"d": (1440, 900, False), "t": (768, 1024, True), "m": (390, 844, True), "s": (360, 800, True), "k": (390, 664, True)}
 
 class Stil(SimpleHTTPRequestHandler):
     def log_message(self, *a):
@@ -209,6 +248,8 @@ def main():
             for pagina in PAGINAS:
                 if code == "s" and pagina not in OOK_360:
                     continue  # 360 px alleen voor de schermen van S7
+                if code == "k" and pagina not in OOK_664:
+                    continue  # 390 × 664 alleen voor de klantschermen met een * (K1)
                 page = ctx.new_page()
                 if pagina in BEHEER:
                     rol, pad, *rest = BEHEER[pagina]

@@ -3,6 +3,8 @@
 // Alle tekst van gebruikers gaat via textContent in beeld (nooit innerHTML). Knoppen om te maken of te wijzigen worden
 // voor rol lezen niet gemaakt (O2). Rekenen gebeurt met dezelfde code als de Worker (reken.js).
 import { naarCenten, toonBedrag, bedragVeld, berekenTotalen, toonDatum, plusDagen, geldigeDatum, toonIban } from './reken.js';
+import { klantVelden, klantUitVelden } from './klantformulier.js';
+import { toonKlanten, toonKlant } from './klanten.js';
 
 const app = document.getElementById('facturen-app');
 const statusRegel = document.getElementById('factuur-status');
@@ -168,6 +170,12 @@ function adres() {
   const m = /^factuur\/([0-9]{1,12})$/.exec(naam);
   if (m) return { scherm: 'factuur', id: Number(m[1]) };
   if (/^(facturen|factuur)(\/|$)/.test(naam)) return { scherm: 'lijst' };
+  // Klanten (brief 2026-12-30-beheer-klanten, K1): subschermen van de tab Facturen
+  if (naam === 'klanten') return { scherm: 'klanten' };
+  if (naam === 'klant/nieuw') return { scherm: 'klant-nieuw' };
+  const mk = /^klant\/([0-9]{1,12})$/.exec(naam);
+  if (mk) return { scherm: 'klant', id: Number(mk[1]) };
+  if (/^(klanten|klant)(\/|$)/.test(naam)) return { scherm: 'klanten', vervang: true };
   return null; // een andere tab
 }
 
@@ -185,6 +193,9 @@ async function route() {
   if (a.scherm === 'lijst') kop = await toonLijst(versie);
   else if (a.scherm === 'instellingen') kop = await toonInstellingen(versie);
   else if (a.scherm === 'nieuw') kop = magSchrijven ? await toonBewerken(versie, null) : (location.replace('#facturen'), null);
+  else if (a.scherm === 'klanten') kop = a.vervang ? (location.replace('#klanten'), null) : await toonKlanten(klantHulp(), versie);
+  else if (a.scherm === 'klant-nieuw') kop = magSchrijven ? await toonKlant(klantHulp(), versie, null) : (location.replace('#klanten'), null);
+  else if (a.scherm === 'klant') kop = await toonKlant(klantHulp(), versie, a.id);
   else kop = await toonFactuur(versie, a.id);
   if (focus && kop && versie === schermVersie) kop.focus();
 }
@@ -214,6 +225,12 @@ function geenOpslag(versie, r) {
 
 const terugLink = () => h('a', { class: 'terug', href: '#facturen', text: '← Facturen' });
 
+// Wat de klantschermen (klanten.js) van hier gebruiken: dezelfde hulp, velden, meldingen en hetzelfde scherm (K1).
+const klantHulp = () => ({
+  h, leeg, veld, toonFouten, bevestig, api, meld, scherm, statusLabel, toonBedrag, toonDatum, terugLink,
+  magSchrijven, huidig: () => schermVersie, opnieuw: route,
+});
+
 // ---------- Lijst (O3, O4) ----------
 let lijstFilter = 'alle';
 let lijstZoek = '';
@@ -223,7 +240,9 @@ async function toonLijst(versie) {
   if (!r.ok) return geenOpslag(versie, r);
   const facturen = r.data.facturen || [];
   const kop = h('h2', { class: 'paneel-kop', id: 'facturen-kop', tabindex: '-1', text: 'Facturen' });
-  const balk = h('div', { class: 'balkje' }, kop, magSchrijven ? h('a', { class: 'knop knop-hoofd', href: '#factuur/nieuw', text: '+ Nieuwe factuur' }) : null);
+  // link naar Klanten (brief 2026-12-30-beheer-klanten, Ontwerprichting: subscherm onder Facturen, geen vijfde tab)
+  const balk = h('div', { class: 'balkje' }, kop, h('a', { class: 'terug naar-klanten', href: '#klanten', text: 'Klanten' }),
+    magSchrijven ? h('a', { class: 'knop knop-hoofd', href: '#factuur/nieuw', text: '+ Nieuwe factuur' }) : null);
 
   if (!facturen.length) {
     scherm(versie, balk,
@@ -439,21 +458,6 @@ async function toonBewerken(versie, data) {
   // ----- Klant -----
   const klantVak = h('div', { class: 'klant-vak' });
   const klantFs = h('fieldset', { class: 'groep-klant', id: 'f-klant' }, h('legend', { text: 'Klant' }), klantVak);
-  const KLANTVELDEN = [
-    ['naam', 'Naam', { autocomplete: 'name' }],
-    ['straat', 'Straat en huisnummer', { autocomplete: 'address-line1' }],
-    ['postcode', 'Postcode', { autocomplete: 'postal-code' }],
-    ['plaats', 'Plaats', { autocomplete: 'address-level2' }],
-    ['land', 'Land', { autocomplete: 'country-name', hulp: 'Staat op Nederland. Alleen als het anders is, komt het op de factuur.' }],
-    ['email', 'E-mail (optioneel)', { type: 'email', autocomplete: 'email', spellcheck: 'false' }],
-    ['telefoon', 'Telefoon (optioneel)', { type: 'tel', autocomplete: 'tel' }],
-  ];
-  const VERZENDVELDEN = [
-    ['verzend_straat', 'Straat en huisnummer (verzenden)', { autocomplete: 'shipping address-line1' }],
-    ['verzend_postcode', 'Postcode (verzenden)', { autocomplete: 'shipping postal-code' }],
-    ['verzend_plaats', 'Plaats (verzenden)', { autocomplete: 'shipping address-level2' }],
-    ['verzend_land', 'Land (verzenden)', { autocomplete: 'shipping country-name' }],
-  ];
   let klantZoekTekst = '';
   function tekenKlant(focusNa) {
     leeg(klantVak);
@@ -504,19 +508,8 @@ async function toonBewerken(versie, data) {
         h('label', { class: 'veld', for: 'k-zoek', text: 'Zoek een klant' }),
         h('p', { class: 'hulp', id: 'k-zoek-hulp', text: 'Typ een naam of plaats, of kies Nieuwe klant.' }), zoek), telling, treffers);
     } else {
-      const k = st.klant || {};
-      const blok = h('div', { class: 'klant-velden' });
-      for (const [kk, label, opties] of KLANTVELDEN) {
-        const { hulp, type, ...attrs } = opties;
-        blok.append(veld({ id: 'k-' + kk, label, type: type || 'text', waarde: k[kk] ?? (kk === 'land' ? 'Nederland' : ''), hulp, attrs }));
-      }
-      const anders = !!(k.verzend_straat || k.verzend_postcode || k.verzend_plaats);
-      const vinkje = h('input', { type: 'checkbox', id: 'k-verzend-anders' });
-      vinkje.checked = anders;
-      const verzend = h('div', { class: 'verzend-velden', hidden: !anders });
-      for (const [kk, label, opties] of VERZENDVELDEN) verzend.append(veld({ id: 'k-' + kk, label, waarde: k[kk] || (kk === 'verzend_land' ? 'Nederland' : ''), attrs: opties }));
-      vinkje.addEventListener('change', () => { verzend.hidden = !vinkje.checked; });
-      blok.append(h('div', { class: 'vinkje' }, vinkje, h('label', { for: 'k-verzend-anders', text: 'Verzendadres is anders' })), verzend);
+      // het gedeelde klantformulier (klantformulier.js; ook op het klantscherm, K1 criterium 3)
+      const blok = klantVelden({ h, veld, klant: st.klant || {} });
       if (st.klantModus === 'wijzig') {
         const annuleer = h('button', { class: 'knop-tekst', type: 'button', text: 'Niet wijzigen' });
         annuleer.addEventListener('click', () => { st.klantModus = 'kaart'; tekenKlant('klantkaart'); });
@@ -531,13 +524,6 @@ async function toonBewerken(versie, data) {
     if (focusNa === 'klantkaart') { const k = klantVak.querySelector('.klantkaart button'); if (k) k.focus(); }
     else if (focusNa && credit) { /* niets te focussen */ }
     else if (focusNa) { const el = klantVak.querySelector('#' + focusNa); if (el) el.focus(); }
-  }
-  function klantUitVelden() {
-    const k = { ...(st.klant || {}) };
-    for (const [kk] of KLANTVELDEN) k[kk] = form.querySelector('#k-' + kk).value;
-    const anders = form.querySelector('#k-verzend-anders').checked;
-    for (const [kk] of VERZENDVELDEN) k[kk] = anders ? form.querySelector('#k-' + kk).value : '';
-    return k;
   }
 
   // ----- Regels -----
@@ -748,7 +734,7 @@ async function toonBewerken(versie, data) {
     try {
       geenFouten();
       if (st.klantModus === 'nieuw' || st.klantModus === 'wijzig') {
-        const k = klantUitVelden();
+        const k = klantUitVelden(form, st.klant); // met id en versie (K1 criterium 4: PUT stuurt de versie mee)
         const r = st.klantModus === 'wijzig' && st.klant && st.klant.id
           ? await api('klanten/' + st.klant.id, { methode: 'PUT', body: k })
           : await api('klanten', { methode: 'POST', body: k });

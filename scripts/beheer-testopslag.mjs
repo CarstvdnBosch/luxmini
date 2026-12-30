@@ -24,6 +24,17 @@ export const TEST_KLANTEN = [
     verzend_straat: 'Andere Proefweg 5', verzend_postcode: '3456 CD', verzend_plaats: 'Verzenddorp', verzend_land: 'Nederland' },
   { naam: 'Testklant Smit', straat: 'Voorbeeldlaan 3', postcode: '4567 DE', plaats: 'Nergenshuizen', email: 'smit@voorbeeld.test' },
   { naam: 'Testklant de Vries', straat: 'Fictiefplein 8', postcode: '5678 EF', plaats: 'Verzinstad' },
+  // Klanten (brief 2026-12-30-beheer-klanten, K1 criterium 11): zonder facturen, met een kleine letter vooraan (sorteren
+  // zonder verschil in hoofdletters), zonder adres (alleen telefoon), met een apart verzendadres, en met een e-mailadres
+  // van 54 tekens zonder spatie en een lange plaatsnaam (K-O17). Varianten: geen factuur = Jansen en deze vijf;
+  // alleen concept = de Vries; definitief = Smit; definitief en apart verzendadres = Bakker.
+  { naam: 'aagje Proefpersoon', straat: 'Verzonnenweg 4', postcode: '6789 FG', plaats: 'Proefdorp', email: 'aagje@voorbeeld.test' },
+  { naam: 'Proefklant Zonder Adres', telefoon: '06 – 00 00 00 02' },
+  { naam: 'Proefklant Verzend', straat: 'Nepstraat 12', postcode: '7890 GH', plaats: 'Testmolen', email: 'verzend@voorbeeld.test',
+    verzend_straat: 'Pakketweg 3', verzend_postcode: '8901 HJ', verzend_plaats: 'Bezorgdorp', verzend_land: 'Nederland' },
+  { naam: 'Proefklant Lange Gegevens', straat: 'Heelerglangeverzonnenstraatnaam 100', postcode: '9012 JK', plaats: 'Langeplaatsnaamzonderspatiesaandegrens',
+    email: 'heel.lang.proefadres.zonder.spaties.erg@voorbeeld.test' },
+  { naam: 'Proefklant Oosterhuis', straat: 'Bedachtelaan 7', postcode: '1357 KL', plaats: 'Oefenstad', telefoon: '06 – 00 00 00 03' },
 ].map((k) => ({ ...KLANT_LEEG, ...k }));
 
 const KLANT_VELDEN = ['naam', 'straat', 'postcode', 'plaats', 'land', 'email', 'telefoon', 'verzend_straat', 'verzend_postcode', 'verzend_plaats', 'verzend_land'];
@@ -250,17 +261,25 @@ export function maakTestOpslag({ leeg = false, zonderInstellingen = false, afwij
     },
     async klant(id) { const k = klanten.get(Number(id)); return k ? kloon(k) : null; },
     async nieuweKlant(k, wie) { return nieuweKlantNu(k, wie); },
-    async wijzigKlant(id, k, wie) {
+    // zoals maakD1Opslag: alleen met de juiste versie (K1 criterium 4), in één stap
+    async wijzigKlant(id, k, versie, wie) {
       const oud = klanten.get(Number(id));
       if (!oud) return 'niet-gevonden';
+      if (oud.versie !== versie) return 'versie';
       klanten.set(oud.id, { ...oud, ...kloon(k), id: oud.id, versie: oud.versie + 1, gewijzigd_door: wie, gewijzigd_op: nu() });
       return 'ok';
     },
+    // alleen zonder enige factuur (K1 criterium 6): 'ok' | 'niet-gevonden' | 'concept' | 'definitief'
     async verwijderKlant(id) {
       if (!klanten.has(Number(id))) return 'niet-gevonden';
-      if ([...facturen.values()].some((f) => f.klant_id === Number(id))) return 'in-gebruik';
+      const van = [...facturen.values()].filter((f) => f.klant_id === Number(id));
+      if (van.some((f) => f.status === 'definitief')) return 'definitief';
+      if (van.length) return 'concept';
       klanten.delete(Number(id));
       return 'ok';
+    },
+    async facturenVanKlant(id) {
+      return (await this.facturen()).filter((r) => facturen.get(r.id).klant_id === Number(id));
     },
 
     async facturen() {

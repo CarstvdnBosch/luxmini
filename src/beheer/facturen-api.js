@@ -13,6 +13,12 @@ const MELDING = {
   versie: 'Dit concept is intussen gewijzigd (misschien in een ander venster). Laad de factuur opnieuw en kijk je wijziging na.',
   velden: 'Niet opgeslagen. Kijk de gemarkeerde velden na.',
 };
+// Klanten (brief 2026-12-30-beheer-klanten, K1 criterium 4 en 6); dezelfde zinnen staan in het klantscherm
+export const MELDING_KLANT = {
+  versie: 'Deze klant is intussen gewijzigd. Je wijzigingen zijn niet opgeslagen.',
+  concept: 'Deze klant staat op een concept. Haal eerst het concept weg; daarna kun je de klant verwijderen.',
+  definitief: 'Deze klant staat op een definitieve factuur en blijft daarom bewaard (bewaarplicht 7 jaar).',
+};
 
 /** Vandaag in Nederland (JJJJ-MM-DD). */
 export function vandaagNL(datum = new Date()) {
@@ -105,18 +111,33 @@ export async function facturenRoute(request, route, { wie, opslag, json }) {
     }
     const id = idUit(idDeel);
     if (!id) return nietGevonden();
-    if (methode === 'GET') { const k = await opslag.klant(id); return k ? json({ klant: k }) : nietGevonden(); }
+    if (methode === 'GET') {
+      // K1 criterium 5 en 6: de facturen van de klant (definitief met de naam uit de vaste kopie) en of verwijderen mag
+      const k = await opslag.klant(id);
+      if (!k) return nietGevonden();
+      const facturen = (await opslag.facturenVanKlant(id)).map((r) => ({ ...r, weergave: statusVan(r, r.totaal, vandaag) }));
+      const verwijderen = !facturen.length ? 'mag' : facturen.some((f) => f.status === 'definitief') ? 'definitief' : 'concept';
+      return json({ klant: k, facturen, verwijderen });
+    }
     if (methode === 'PUT' || methode === 'PATCH') {
       const body = await leesBody(request);
       if (body.fout) return json({ fout: body.fout }, 400);
+      // K1 criterium 4: de versie moet kloppen, anders 409 (zoals bij een concept)
+      const oud = await opslag.klant(id);
+      if (!oud) return nietGevonden();
+      const versie = versieUit(body.data.versie);
+      if (versie !== oud.versie) return json({ fout: MELDING_KLANT.versie }, 409);
       const { klant, fouten } = controleerKlant(body.data);
       if (Object.keys(fouten).length) return json({ fout: MELDING.velden, velden: fouten }, 422);
-      if ((await opslag.wijzigKlant(id, klant, wie.email)) !== 'ok') return nietGevonden();
+      const uit = await opslag.wijzigKlant(id, klant, versie, wie.email);
+      if (uit === 'versie') return json({ fout: MELDING_KLANT.versie }, 409);
+      if (uit !== 'ok') return nietGevonden();
       return json({ klant: await opslag.klant(id) });
     }
     if (methode === 'DELETE') {
       const uit = await opslag.verwijderKlant(id);
-      if (uit === 'in-gebruik') return json({ fout: 'Deze klant staat op een factuur en blijft daarom bewaard (bewaarplicht 7 jaar).' }, 409);
+      if (uit === 'definitief') return json({ fout: MELDING_KLANT.definitief, reden: 'definitief' }, 409);
+      if (uit === 'concept') return json({ fout: MELDING_KLANT.concept, reden: 'concept' }, 409);
       return uit === 'ok' ? json({ verwijderd: true }) : nietGevonden();
     }
     return nietToegestaan();

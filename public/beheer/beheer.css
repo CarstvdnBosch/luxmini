@@ -551,3 +551,30 @@ dl.gegevens.export-gegevens { margin: 0 0 12px; }
   .export-form > .export-gegevens { order: 3; margin: 16px 0 0; }
   .export-form > .export-leeg { order: 4; margin: 8px 0 0; }
 }
+
+/* =====================================================================
+   Klanten (brief 2026-12-30-beheer-klanten, K1; Ontwerprichting K1, K-O1–K-O10, K-O17)
+   Subscherm onder Facturen (geen vijfde tab). Hergebruikt .balkje, .terug, .zoek, .lijst-kaarten, .lijst-tabel, .leeg-lijst,
+   .factuur-form (velden), dl.gegevens, .apart, .melding en dialog.venster.
+   ===================================================================== */
+/* Link "Klanten" op de factuurlijst: vanaf 761 px rechts van de kop (knop rechts), tot 760 px op een eigen regel */
+.balkje .naar-klanten { margin-right: auto; }
+@media (max-width: 760px) {
+  .balkje .naar-klanten { order: 3; flex: 1 1 100%; margin-right: 0; }
+}
+.klant-zoek { max-width: 480px; }
+.aantal-klanten { margin: 0 0 12px; }
+.klant-kaarten .l-klant, .klant-kaarten .l-meta { grid-column: 1 / -1; }
+.lijst-kaarten .l-meta { overflow-wrap: anywhere; min-width: 0; }
+.klant-tabel { table-layout: fixed; }
+.klant-tabel th:nth-child(1) { width: 38%; }
+.klant-tabel th:nth-child(2) { width: 24%; }
+.klant-tabel td { overflow-wrap: anywhere; }
+.kopie-naam { display: block; font-weight: 400; }
+/* Klantscherm: altijd één kolom (ook vanaf 1025 px, waar het factuurformulier twee kolommen heeft) */
+.factuur-form.klant-form { display: block; max-width: 720px; }
+.klant-form > .melding p { margin: 0; }
+.klant-form > .melding .acties { margin-top: 12px; }
+.klant-gegevens dl.gegevens { margin-top: 0; }
+.klant-facturen, .klant-verwijderen { max-width: 720px; }
+.verwijder-uitleg { margin: 0; max-width: 60ch; }

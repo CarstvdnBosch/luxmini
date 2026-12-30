@@ -270,29 +270,44 @@ export function maakD1Opslag(db) {
         .bind(...KLANT.map((v) => k[v] ?? ''), wie).run();
       return Number(r.meta.last_row_id);
     },
-    async wijzigKlant(id, k, wie) {
-      const r = await db.prepare(`UPDATE klanten SET ${KLANT.map((v) => `${v} = ?`).join(', ')}, gewijzigd_door = ?, gewijzigd_op = ?, versie = versie + 1 WHERE id = ?`)
-        .bind(...KLANT.map((v) => k[v] ?? ''), wie, nu(), id).run();
-      return r.meta.changes === 1 ? 'ok' : 'niet-gevonden';
+    /** Alleen met de juiste versie (brief 2026-12-30-beheer-klanten, K1 criterium 4). 'ok' | 'niet-gevonden' | 'versie' */
+    async wijzigKlant(id, k, versie, wie) {
+      const r = await db.prepare(`UPDATE klanten SET ${KLANT.map((v) => `${v} = ?`).join(', ')}, gewijzigd_door = ?, gewijzigd_op = ?, versie = versie + 1 WHERE id = ? AND versie = ?`)
+        .bind(...KLANT.map((v) => k[v] ?? ''), wie, nu(), id, versie).run();
+      if (r.meta.changes === 1) return 'ok';
+      return (await db.prepare('SELECT id FROM klanten WHERE id = ?').bind(id).first()) ? 'versie' : 'niet-gevonden';
     },
+    /**
+     * Alleen zonder enige factuur (ook geen concept; K1 criterium 6). De NOT EXISTS staat in dezelfde DELETE, zodat een
+     * factuur die net wordt aangemaakt de klant nooit verweesd achterlaat.
+     * 'ok' | 'niet-gevonden' | 'concept' (alleen concepten) | 'definitief' (minstens één definitieve factuur)
+     */
     async verwijderKlant(id) {
-      const gebruikt = await db.prepare('SELECT count(*) AS n FROM facturen WHERE klant_id = ?').bind(id).first();
-      if (Number(gebruikt && gebruikt.n) > 0) return 'in-gebruik';
-      const r = await db.prepare('DELETE FROM klanten WHERE id = ? AND NOT EXISTS (SELECT 1 FROM facturen WHERE klant_id = ?)').bind(id, id).run();
-      return r.meta.changes === 1 ? 'ok' : 'niet-gevonden';
+      const r = await db.prepare('DELETE FROM klanten WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM facturen WHERE klant_id = ?1)').bind(id).run();
+      if (r.meta.changes === 1) return 'ok';
+      const s = await db.prepare(`SELECT (SELECT count(*) FROM klanten WHERE id = ?1) AS k,
+                                         (SELECT count(*) FROM facturen WHERE klant_id = ?1 AND status = 'definitief') AS d`).bind(id).first();
+      if (!s || Number(s.k) === 0) return 'niet-gevonden';
+      return Number(s.d) > 0 ? 'definitief' : 'concept';
+    },
+    /** De facturen van één klant (K1 criterium 5), zoals facturen(): bij een definitieve factuur de naam uit de vaste kopie. */
+    async facturenVanKlant(id) {
+      return this.facturen(id);
     },
 
     // ---------- Facturen ----------
-    async facturen() {
-      const { results } = await db.prepare(
-        `SELECT f.id, f.status, f.soort, f.nummer, f.uitgiftedatum, f.vervaldatum, f.al_betaald_cent, f.credit_bij_id, f.credit_bij_nummer,
+    /** Alle facturen, nieuwste eerst; met klantId alleen die van één klant (K1). */
+    async facturen(klantId = null) {
+      const sql = `SELECT f.id, f.status, f.soort, f.nummer, f.uitgiftedatum, f.vervaldatum, f.al_betaald_cent, f.credit_bij_id, f.credit_bij_nummer,
                 COALESCE(json_extract(f.klant_kopie, '$.naam'), k.naam, '') AS klant_naam,
                 COALESCE(json_extract(f.klant_kopie, '$.plaats'), k.plaats, '') AS klant_plaats,
                 (SELECT COALESCE(SUM(r.aantal * r.prijs_cent), 0) FROM factuurregels r WHERE r.factuur_id = f.id) AS totaal,
                 (SELECT c.id FROM facturen c WHERE c.credit_bij_id = f.id ORDER BY c.id LIMIT 1) AS credit_id
          FROM facturen f LEFT JOIN klanten k ON k.id = f.klant_id
-         ORDER BY COALESCE(f.uitgiftedatum, substr(f.aangemaakt_op, 1, 10)) DESC, f.id DESC`,
-      ).all();
+         ${klantId == null ? '' : 'WHERE f.klant_id = ?'}
+         ORDER BY COALESCE(f.uitgiftedatum, substr(f.aangemaakt_op, 1, 10)) DESC, f.id DESC`;
+      const stmt = db.prepare(sql);
+      const { results } = await (klantId == null ? stmt : stmt.bind(klantId)).all();
       return (results || []).map((r) => ({
         id: Number(r.id), status: r.status, soort: r.soort, nummer: r.nummer || null, uitgiftedatum: r.uitgiftedatum || '', vervaldatum: r.vervaldatum || '',
         al_betaald_cent: Number(r.al_betaald_cent) || 0, credit_bij_id: r.credit_bij_id == null ? null : Number(r.credit_bij_id), credit_bij_nummer: r.credit_bij_nummer || null,
