@@ -50,6 +50,16 @@ Contacten importeren uit Wix (K2; alleen rol schrijven, met de VERZONNEN fixture
 lopen de hele pagina af), "beheer-klanten-import-geen-wix-schrijven", "beheer-klanten-import-fout-schrijven" (422, de fout bij het
 contact) en "beheer-klanten-na-import-schrijven" (de lijst met "6 klanten toegevoegd."). Stap 1, de voorvertoning en na import
 ook op 390 × 664.
+Bank en kas apart, rubriek aan de goede kant (brief 2026-12-30-beheer-bank-kas, S3b; Ontwerprichting "Schermafdrukken"): voor beide
+rollen "beheer-overzicht-bank-kas-<rol>" (lopend jaar met kasboekingen), "beheer-overzicht-zonder-kas-<rol>" (jaar ervoor),
+"beheer-overzicht-melding-<rol>" (regels voor bank, kas en andere kant), "beheer-overzicht-leeg-jaar-<rol>", "beheer-boekingen-<rol>",
+"beheer-boekingen-zonder-kas-<rol>", "beheer-boekingen-andere-kant-<rol>" (Boekingen na "Naar juni …", met het label) en
+"beheer-export-jaar-<rol>" (met de kasregel) / "beheer-export-kwartaal-<rol>" (2e kwartaal, zonder); alleen rol schrijven
+"beheer-boeking-andere-kant-schrijven" (wijzigscherm met de melding), "beheer-boeking-nieuw-schrijven" (rubriek vóór de kant),
+"beheer-boeking-kant-gewisseld-schrijven" (1300 weggehaald na Uitgegeven), "beheer-boekjaar-nieuw-schrijven",
+"beheer-boekjaar-eerste-schrijven", "beheer-boekjaar-fout-schrijven" (beginsaldo kas ongeldig), "beheer-import-voorvertoning-kas-schrijven"
+(nieuw jaar 2024) en "beheer-import-vervangen-kas-schrijven" (lopend jaar, beginsaldo kas blijft). Al deze schermen op 1440, 768,
+390 × 844, 390 × 664 (code "k") en 360 px (code "s").
 """
 import sys, pathlib, threading, functools, subprocess, socket, time, datetime
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -105,6 +115,23 @@ BEHEER["beheer-boekjaar-eerste-schrijven"] = ("schrijven", "beheer#boekjaar/nieu
 BEHEER["beheer-boekjaar-afsluiten-schrijven"] = ("schrijven", "beheer#overzicht", None, "afsluiten")
 BEHEER["beheer-boekjaar-heropenen-schrijven"] = ("schrijven", f"beheer#overzicht/{datetime.date.today().year - 1}", None, "heropenen")
 BEHEER["beheer-boekingen-nieuw-jaar-schrijven"] = ("schrijven", "beheer#boekjaar/nieuw", None, "nieuw-jaar")
+# bank en kas apart, rubriek aan de goede kant (S3b)
+for _rol in ("schrijven", "lezen"):
+    _j = datetime.date.today().year
+    BEHEER[f"beheer-overzicht-bank-kas-{_rol}"] = (_rol, "beheer#overzicht")
+    BEHEER[f"beheer-overzicht-zonder-kas-{_rol}"] = (_rol, f"beheer#overzicht/{_j - 1}")
+    BEHEER[f"beheer-boekingen-zonder-kas-{_rol}"] = (_rol, f"beheer#boekingen/{_j - 1}")
+    BEHEER[f"beheer-boekingen-andere-kant-{_rol}"] = (_rol, "beheer#overzicht", "afwijkend", "maandlink-juni")
+BEHEER["beheer-boeking-andere-kant-schrijven"] = ("schrijven", f"beheer#boekingen/{datetime.date.today().year}", "afwijkend", "andere-kant-boeking")
+BEHEER["beheer-boeking-kant-gewisseld-schrijven"] = ("schrijven", "beheer#boeking/nieuw", None, "kant-gewisseld")
+BEHEER["beheer-boekjaar-fout-schrijven"] = ("schrijven", "beheer#boekjaar/nieuw", None, "boekjaar-fout")
+BEHEER["beheer-import-voorvertoning-kas-schrijven"] = ("schrijven", "beheer#import", None, "import-kas-nieuw")
+BEHEER["beheer-import-vervangen-kas-schrijven"] = ("schrijven", "beheer#import", None, "import-kas-vervangen")
+S3B = {f"beheer-{n}-{r}" for n in ("overzicht-bank-kas", "overzicht-zonder-kas", "overzicht-melding", "overzicht-leeg-jaar", "boekingen",
+       "boekingen-zonder-kas", "boekingen-andere-kant", "export-jaar", "export-kwartaal") for r in ("schrijven", "lezen")}
+S3B |= {f"beheer-{n}-schrijven" for n in ("boeking-andere-kant", "boeking-nieuw", "boeking-kant-gewisseld", "boekjaar-nieuw", "boekjaar-eerste",
+        "boekjaar-fout", "import-voorvertoning-kas", "import-vervangen-kas")}
+OOK_664 |= S3B
 # importeren (S5, O49): stap en bestand per scherm
 for _stap in ("leeg", "fout", "bezig", "klopt", "afwijkingen", "vervangen", "afgesloten", "indeling", "resultaat"):
     BEHEER[f"beheer-import-{_stap}-schrijven"] = ("schrijven", "beheer#import", None, f"import-{_stap}")
@@ -120,6 +147,7 @@ for _rol in ("schrijven", "lezen"):
 # deze schermen ook op 360 px (ontwerpcriteria S7)
 OOK_360 = {k for k in BEHEER if k.startswith(("beheer-overzicht-", "beheer-boekjaar-", "beheer-boekingen-nieuw-jaar-", "beheer-boekingen-leeg-", "beheer-boekingen-maandlink-", "beheer-import-", "beheer-export-"))}
 OOK_360 |= {"beheer-boekingen-schrijven", "beheer-boekingen-lezen"}  # S3: saldi en lege maanden ook op 360 px
+OOK_360 |= S3B  # S3b: alle schermen van de brief ook op 360 px
 
 def iban_test(bban="TEST0000000042", land="NL"):
     """Een IBAN met een kloppend controlegetal en de verzonnen bankcode TEST (er staat geen IBAN letterlijk in de repo)."""
@@ -154,7 +182,7 @@ def import_actie(page, stap):
         knop.click()
         page.locator("#paneel-overzicht .fout").wait_for()
         return
-    soort = {"klopt": "klopt", "resultaat": "klopt", "bezig": "klopt"}.get(stap, stap)
+    soort = {"klopt": "klopt", "resultaat": "klopt", "bezig": "klopt", "kas-nieuw": "klopt", "kas-vervangen": "vervangen"}.get(stap, stap)
     page.locator("#imp-bestand").set_input_files({"name": "administratie-voorbeeld.xlsx", "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "buffer": import_bestand(soort)})
     if stap == "bezig":
         page.route("**/api/beheer/boekjaren/*", lambda route: None)  # het antwoord blijft uit: de knop blijft "Bezig met lezen…"
@@ -170,6 +198,8 @@ def import_actie(page, stap):
     elif stap == "resultaat":
         page.get_by_role("button", name="Importeer 23 boekingen in 2024").click()
         page.locator("#overzicht-status:not(:empty)").wait_for()
+    elif stap.startswith("kas-"):
+        page.locator(".import-kas").wait_for()  # S3b (O70): de kaszin boven "Per maand"
     page.evaluate("window.scrollTo(0, 0)")
 
 def beheer_actie(page, actie):
@@ -182,9 +212,22 @@ def beheer_actie(page, actie):
         page.get_by_label("Rekeningnummer (IBAN)").fill(iban_test())
         page.get_by_role("button", name="Begin boekjaar").click()
         page.locator("#boeking-status:not(:empty)").wait_for()
-    elif actie == "maandlink":
-        page.locator(".controle-fout a", has_text="Naar maart").click()
+    elif actie in ("maandlink", "maandlink-juni"):
+        page.locator(".controle-fout a", has_text="Naar maart" if actie == "maandlink" else "Naar juni").click()
         page.locator("#paneel-boekingen h3:focus").wait_for()
+    # S3b: bestaande boeking aan de andere kant, kant gewisseld en een fout bij het beginsaldo kas
+    elif actie == "andere-kant-boeking":
+        page.locator("#paneel-boekingen a", has_text="Testretour stof").first.click()
+        page.locator(".andere-kant-melding").wait_for()
+    elif actie == "kant-gewisseld":
+        page.locator("#bk-richting .seg label", has_text="Ontvangen").click()
+        page.get_by_label("Rubriek").select_option("1300")
+        page.locator("#bk-richting .seg label", has_text="Uitgegeven").click()
+        page.locator("#bk-rubriek-weg:not(:empty)").wait_for()
+    elif actie == "boekjaar-fout":
+        page.get_by_label("Beginsaldo kas op 1 januari", exact=False).fill("veel")
+        page.get_by_role("button", name="Begin boekjaar").click()
+        page.locator("#bj-beginsaldo-kas + .fout").wait_for()
     elif actie.startswith("import-"):
         import_actie(page, actie[len("import-"):])
     elif actie.startswith("export-"):
@@ -298,7 +341,7 @@ def main():
                 page.evaluate("document.querySelectorAll('.opkomen, .woorden-kop, img.zoom, .stappen').forEach(e => e.classList.add('in-beeld')); document.querySelectorAll('.hero').forEach(e => e.classList.add('klaar'))")
                 hoogte = page.evaluate("document.documentElement.scrollHeight")
                 y, nr = 0, 0
-                if pagina in BEHEER and BEHEER[pagina][3:4] == ("maandlink",):
+                if pagina in BEHEER and BEHEER[pagina][3:4] in (("maandlink",), ("maandlink-juni",)):
                     y = page.evaluate("window.scrollY")  # het eerste scherm is de stand na de maandlink (S3, O37)
                 while y < hoogte:
                     page.evaluate(f"window.scrollTo({{ top: {y}, behavior: 'instant' }})")

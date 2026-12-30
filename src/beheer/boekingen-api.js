@@ -1,6 +1,6 @@
 // Beheer: routes voor boekingen en rubrieken (brief 2026-11-07-beheer-administratie, S2).
 // Wordt aangeroepen vanuit behandelBeheer (api.js), dus ná de controle van inlog, rol en Origin (R5–R8).
-//   GET    /api/beheer/rubrieken                    rubrieken met de standaard btw-code (V9)
+//   GET    /api/beheer/rubrieken                    rubrieken met de standaard btw-code (V9) en de kanten (S3b, KANTEN)
 //   GET    /api/beheer/boekingen?jaar=<jaar>        boekingen van een boekjaar (nieuwste eerst), met het maandoverzicht (S3:
 //                                                   saldi per maand en welke boekingen een verdeling hebben die niet optelt)
 //   POST   /api/beheer/boekingen                    nieuwe boeking (jaar in de inhoud)
@@ -11,6 +11,7 @@
 // Logs bevatten nooit bedragen of omschrijvingen (R13): fouten logt api.js alleen met een code en de route.
 import { leesBody, idUit, versieUit } from './facturen-api.js';
 import { controleerBoeking, standaardBtw, BTW_UITLEG, BTW_CODES } from './boekingen.js';
+import { kantenVan } from '../../public/beheer/rubriek-kanten.js';
 import { laadOverzicht } from './overzicht-api.js';
 
 export const MELDING = {
@@ -38,11 +39,12 @@ export async function boekingenRoute(request, route, { wie, opslag, json }) {
   if (soort === 'rubrieken') {
     if (idDeel) return nietGevonden();
     if (methode !== 'GET') return nietToegestaan();
-    const rubrieken = (await opslag.rubrieken()).map((r) => ({ code: r.code, naam: r.naam, btw_code: standaardBtw(r.code) }));
+    const rubrieken = (await opslag.rubrieken()).map((r) => ({ code: r.code, naam: r.naam, btw_code: standaardBtw(r.code), kanten: [...kantenVan(r.code)] }));
     return json({ rubrieken, btw_codes: BTW_CODES.map((code) => ({ code, uitleg: BTW_UITLEG[code] })) });
   }
 
-  const codes = async () => (await opslag.rubrieken()).map((r) => r.code);
+  // met de naam, zodat de 422 bij een rubriek aan de andere kant hem kan noemen (S3b)
+  const codes = async () => (await opslag.rubrieken()).map((r) => ({ code: r.code, naam: r.naam }));
 
   // ---------- Lijst en nieuw ----------
   if (!idDeel) {

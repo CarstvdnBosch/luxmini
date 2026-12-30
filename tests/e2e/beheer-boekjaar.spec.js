@@ -1,7 +1,9 @@
 // Beheer S7: nieuw boekjaar beginnen, afsluiten en heropenen in testmodus (scripts/serveer.mjs; brief 2026-11-07-beheer-administratie,
 // S7 criteria 1–4 en 6; Ontwerprichting S7 punt 1–5; O15–O17, O22, O23, O28–O32). Elke test die iets maakt, krijgt een eigen opslag
 // (x-testsessie). De testopslag heeft het jaar ervoor (afgesloten), het lopende jaar (open, verzonnen boekingen) en het jaar erna
-// (open en leeg, beginsaldo € 383,10 = eindsaldo van het lopende jaar). "leeg" heeft geen boekjaren.
+// (open en leeg, met de beginsaldi = de eindsaldi van het lopende jaar). "leeg" heeft geen boekjaren.
+// S3b (brief 2026-12-30-beheer-bank-kas): bank en kas apart; het jaar erna begint met bank € 333,10 en kas € 57,50 (eerst samen
+// € 383,10), en Nieuw boekjaar heeft twee beginsaldi (O69).
 // De axe-toetsen van deze schermen staan in beheer-toegankelijkheid.spec.js.
 import { test, expect, wachtOpRust } from './hulp.js';
 
@@ -125,7 +127,7 @@ test.describe('afsluiten en heropenen', () => {
     await expect(dlg).toBeVisible();
     await expect(dlg.locator('dl')).toContainText('Boekjaar');
     await expect(dlg.locator('dl')).toContainText('Boekingen');
-    await expect(dlg.locator('dd').nth(1)).toHaveText('7'); // verzonnen boekingen in het lopende jaar
+    await expect(dlg.locator('dd').nth(1)).toHaveText('8'); // verzonnen boekingen in het lopende jaar (S3b: ook een kasuitgave)
     await expect(dlg).toContainText(`Daarna kun je ${J} bekijken en exporteren, maar niet meer wijzigen. Heropenen kan later.`);
     await expect(dlg.getByRole('button', { name: 'Annuleren' })).toBeFocused();
     await page.keyboard.press('Escape');
@@ -179,10 +181,17 @@ test.describe('nieuw boekjaar', () => {
     await expect(p.locator('dl.gegevens')).toContainText('Nieuw boekjaar');
     await expect(p.locator('dl.gegevens dd').nth(0)).toHaveText(String(J + 2));
     await expect(p.locator('dl.gegevens dd').nth(1)).toHaveText(String(J + 1));
-    const saldo = p.getByLabel(`Beginsaldo op 1 januari ${J + 2}`);
-    await expect(saldo).toHaveValue('€ 383,10');
+    // S3b (O69): twee aanpasbare velden, bank en kas, elk met eigen label en hulp; volgorde jaar · bank · kas · IBAN
+    const saldo = p.getByLabel(`Beginsaldo bank op 1 januari ${J + 2}`);
+    await expect(saldo).toHaveValue('€ 333,10');
     await expect(saldo).toHaveAttribute('inputmode', 'text'); // het minteken moet kunnen (rood staan)
-    await expect(p.getByText(`Eindsaldo december ${J + 1}: € 383,10.`)).toBeVisible();
+    await expect(p.getByText(`Eindsaldo bank december ${J + 1}: € 333,10.`)).toBeVisible();
+    const kas = p.getByLabel(`Beginsaldo kas op 1 januari ${J + 2}`);
+    await expect(kas).toHaveValue('€ 57,50');
+    await expect(kas).toHaveAttribute('inputmode', 'text');
+    await expect(p.getByText(`Eindsaldo kas december ${J + 1}: € 57,50.`)).toBeVisible();
+    expect(await p.locator('form input').evaluateAll((els) => els.map((e) => e.id))).toEqual(['bj-beginsaldo', 'bj-beginsaldo-kas', 'bj-iban']);
+    await expect(p).not.toContainText('kas samen');
     const iban = p.getByLabel('Rekeningnummer (IBAN)');
     await expect(iban).toHaveValue('NL00 TEST 0000 0000 00');
     await expect(p).toContainText(`Boekjaar ${J + 1} wordt afgesloten. Je kunt het daarna nog bekijken en exporteren. Heropenen kan onder Overzicht.`);
@@ -193,13 +202,18 @@ test.describe('nieuw boekjaar', () => {
 
     // afwijking van het eindsaldo: een melding, geen blokkade
     await saldo.fill('400');
-    await expect(p.getByText(`Dit wijkt af van het eindsaldo van december ${J + 1} (€ 383,10).`)).toBeVisible();
+    await expect(p.getByText(`Dit wijkt af van het eindsaldo bank van december ${J + 1} (€ 333,10).`)).toBeVisible();
+    await expect(p.locator('#bj-beginsaldo-kas-afwijking')).toBeHidden();
+    await kas.fill('60');
+    await expect(p.getByText(`Dit wijkt af van het eindsaldo kas van december ${J + 1} (€ 57,50).`)).toBeVisible();
+    expect((await kas.getAttribute('aria-describedby')).split(' ')).toContain('bj-beginsaldo-kas-afwijking');
     // het testnummer is geen geldig IBAN: fout bij het veld, focus erop, invoer blijft (O18)
     await knop.click();
     await expect(iban).toHaveAttribute('aria-invalid', 'true');
     await expect(iban).toBeFocused();
     await expect(p.locator('.fout')).toHaveText('Dit IBAN klopt niet. Kijk het na op je bankpas of in je bankapp; het begint met de landcode, bijvoorbeeld NL.');
     await expect(saldo).toHaveValue('€ 400,00'); // na verlaten netjes opgemaakt
+    await expect(kas).toHaveValue('€ 60,00');
     await iban.fill(IBAN.toLowerCase());
     await iban.blur();
     await expect(iban).toHaveValue(IBAN.replace(/(.{4})(?=.)/g, '$1 '));
@@ -221,6 +235,8 @@ test.describe('nieuw boekjaar', () => {
     await page.getByRole('tab', { name: 'Overzicht' }).click();
     await expect(paneel(page).getByRole('combobox', { name: 'Boekjaar' })).toHaveValue(String(J + 2));
     await expect(paneel(page).getByRole('button', { name: `Sluit ${J + 2} af` })).toBeVisible();
+    // S3b: beide beginsaldi zijn opgeslagen
+    await expect(paneel(page).locator('.overzicht-leeg p')).toHaveText([`Nog geen boekingen in ${J + 2}.`, `Beginsaldo bank op 1 januari ${J + 2}: € 400,00`, `Beginsaldo kas op 1 januari ${J + 2}: € 60,00`]);
   });
 
   test('volgend jaar als het vorige al dicht is: "Boekjaar … is al afgesloten." en alleen "is begonnen"', async ({ page }) => {
@@ -235,7 +251,7 @@ test.describe('nieuw boekjaar', () => {
     await expect(page.locator('#boeking-status')).toHaveText(`Boekjaar ${J + 2} is begonnen.`);
   });
 
-  test('eerste boekjaar: drie velden, de knop volgt het jaar, fouten bij het veld; daarna Boekingen met de lege staat', async ({ page }, info) => {
+  test('eerste boekjaar: vier velden (S3b: ook beginsaldo kas), de knop volgt het jaar, fouten bij het veld; daarna Boekingen met de lege staat', async ({ page }, info) => {
     if (MOBIEL.includes(info.project.name)) await page.setViewportSize({ width: 390, height: 844 });
     await open(page, '/beheer#overzicht', { opslag: 'leeg' });
     const p = paneel(page);
@@ -253,14 +269,21 @@ test.describe('nieuw boekjaar', () => {
     const jaar = p.getByLabel('Jaar', { exact: true });
     await expect(jaar).toHaveValue(String(J));
     await expect(jaar).toHaveAttribute('inputmode', 'numeric');
-    await expect(p.getByText('Het saldo van je zakelijke rekening en kas samen aan het begin van het jaar.')).toBeVisible();
-    const saldo = p.getByLabel('Beginsaldo op 1 januari');
+    // S3b (O69): de hulp "zakelijke rekening en kas samen" is weg; bank en kas elk een eigen veld, kas vooraf € 0,00
+    await expect(p).not.toContainText('kas samen');
+    await expect(p.getByText('Het saldo van je zakelijke rekening aan het begin van het jaar.')).toBeVisible();
+    await expect(p.getByText('Het contante geld in je kas aan het begin van het jaar. Geen kas? Laat € 0,00 staan.')).toBeVisible();
+    const saldo = p.getByLabel('Beginsaldo bank op 1 januari');
     await expect(saldo).toHaveValue('');
+    const kas = p.getByLabel('Beginsaldo kas op 1 januari');
+    await expect(kas).toHaveValue('€ 0,00');
+    expect(await p.locator('form input').evaluateAll((els) => els.map((e) => e.id))).toEqual(['bj-jaar', 'bj-beginsaldo', 'bj-beginsaldo-kas', 'bj-iban']);
     const iban = p.getByLabel('Rekeningnummer (IBAN)');
     await expect(iban).toHaveValue('NL00 TEST 0000 0000 00'); // uit Instellingen voor facturen
     await expect(p.locator('dl.gegevens')).toHaveCount(0);
     await expect(p.getByRole('button', { name: `Begin boekjaar ${J}` })).toBeVisible();
     await jaar.fill('20');
+    await kas.fill('');
     await expect(p.getByRole('button', { name: 'Begin boekjaar', exact: true })).toBeVisible();
 
     // fouten: bij het veld, focus naar de eerste, invoer blijft (O18, O29)
@@ -269,6 +292,9 @@ test.describe('nieuw boekjaar', () => {
     await expect(jaar).toHaveAttribute('aria-invalid', 'true');
     await expect(p.locator('#bj-jaar + .fout')).toHaveText('Vul een jaar in, bijvoorbeeld 2027.');
     await expect(saldo).toHaveAttribute('aria-invalid', 'true');
+    await expect(p.locator('#bj-beginsaldo + .fout')).toHaveText('Vul het beginsaldo bank in, bijvoorbeeld 1.234,56. Sta je rood, zet er dan een minteken voor: -50,00.');
+    await expect(kas).toHaveAttribute('aria-invalid', 'true');
+    await expect(p.locator('#bj-beginsaldo-kas + .fout')).toHaveText('Vul het beginsaldo kas in, bijvoorbeeld 50,00. Geen kas? Vul 0,00 in.');
     await expect(iban).toHaveAttribute('aria-invalid', 'true');
     await expect(jaar).toHaveValue('20');
     for (const f of await p.locator('.fout').all()) expect(parseFloat(await f.evaluate((e) => getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16);
@@ -277,6 +303,7 @@ test.describe('nieuw boekjaar', () => {
     await saldo.fill('-12,5');
     await saldo.blur();
     await expect(saldo).toHaveValue('− € 12,50');
+    await kas.fill('0');
     await iban.fill(IBAN);
     await p.getByRole('button', { name: `Begin boekjaar ${J}` }).click();
     await expect(page).toHaveURL(new RegExp(`#boekingen/${J}$`));
@@ -293,13 +320,13 @@ test.describe('nieuw boekjaar', () => {
     // in een ander venster begonnen (zelfde opslag)
     const status = await page.evaluate(async (iban) => (await fetch('/api/beheer/boekjaren', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jaar: new Date().getFullYear(), beginsaldo: '0', iban }) })).status, IBAN);
     expect(status).toBe(201);
-    await p.getByLabel('Beginsaldo op 1 januari').fill('10');
+    await p.getByLabel('Beginsaldo bank op 1 januari').fill('10');
     await p.getByLabel('Rekeningnummer (IBAN)').fill(IBAN);
     await p.getByRole('button', { name: `Begin boekjaar ${J}` }).click();
     const jaar = p.getByLabel('Jaar', { exact: true });
     await expect(p.locator('#bj-jaar + .fout')).toHaveText(`Boekjaar ${J} bestaat al. Kies het bij Boekjaar.`);
     await expect(jaar).toBeFocused();
-    await expect(p.getByLabel('Beginsaldo op 1 januari')).toHaveValue('€ 10,00');
+    await expect(p.getByLabel('Beginsaldo bank op 1 januari')).toHaveValue('€ 10,00');
     await expect(p.locator('.boekjaar-form > .melding')).toBeHidden(); // geen leeg vak erboven
     await expect(page).toHaveURL(/#boekjaar\/nieuw$/);
   });

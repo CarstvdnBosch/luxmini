@@ -4,6 +4,8 @@
 // zelf (import-lezen.js, dezelfde code als de tests); het bestand verlaat de browser niet. Bij bevestigen gaan alleen de gelezen
 // boekingen als JSON naar de Worker, die ze opnieuw controleert (niet opnieuw kiezen, O46). Na herladen begin je bij stap 1.
 // Alle tekst via textContent; rol lezen krijgt dit scherm nooit (overzicht.js stuurt hem naar #overzicht).
+// S3b (brief 2026-12-30-beheer-bank-kas): C8 van januari wordt het beginsaldo bank; de voorvertoning vergelijkt met het banksaldo;
+// het beginsaldo kas bepaalt de Worker zelf (nieuw jaar 0, vervangen: blijft staan).
 import { h, toonFouten, bevestig, api } from './boekingen.js';
 import { toonBedrag, toonIban, maandNaam } from './reken.js';
 import { leesImport, MAX_BESTAND, MELDING_BESTAND } from './import-lezen.js';
@@ -23,7 +25,7 @@ async function toestand(jaar) {
   if (r.status === 404) return { soort: 'nieuw', verwacht: 'nieuw', aantal_nu: 0 };
   if (!r.ok || !r.data.boekjaar) return null;
   const b = r.data.boekjaar;
-  const basis = { aantal_nu: b.aantal_boekingen, beginsaldo_nu_cent: b.beginsaldo_cent };
+  const basis = { aantal_nu: b.aantal_boekingen, beginsaldo_nu_cent: b.beginsaldo_cent, beginsaldo_kas_nu_cent: b.beginsaldo_kas_cent || 0 };
   if (b.afgesloten) return { soort: 'afgesloten', verwacht: null, ...basis };
   return b.aantal_boekingen ? { soort: 'vervang', verwacht: `vervang-${b.aantal_boekingen}`, ...basis } : { soort: 'leeg', verwacht: 'leeg', ...basis };
 }
@@ -251,8 +253,12 @@ export function toonImport({ toon, meld, wis, terugJaar, klaar }) {
     }
 
     const perMaandKop = h('h3', { class: 'groep-kop', id: 'imp-maanden-kop', text: 'Per maand' });
-    // kasboekingen: één zin boven "Per maand" (ronde 3)
-    const kasZin = d.kas ? h('p', { class: 'hulp import-kas', text: 'Je Excel rekent het eindsaldo zonder kas. Deze vergelijking doet dat ook; in Overzicht tellen kasboekingen nog mee tot bank en kas apart worden getoond.' }) : null;
+    // kasboekingen: één zin boven "Per maand" (ronde 3); S3b (criterium 8, O70): de kas is een eigen rekening; een nieuw jaar krijgt
+    // beginsaldo kas € 0,00 (de Excel kent er geen), een bestaand jaar houdt zijn beginsaldo kas
+    const kasBegin = 'In dit bestand staan kasboekingen. Die komen in de kas, apart van de bank. Het eindsaldo hieronder is alleen de bank, zoals in je Excel.';
+    const kasZin = d.kas ? h('p', { class: 'hulp import-kas' }, bj.soort === 'nieuw'
+      ? `${kasBegin} Je Excel heeft geen beginsaldo kas, dus dat wordt € 0,00.`
+      : [`${kasBegin} Het beginsaldo kas van ${jaar} (`, h('span', { class: 'nowrap', text: toonBedrag(bj.beginsaldo_kas_nu_cent) }), ') blijft staan.']) : null;
     if (!toon(ander, kop, h('section', { class: 'import-uitslag', 'aria-label': 'Uitslag' }, uitslag), gegevens, anderBegin,
       kasZin, h('section', { class: 'import-maanden', 'aria-labelledby': 'imp-maanden-kop' }, perMaandKop, tabel, kaarten), apart)) return;
     focusKop(kop);

@@ -1,5 +1,5 @@
 {
-  "_uitleg": "VERZONNEN verwachte uitkomst van tests/fixtures/administratie-voorbeeld.xlsx (brief 2026-11-07-beheer-administratie, S5 criterium 1 en 7; indeling van de echte Excel, ronde 2). Met de hand berekend, niet met de app- of exportcode. Bedragen in centen. maanden = de saldi zoals de app ze rekent (bank en kas samen, V4); eind_excel_cent = C10 van de Excel (alleen de bank: C8 + E8 - E10). Btw zoals de Excel (S4). Sep rij 18 heeft datum 1900 en wordt opgeslagen op 1 september; in Aug rij 17 staat tekst in D (niet overgenomen).",
+  "_uitleg": "VERZONNEN verwachte uitkomst van tests/fixtures/administratie-voorbeeld.xlsx (brief 2026-11-07-beheer-administratie, S5 criterium 1 en 7; indeling van de echte Excel, ronde 2). Met de hand berekend, niet met de app- of exportcode. Bedragen in centen. maanden = de saldi zoals de app ze rekent, per rekening (S3b, brief 2026-12-30-beheer-bank-kas: bank begint met C8 van januari, kas met 0 omdat de Excel geen beginsaldo kas heeft); eind_excel_cent = C10 van de Excel (alleen de bank: C8 + E8 - E10) en is dus gelijk aan bank.eind_cent. heel_jaar: bank en kas apart. Btw zoals de Excel (S4). Sep rij 18 heeft datum 1900 en wordt opgeslagen op 1 september; in Aug rij 17 staat tekst in D (niet overgenomen).",
   "jaar": 2024,
   "iban": "NL00TEST0000000000",
   "beginsaldo_cent": 50000,
@@ -358,109 +358,229 @@
     {
       "maand": 1,
       "aantal": 3,
-      "begin_cent": 50000,
-      "bij_cent": 6500,
-      "af_cent": 2770,
-      "eind_cent": 53730,
+      "bank": {
+        "aantal": 3,
+        "begin_cent": 50000,
+        "bij_cent": 6500,
+        "af_cent": 2770,
+        "eind_cent": 53730
+      },
+      "kas": {
+        "aantal": 0,
+        "begin_cent": 0,
+        "bij_cent": 0,
+        "af_cent": 0,
+        "eind_cent": 0
+      },
       "eind_excel_cent": 53730
     },
     {
       "maand": 2,
       "aantal": 2,
-      "begin_cent": 53730,
-      "bij_cent": 23000,
-      "af_cent": 0,
-      "eind_cent": 76730,
+      "bank": {
+        "aantal": 1,
+        "begin_cent": 53730,
+        "bij_cent": 20000,
+        "af_cent": 0,
+        "eind_cent": 73730
+      },
+      "kas": {
+        "aantal": 1,
+        "begin_cent": 0,
+        "bij_cent": 3000,
+        "af_cent": 0,
+        "eind_cent": 3000
+      },
       "eind_excel_cent": 73730
     },
     {
       "maand": 3,
       "aantal": 3,
-      "begin_cent": 76730,
-      "bij_cent": 4500,
-      "af_cent": 7260,
-      "eind_cent": 73970,
+      "bank": {
+        "aantal": 1,
+        "begin_cent": 73730,
+        "bij_cent": 0,
+        "af_cent": 6050,
+        "eind_cent": 67680
+      },
+      "kas": {
+        "aantal": 2,
+        "begin_cent": 3000,
+        "bij_cent": 4500,
+        "af_cent": 1210,
+        "eind_cent": 6290
+      },
       "eind_excel_cent": 67680
     },
     {
       "maand": 4,
       "aantal": 3,
-      "begin_cent": 73970,
-      "bij_cent": 6340,
-      "af_cent": 895,
-      "eind_cent": 79415,
+      "bank": {
+        "aantal": 3,
+        "begin_cent": 67680,
+        "bij_cent": 6340,
+        "af_cent": 895,
+        "eind_cent": 73125
+      },
+      "kas": {
+        "aantal": 0,
+        "begin_cent": 6290,
+        "bij_cent": 0,
+        "af_cent": 0,
+        "eind_cent": 6290
+      },
       "eind_excel_cent": 73125
     },
     {
       "maand": 5,
       "aantal": 1,
-      "begin_cent": 79415,
-      "bij_cent": 0,
-      "af_cent": 10000,
-      "eind_cent": 69415,
+      "bank": {
+        "aantal": 1,
+        "begin_cent": 73125,
+        "bij_cent": 0,
+        "af_cent": 10000,
+        "eind_cent": 63125
+      },
+      "kas": {
+        "aantal": 0,
+        "begin_cent": 6290,
+        "bij_cent": 0,
+        "af_cent": 0,
+        "eind_cent": 6290
+      },
       "eind_excel_cent": 63125
     },
     {
       "maand": 6,
       "aantal": 3,
-      "begin_cent": 69415,
-      "bij_cent": 9680,
-      "af_cent": 4080,
-      "eind_cent": 75015,
+      "bank": {
+        "aantal": 3,
+        "begin_cent": 63125,
+        "bij_cent": 9680,
+        "af_cent": 4080,
+        "eind_cent": 68725
+      },
+      "kas": {
+        "aantal": 0,
+        "begin_cent": 6290,
+        "bij_cent": 0,
+        "af_cent": 0,
+        "eind_cent": 6290
+      },
       "eind_excel_cent": 68725
     },
     {
       "maand": 7,
       "aantal": 0,
-      "begin_cent": 75015,
-      "bij_cent": 0,
-      "af_cent": 0,
-      "eind_cent": 75015,
+      "bank": {
+        "aantal": 0,
+        "begin_cent": 68725,
+        "bij_cent": 0,
+        "af_cent": 0,
+        "eind_cent": 68725
+      },
+      "kas": {
+        "aantal": 0,
+        "begin_cent": 6290,
+        "bij_cent": 0,
+        "af_cent": 0,
+        "eind_cent": 6290
+      },
       "eind_excel_cent": 68725
     },
     {
       "maand": 8,
       "aantal": 1,
-      "begin_cent": 75015,
-      "bij_cent": 0,
-      "af_cent": 3630,
-      "eind_cent": 71385,
+      "bank": {
+        "aantal": 1,
+        "begin_cent": 68725,
+        "bij_cent": 0,
+        "af_cent": 3630,
+        "eind_cent": 65095
+      },
+      "kas": {
+        "aantal": 0,
+        "begin_cent": 6290,
+        "bij_cent": 0,
+        "af_cent": 0,
+        "eind_cent": 6290
+      },
       "eind_excel_cent": 65095
     },
     {
       "maand": 9,
       "aantal": 2,
-      "begin_cent": 71385,
-      "bij_cent": 7260,
-      "af_cent": 3025,
-      "eind_cent": 75620,
+      "bank": {
+        "aantal": 2,
+        "begin_cent": 65095,
+        "bij_cent": 7260,
+        "af_cent": 3025,
+        "eind_cent": 69330
+      },
+      "kas": {
+        "aantal": 0,
+        "begin_cent": 6290,
+        "bij_cent": 0,
+        "af_cent": 0,
+        "eind_cent": 6290
+      },
       "eind_excel_cent": 69330
     },
     {
       "maand": 10,
       "aantal": 1,
-      "begin_cent": 75620,
-      "bij_cent": 0,
-      "af_cent": 2500,
-      "eind_cent": 73120,
+      "bank": {
+        "aantal": 1,
+        "begin_cent": 69330,
+        "bij_cent": 0,
+        "af_cent": 2500,
+        "eind_cent": 66830
+      },
+      "kas": {
+        "aantal": 0,
+        "begin_cent": 6290,
+        "bij_cent": 0,
+        "af_cent": 0,
+        "eind_cent": 6290
+      },
       "eind_excel_cent": 66830
     },
     {
       "maand": 11,
       "aantal": 2,
-      "begin_cent": 73120,
-      "bij_cent": 0,
-      "af_cent": 2057,
-      "eind_cent": 71063,
+      "bank": {
+        "aantal": 1,
+        "begin_cent": 66830,
+        "bij_cent": 0,
+        "af_cent": 605,
+        "eind_cent": 66225
+      },
+      "kas": {
+        "aantal": 1,
+        "begin_cent": 6290,
+        "bij_cent": 0,
+        "af_cent": 1452,
+        "eind_cent": 4838
+      },
       "eind_excel_cent": 66225
     },
     {
       "maand": 12,
       "aantal": 2,
-      "begin_cent": 71063,
-      "bij_cent": 14100,
-      "af_cent": 0,
-      "eind_cent": 85163,
+      "bank": {
+        "aantal": 1,
+        "begin_cent": 66225,
+        "bij_cent": 12100,
+        "af_cent": 0,
+        "eind_cent": 78325
+      },
+      "kas": {
+        "aantal": 1,
+        "begin_cent": 4838,
+        "bij_cent": 2000,
+        "af_cent": 0,
+        "eind_cent": 6838
+      },
       "eind_excel_cent": 78325
     }
   ],
@@ -496,9 +616,18 @@
   ],
   "heel_jaar": {
     "aantal": 23,
-    "bij_cent": 71380,
-    "af_cent": 36217,
-    "eind_cent": 85163,
+    "bank": {
+      "begin_cent": 50000,
+      "bij_cent": 61880,
+      "af_cent": 33555,
+      "eind_cent": 78325
+    },
+    "kas": {
+      "begin_cent": 0,
+      "bij_cent": 9500,
+      "af_cent": 2662,
+      "eind_cent": 6838
+    },
     "omzet_cent": 41223,
     "btw_cent": 8657,
     "voorbelasting_cent": 2730,

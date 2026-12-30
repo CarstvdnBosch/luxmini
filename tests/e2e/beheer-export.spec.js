@@ -10,7 +10,9 @@ import { leesImport } from '../../public/beheer/import-lezen.js';
 const uniek = () => `e2e-export-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 const J = new Date().getFullYear();
 const HULP = 'Download de administratie als Excel voor de accountant, met dezelfde tabbladen als je Excel: een tabblad per maand, OB Aangifte en Q1–Q4 Belastingdienst. De Q-tabbladen zijn eenvoudiger: alleen de bedragen, zonder het formulier en de afbeeldingen.';
-const HULP_KAS = 'Net als je Excel rekent het eindsaldo in het bestand alleen de bank. In Overzicht tellen kasboekingen nog mee tot bank en kas apart worden getoond.';
+// S3b (brief 2026-12-30-beheer-bank-kas, O71): de kasregel noemt het eindsaldo kas van de periode (vervangt de oude HULP_KAS).
+// Kas met de hand: beginsaldo 20,00; maart + 50,00 − 12,50 = 57,50 (daarna geen kasboekingen).
+const HULP_KAS = (bedrag) => `Kassaldo aan het eind van deze periode: ${bedrag}. Dat staat niet in het bestand, want je Excel heeft geen kassaldo.`;
 
 async function open(page, pad = '/beheer#exporteren', { rol = 'schrijven', opslag, wacht = true } = {}) {
   await page.clock.setFixedTime(new Date(J, 4, 15, 10, 0));
@@ -43,10 +45,10 @@ test.describe('exporteren', () => {
       expect(await keuzes(page)).toEqual([`Heel ${J} (januari–december)`, '1e kwartaal (januari–maart)', '2e kwartaal (april–juni) (loopt nog)']);
       await expect(p(page).getByLabel(`Heel ${J} (januari–december)`)).toBeChecked();
       await expect(p(page).locator('#ex-bestand')).toHaveText(`administratie_LUX-Mini_${J}.xlsx`);
-      await expect(p(page).locator('#ex-aantal')).toHaveText('7');
-      // kasboeking in maart: de tweede hulpregel
+      await expect(p(page).locator('#ex-aantal')).toHaveText('8'); // S3b: ook een kasuitgave in maart
+      // kasboekingen in maart: de tweede hulpregel met het eindsaldo kas van de periode
       await expect(p(page).locator('.export-hulp').nth(1)).toBeVisible();
-      await expect(p(page).locator('.export-hulp').nth(1)).toHaveText(HULP_KAS);
+      await expect(p(page).locator('.export-hulp').nth(1)).toHaveText(HULP_KAS('€ 57,50'));
       // 48 px per keuze (O51)
       const hoogtes = await p(page).locator('#ex-periode .seg label').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
       expect(Math.min(...hoogtes)).toBeGreaterThanOrEqual(48);
@@ -62,8 +64,14 @@ test.describe('exporteren', () => {
       const terug = await leesImport(jaar.bytes);
       expect(terug.soort).toBe('ok');
       expect(terug.jaar).toBe(J);
-      expect(terug.aantal).toBe(7);
+      expect(terug.aantal).toBe(8);
       expect(terug.klopt).toBe(true);
+      // het bestand heeft alleen het banksaldo (C10 december = € 333,10), geen kassaldo (criterium 9)
+      expect(terug.maanden[11].eind_excel_cent).toBe(33310);
+
+      // 1e kwartaal: ook kasboekingen, dus de kasregel met het eindsaldo kas van maart
+      await p(page).getByText('1e kwartaal (januari–maart)').click();
+      await expect(p(page).locator('.export-hulp').nth(1)).toHaveText(HULP_KAS('€ 57,50'));
 
       // 2e kwartaal: bestandsnaam en aantal wisselen mee, geen kasboeking → geen tweede hulpregel
       await p(page).getByText('2e kwartaal (april–juni) (loopt nog)').click();
@@ -109,7 +117,7 @@ test.describe('exporteren', () => {
     expect(terug.aantal).toBe(0);
     // terug naar het lopende jaar: heel jaar blijft gekozen
     await p(page).getByLabel('Boekjaar').selectOption(String(J));
-    await expect(p(page).locator('#ex-aantal')).toHaveText('7');
+    await expect(p(page).locator('#ex-aantal')).toHaveText('8');
     // hetzelfde jaar in Boekingen en terug (O23)
     await p(page).getByLabel('Boekjaar').selectOption(String(J - 1));
     await page.getByRole('tab', { name: 'Boekingen' }).click();

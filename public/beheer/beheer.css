@@ -630,3 +630,26 @@ dl.gegevens.export-gegevens { margin: 0 0 12px; }
   .klant-import-kaart .import-meldingen { padding-left: 20px; }
   .klant-import-kaart > .fout { padding-left: 10px; }
 }
+
+/* =====================================================================
+   Bank en kas apart, rubriek aan de goede kant (brief 2026-12-30-beheer-bank-kas, S3b; Ontwerprichting punt 1–4; O58–O72)
+   Hergebruikt .saldi-tabel, .saldo-kaarten, .saldo-regel, dl.maand-saldi, .label-fout en .melding; alleen wat hieronder staat is eigen.
+   ===================================================================== */
+/* Saldi per maand: h4 "Bank" en h4 "Kas" (O58) */
+.rekening-kop { margin: 24px 0 8px; font: 600 16px/1.3 var(--sans); color: var(--inkt); }
+.rekening-saldi:first-of-type .rekening-kop { margin-top: 8px; }
+.saldo-geen-kas { margin: 0; }
+/* Boekingen: per rekening een groepje Bij/Af/Eindsaldo (telefoon 8 px ertussen), vanaf 761 px de eindsaldi rechts onder elkaar */
+dl.maand-saldi + dl.maand-saldi { margin-top: 8px; }
+.maand > .saldo-regel.begin + .saldo-regel.begin { margin-top: -6px; }
+.maand-leeg .saldo-regel.kort { gap: 0 8px; }
+@media (min-width: 761px) {
+  dl.maand-saldi + dl.maand-saldi { margin-top: 2px; }
+}
+/* Invulscherm: rubriek vóór de kant uitgeschakeld, tekst in inkt op grijsblauw (≥ 4,5:1, O66) */
+.boekingen select:disabled { color: var(--inkt); background: var(--grijsblauw); opacity: 1; cursor: not-allowed; }
+.boeking-form #bk-rubriek-hulp { margin: 6px 0 0; }
+.boeking-form #bk-rubriek-oud { margin: 4px 0 0; }
+.rubriek-weg { margin: 4px 0 0; font-weight: 600; }
+.rubriek-weg:empty { margin: 0; }
+.boekingen > .andere-kant-melding { margin: 0 0 16px; max-width: 720px; box-sizing: border-box; }

@@ -5,7 +5,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { maandSaldi, jaarOverzicht, verdelingKlopt, maandVan, eindsaldo, totalen, teltMee } from '../src/beheer/saldi.js';
+import { maandSaldi, rekeningSaldi, jaarOverzicht, verdelingKlopt, maandVan, eindsaldo, totalen, teltMee } from '../src/beheer/saldi.js';
 import { zichtbareMaanden, laatsteDag, maandNaam, toonBedrag } from '../public/beheer/reken.js';
 import { behandelBeheer } from '../src/beheer/api.js';
 import { maakD1Opslag } from '../src/beheer/opslag.js';
@@ -22,29 +22,34 @@ const b = (datum, richting, bedrag_cent, rekening = 'bank', verdeling = null) =>
 // Rekenen per maand (criterium 1 en 5)
 // =====================================================================
 describe('saldi per maand', () => {
-  test('beginsaldo januari = beginsaldo boekjaar; bij = ontvangsten bank en kas, af = uitgaven bank en kas; eind = begin + bij − af', () => {
-    const m = maandSaldi(10000, [
+  // S3b (brief 2026-12-30-beheer-bank-kas): de regel is per rekening; deze toets verwachtte eerst bank en kas samen (161,55)
+  test('beginsaldo januari = beginsaldo boekjaar; per rekening bij = ontvangsten, af = uitgaven; eind = begin + bij − af', () => {
+    const lijst = [
       b('2027-01-05', 'ontvangen', 3500), b('2027-01-06', 'ontvangen', 5000, 'kas'),
       b('2027-01-12', 'uitgegeven', 1895), b('2027-01-31', 'uitgegeven', 450, 'kas'),
-    ]);
-    assert.equal(m.length, 12);
-    // 100,00 + 35,00 + 50,00 − 18,95 − 4,50 = 161,55
-    assert.deepEqual(m[0], { maand: 1, begin_cent: 10000, bij_cent: 8500, af_cent: 2345, eind_cent: 16155, aantal: 4, afwijkend: [] });
+    ];
+    const bank = rekeningSaldi(10000, lijst, 'bank');
+    const kas = rekeningSaldi(0, lijst, 'kas');
+    assert.equal(bank.length, 12);
+    // bank: 100,00 + 35,00 − 18,95 = 116,05; kas: 0,00 + 50,00 − 4,50 = 45,50
+    assert.deepEqual(bank[0], { maand: 1, begin_cent: 10000, bij_cent: 3500, af_cent: 1895, eind_cent: 11605, aantal: 2, afwijkend: [] });
+    assert.deepEqual(kas[0], { maand: 1, begin_cent: 0, bij_cent: 5000, af_cent: 450, eind_cent: 4550, aantal: 2, afwijkend: [] });
   });
 
   test('het saldo schuift door: beginsaldo van een maand = eindsaldo van de maand ervoor, ook over lege maanden heen', () => {
-    const m = maandSaldi(25300, [
+    // S3b: alleen de bank (de kasboeking in maart telt niet mee); eerst stond hier bank en kas samen
+    const m = rekeningSaldi(25300, [
       b('2027-01-05', 'ontvangen', 3500), b('2027-01-12', 'uitgegeven', 1895), b('2027-01-31', 'uitgegeven', 450),
       b('2027-03-03', 'ontvangen', 5000, 'kas'), b('2027-03-15', 'uitgegeven', 695),
       b('2027-06-20', 'ontvangen', 10000), b('2027-06-21', 'uitgegeven', 2450),
-    ]);
-    // januari 253,00 + 35,00 − 18,95 − 4,50 = 264,55; februari leeg; maart + 50,00 − 6,95 = 307,60; juni + 100,00 − 24,50 = 383,10
-    const eind = [26455, 26455, 30760, 30760, 30760, 38310, 38310, 38310, 38310, 38310, 38310, 38310];
+    ], 'bank');
+    // januari 253,00 + 35,00 − 18,95 − 4,50 = 264,55; februari leeg; maart − 6,95 = 257,60; juni + 100,00 − 24,50 = 333,10
+    const eind = [26455, 26455, 25760, 25760, 25760, 33310, 33310, 33310, 33310, 33310, 33310, 33310];
     assert.deepEqual(m.map((x) => x.eind_cent), eind);
     for (let i = 1; i < 12; i++) assert.equal(m[i].begin_cent, m[i - 1].eind_cent, `begin maand ${i + 1} = eind maand ${i}`);
     // lege maand: geen boekingen, bij en af 0, begin = eind
     assert.deepEqual(m[1], { maand: 2, begin_cent: 26455, bij_cent: 0, af_cent: 0, eind_cent: 26455, aantal: 0, afwijkend: [] });
-    assert.equal(m[11].eind_cent, eindsaldo(25300, []) + 3500 + 5000 + 10000 - 1895 - 450 - 695 - 2450);
+    assert.equal(m[11].eind_cent, eindsaldo(25300, []) + 3500 + 10000 - 1895 - 450 - 695 - 2450);
   });
 
   test('negatieve saldi: rood staan mag, ook als beginsaldo, en wordt getoond als "− € …"', () => {
@@ -79,7 +84,7 @@ describe('saldi per maand', () => {
     // eindsaldo december uit de maanden = eindsaldo() van S7 = 5,00 + 10,00 − 3,00 = 12,00
     assert.equal(m[11].eind_cent, 1200);
     assert.equal(eindsaldo(500, lijst), 1200);
-    assert.deepEqual(jaarOverzicht({ jaar: 2027, beginsaldo_cent: 500, boekingen: lijst }).totaal, { begin_cent: 500, bij_cent: 1000, af_cent: 300, eind_cent: 1200 });
+    assert.deepEqual(jaarOverzicht({ jaar: 2027, beginsaldo_cent: 500, boekingen: lijst }).totaal.bank, { begin_cent: 500, bij_cent: 1000, af_cent: 300, eind_cent: 1200 });
   });
 });
 
@@ -98,7 +103,9 @@ describe('controle', () => {
     const o = jaarOverzicht({ jaar: 2027, beginsaldo_cent: 25300, boekingen: [b('2027-01-05', 'ontvangen', 3500)],
       vorig: { jaar: 2026, beginsaldo_cent: 20000, boekingen: [b('2026-11-04', 'ontvangen', 6500), b('2026-12-18', 'uitgegeven', 1200)] } });
     assert.deepEqual(o.controle, { klopt: true, punten: [] });
-    assert.deepEqual(o.totaal, { begin_cent: 25300, bij_cent: 3500, af_cent: 0, eind_cent: 28800 });
+    assert.deepEqual(o.totaal.bank, { begin_cent: 25300, bij_cent: 3500, af_cent: 0, eind_cent: 28800 });
+    assert.deepEqual(o.totaal.kas, { begin_cent: 0, bij_cent: 0, af_cent: 0, eind_cent: 0 });
+    assert.equal(o.kas_in_gebruik, false);
     assert.equal(o.laatste_maand, 1);
     assert.equal(o.aantal, 1);
   });
@@ -116,7 +123,7 @@ describe('controle', () => {
     assert.deepEqual(o.maanden[2].afwijkend, [fout1.id]);
     assert.deepEqual(o.maanden[10].afwijkend, [fout2.id, fout3.id]);
     // het saldo rekent met het bedrag van de boeking, niet met de verdeling (zoals kolom D–G van de Excel)
-    assert.equal(o.totaal.eind_cent, 100 + 4000 - 1000 - 500);
+    assert.equal(o.totaal.bank.eind_cent, 100 + 4000 - 1000 - 500);
   });
 
   test('(b) januari: beginsaldo wijkt af van het eindsaldo december van het vorige jaar (bestaat dat jaar)', () => {
@@ -124,7 +131,7 @@ describe('controle', () => {
     // eindsaldo 2026 = 200,00 + 65,00 − 12,00 = 253,00; beginsaldo 2027 = 250,00
     const o = jaarOverzicht({ jaar: 2027, beginsaldo_cent: 25000, boekingen: [b('2027-03-20', 'ontvangen', 4000, 'bank', [])], vorig });
     assert.deepEqual(o.controle.punten.map((p) => [p.maand, p.soort, p.tekst, p.link]), [
-      [1, 'beginsaldo', 'Januari 2027: het beginsaldo wijkt af van het eindsaldo van december 2026.', 'Naar januari 2027'],
+      [1, 'beginsaldo', 'Januari 2027: het beginsaldo bank wijkt af van het eindsaldo bank van december 2026.', 'Naar januari 2027'],
       [3, 'verdeling', 'Maart 2027: bij 1 boeking telt de verdeling over de rubrieken niet op tot het bedrag.', 'Naar maart 2027'],
     ]);
     assert.equal(o.controle.punten[0].vorig_eind_cent, 25300);
@@ -180,6 +187,7 @@ function maakD1() {
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec(lees('migrations/0001_beheer.sql'));
   db.exec(lees('migrations/0002_facturen.sql'));
+  db.exec(lees('migrations/0003_kas.sql'));
   const voerUit = (sql, params) => {
     const s = db.prepare(sql);
     if (/^\s*SELECT/i.test(sql)) return { results: s.all(...params), meta: { changes: 0 } };
@@ -195,20 +203,24 @@ function maakD1() {
   });
   return { db, d1: { prepare: (sql) => stmt(sql), async batch(l) { await wacht(); db.exec('BEGIN'); try { const u = l.map((s) => s._uit()); db.exec('COMMIT'); return u; } catch (e) { db.exec('ROLLBACK'); throw e; } } } };
 }
-// Zelfde verzonnen gegevens in beide opslagen; met afwijkend klopt 2027 niet (beginsaldo € 250,00 en een dubbel getelde verkoop in maart).
+// Zelfde verzonnen gegevens in beide opslagen (zie scripts/beheer-testopslag.mjs); met afwijkend klopt 2027 niet (beginsaldo bank
+// € 250,00, beginsaldo kas € 15,00, een dubbel getelde verkoop in maart en in juni een ontvangst op een kostenrubriek, S3b).
 function d1Opslag({ afwijkend = false } = {}) {
   const { db, d1 } = maakD1();
-  db.exec(`INSERT INTO boekjaren (jaar, afgesloten, iban, beginsaldo_cent) VALUES (2026, 1, 'NL00TEST0000000000', 20000), (2027, 0, 'NL00TEST0000000000', ${afwijkend ? 25000 : 25300})`);
+  db.exec(`INSERT INTO boekjaren (jaar, afgesloten, iban, beginsaldo_cent, beginsaldo_kas_cent) VALUES (2026, 1, 'NL00TEST0000000000', 20000, 2000),
+    (2027, 0, 'NL00TEST0000000000', ${afwijkend ? 25000 : 25300}, ${afwijkend ? 1500 : 2000})`);
   const rijen = [
     [2026, '2026-11-04', 'ontvangen', 'bank', 6500, [[1300, 6500]]], [2026, '2026-12-18', 'uitgegeven', 'bank', 1200, [[4600, 1200]]],
     [2027, '2027-01-05', 'ontvangen', 'bank', 3500, [[1300, 3500]]], [2027, '2027-01-12', 'uitgegeven', 'bank', 1895, [[4200, 1895]]],
     [2027, '2027-01-31', 'uitgegeven', 'bank', 450, [[4300, 450]]], [2027, '2027-03-03', 'ontvangen', 'kas', 5000, [[1300, 5000]]],
-    [2027, '2027-03-15', 'uitgegeven', 'bank', 695, [[4100, 695]]], [2027, '2027-06-20', 'ontvangen', 'bank', 10000, [[510, 10000]]],
+    [2027, '2027-03-15', 'uitgegeven', 'bank', 695, [[4100, 695]]], [2027, '2027-03-28', 'uitgegeven', 'kas', 1250, [[4100, 1250]]],
+    [2027, '2027-06-20', 'ontvangen', 'bank', 10000, [[510, 10000]]],
     [2027, '2027-06-21', 'uitgegeven', 'bank', 2450, [[1400, 2450]]],
   ];
   if (afwijkend) {
-    rijen.push([2027, '2027-03-20', 'ontvangen', 'bank', 4000, [[1300, 4000], [1500, 840]]], [2027, '2027-06-25', 'ontvangen', 'bank', 1234567, [[1300, 1234567]]]);
-    db.exec("INSERT INTO boekjaren (jaar, afgesloten, iban, beginsaldo_cent) VALUES (2028, 0, 'NL00TEST0000000000', 40000)");
+    rijen.push([2027, '2027-03-20', 'ontvangen', 'bank', 4000, [[1300, 4000], [1500, 840]]], [2027, '2027-06-25', 'ontvangen', 'bank', 1234567, [[1300, 1234567]]],
+      [2027, '2027-06-26', 'ontvangen', 'bank', 1500, [[4200, 1500]]]);
+    db.exec("INSERT INTO boekjaren (jaar, afgesloten, iban, beginsaldo_cent, beginsaldo_kas_cent) VALUES (2028, 0, 'NL00TEST0000000000', 40000, 5250)");
   }
   rijen.forEach(([jaar, datum, richting, rekening, bedrag, verdeling], i) => {
     db.exec(`INSERT INTO boekingen (jaar, datum, omschrijving, rekening, richting, bedrag_cent, btw_code) VALUES (${jaar}, '${datum}', 'Verzonnen ${i}', '${rekening}', '${richting}', ${bedrag}, 0)`);
@@ -241,9 +253,15 @@ for (const [naam, maak, skip] of OPSLAGEN) {
         assert.equal(r.status, 200, rol);
         assert.equal(r.data.jaar, jaar);
         assert.equal(r.data.beginsaldo_cent, 25300);
+        assert.equal(r.data.beginsaldo_kas_cent, 2000);
         const o = r.data.overzicht;
-        assert.deepEqual(o.maanden.map((m) => m.eind_cent), [26455, 26455, 30760, 30760, 30760, 38310, 38310, 38310, 38310, 38310, 38310, 38310]);
-        assert.deepEqual(o.totaal, { begin_cent: 25300, bij_cent: 18500, af_cent: 5490, eind_cent: 38310 });
+        // S3b: bank en kas apart (eerst samen: 383,10). Bank: januari 264,55; maart − 6,95 = 257,60; juni + 100,00 − 24,50 = 333,10.
+        // Kas: 20,00; maart + 50,00 − 12,50 = 57,50.
+        assert.deepEqual(o.maanden.map((m) => m.bank.eind_cent), [26455, 26455, 25760, 25760, 25760, 33310, 33310, 33310, 33310, 33310, 33310, 33310]);
+        assert.deepEqual(o.maanden.map((m) => m.kas.eind_cent), [2000, 2000, 5750, 5750, 5750, 5750, 5750, 5750, 5750, 5750, 5750, 5750]);
+        assert.deepEqual(o.totaal.bank, { begin_cent: 25300, bij_cent: 13500, af_cent: 5490, eind_cent: 33310 });
+        assert.deepEqual(o.totaal.kas, { begin_cent: 2000, bij_cent: 5000, af_cent: 1250, eind_cent: 5750 });
+        assert.equal(o.kas_in_gebruik, true);
         assert.equal(o.laatste_maand, 6);
         assert.deepEqual(o.controle, { klopt: true, punten: [] });
         assert.equal(r.headers.get('Cache-Control'), 'no-store');
@@ -255,15 +273,23 @@ for (const [naam, maak, skip] of OPSLAGEN) {
       const { opslag, jaar } = maak({ afwijkend: true });
       const r = await vraag(opslag, `/api/beheer/overzicht?jaar=${jaar}`, { rol: 'lezen' });
       assert.equal(r.status, 200);
-      assert.deepEqual(r.data.overzicht.controle.punten.map((p) => p.tekst), [
-        `Januari ${jaar}: het beginsaldo wijkt af van het eindsaldo van december ${jaar - 1}.`,
-        `Maart ${jaar}: bij 1 boeking telt de verdeling over de rubrieken niet op tot het bedrag.`,
+      // S3b: per rekening een eigen regel (bank en kas) en de regel "andere kant" in juni; volgorde zoals Ontwerprichting punt 3
+      assert.deepEqual(r.data.overzicht.controle.punten.map((p) => [p.soort, p.rekening ?? null, p.tekst]), [
+        ['beginsaldo', 'bank', `Januari ${jaar}: het beginsaldo bank wijkt af van het eindsaldo bank van december ${jaar - 1}.`],
+        ['beginsaldo', 'kas', `Januari ${jaar}: het beginsaldo kas wijkt af van het eindsaldo kas van december ${jaar - 1}.`],
+        ['verdeling', null, `Maart ${jaar}: bij 1 boeking telt de verdeling over de rubrieken niet op tot het bedrag.`],
+        ['andere-kant', null, `Juni ${jaar}: bij 1 boeking past de rubriek niet bij ontvangen of uitgegeven.`],
       ]);
-      // 250,00 + 35,00 − 18,95 − 4,50 + 50,00 − 6,95 + 40,00 + 100,00 − 24,50 + 12.345,67 = 12.765,77
-      assert.equal(r.data.overzicht.totaal.eind_cent, 1276577);
+      // bank: 250,00 + 35,00 − 18,95 − 4,50 − 6,95 + 40,00 + 100,00 − 24,50 + 12.345,67 + 15,00 = 12.730,77 (eerst samen met de kas)
+      assert.equal(r.data.overzicht.totaal.bank.eind_cent, 1273077);
+      // kas: 15,00 + 50,00 − 12,50 = 52,50
+      assert.equal(r.data.overzicht.totaal.kas.eind_cent, 5250);
       const l = await vraag(opslag, `/api/beheer/boekingen?jaar=${jaar}`);
       assert.equal(l.status, 200);
       const maart = l.data.overzicht.maanden[2];
+      const juni = l.data.overzicht.maanden[5];
+      assert.equal(juni.andere_kant.length, 1);
+      assert.equal(l.data.boekingen.find((x) => x.id === juni.andere_kant[0]).datum, `${jaar}-06-26`);
       assert.equal(maart.afwijkend.length, 1);
       const fout = l.data.boekingen.find((x) => x.id === maart.afwijkend[0]);
       assert.equal(fout.datum, `${jaar}-03-20`);
@@ -275,7 +301,7 @@ for (const [naam, maak, skip] of OPSLAGEN) {
       const leeg = await vraag(opslag, `/api/beheer/overzicht?jaar=${jaar + 1}`);
       assert.equal(leeg.data.overzicht.aantal, 0);
       assert.deepEqual(leeg.data.overzicht.controle.punten.map((p) => [p.soort, p.tekst, p.link]), [
-        ['beginsaldo', `Het beginsaldo op 1 januari ${jaar + 1} wijkt af van het eindsaldo van december ${jaar} (€ 12.765,77). Controleer ${jaar}.`, null],
+        ['beginsaldo', `Het beginsaldo bank op 1 januari ${jaar + 1} wijkt af van het eindsaldo bank van december ${jaar} (€ 12.730,77). Controleer ${jaar}.`, null],
       ]);
     });
 
@@ -311,5 +337,5 @@ test('logs: het overzicht schrijft niets met bedragen of omschrijvingen naar de 
     assert.equal((await vraag(kapot, `/api/beheer/overzicht?jaar=${j}`)).status, 500);
   } finally { Object.assign(console, oud); }
   const alles = regels.join('\n');
-  for (const verboden of ['Testverkoop', 'dubbel geteld', '4000', '42010', '25000', '40,00']) assert.ok(!alles.includes(verboden), `"${verboden}" in de logs`);
+  for (const verboden of ['Testverkoop', 'Testretour', 'dubbel geteld', '4000', '42010', '25000', '40,00', '1500', '52,50']) assert.ok(!alles.includes(verboden), `"${verboden}" in de logs`);
 });

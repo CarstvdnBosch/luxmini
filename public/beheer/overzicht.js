@@ -10,6 +10,9 @@
 // 5b voorbelasting, Te betalen / Terug te vragen); de bedragen rekent de Worker (src/beheer/btw.js), het scherm rondt niets af.
 // S5 (#48; Ontwerprichting S5 punt 1–5, O42–O48): #import (import.js) met "Importeer uit Excel" in "Boekjaren" en de link
 // "Of importeer een boekjaar uit je Excel" in de lege staat (alleen rol schrijven); na importeren Overzicht op dat jaar.
+// S3b (brief 2026-12-30-beheer-bank-kas; Ontwerprichting punt 1, 3; O58–O60, O63, O64, O69, O72): Saldi per maand per rekening
+// (h4 "Bank" en h4 "Kas", elk een eigen tabel of eigen kaarten; nergens bank en kas samen), de Controle per rekening en voor
+// boekingen met een rubriek aan de andere kant, en in Nieuw boekjaar twee beginsaldi (bank en kas).
 import { h, leeg, vervangInhoud, api, bevestig, toonFouten, gekozenBoekjaar, kiesBoekjaar, standaardJaar, naarNieuwBoekjaar } from './boekingen.js';
 import { naarCenten, toonBedrag, toonIban, zichtbareMaanden, maandNaam, kwartaalStand } from './reken.js';
 import { toonImport } from './import.js';
@@ -241,24 +244,26 @@ const regels = (paren) => h('dl', { class: 's-regels' }, paren.map(([dt, cent, k
 
 function jaarBlokken(jaar, data) {
   const o = data.overzicht;
-  // Jaar zonder boekingen (punt 3): de zin en het beginsaldo, zonder saldi; de controle alleen als het beginsaldo afwijkt
-  // (regel b; regel a kan zonder boekingen niet voorkomen)
+  // Jaar zonder boekingen (punt 3; S3b O59): de zin en beide beginsaldi, zonder saldi; de controle alleen als een beginsaldo
+  // afwijkt (regel b; de andere regels kunnen zonder boekingen niet voorkomen)
   if (!o.aantal) {
-    return [o.controle.klopt ? null : controleBlok(jaar, o.controle), h('div', { class: 'overzicht-leeg' },
+    return [o.controle.klopt ? null : controleBlok(jaar, o.controle, false), h('div', { class: 'overzicht-leeg' },
       h('p', { text: `Nog geen boekingen in ${jaar}.` }),
-      h('p', { text: `Beginsaldo op 1 januari ${jaar}: ${saldoTekst(data.beginsaldo_cent)}` }))].filter(Boolean);
+      h('p', { text: `Beginsaldo bank op 1 januari ${jaar}: ${saldoTekst(o.totaal.bank.begin_cent)}` }),
+      h('p', { text: `Beginsaldo kas op 1 januari ${jaar}: ${saldoTekst(o.totaal.kas.begin_cent)}` }))].filter(Boolean);
   }
-  return [controleBlok(jaar, o.controle), data.btw ? btwBlok(jaar, data.btw, o.laatste_maand) : null, saldiBlok(jaar, o)].filter(Boolean);
+  return [controleBlok(jaar, o.controle, o.kas_in_gebruik), data.btw ? btwBlok(jaar, data.btw, o.laatste_maand) : null, saldiBlok(jaar, o)].filter(Boolean);
 }
 
-function controleBlok(jaar, controle) {
+function controleBlok(jaar, controle, kasInGebruik) {
   const kopId = 'ov-controle-kop';
   const kop = h('h3', { class: 'groep-kop', id: kopId, text: 'Controle' });
   let uitslag;
   if (controle.klopt) {
     // Alles klopt (punt 5): vlak op salie, inkt, vinkje; de administratie klopt in zichzelf, daarom de toevoeging over de bank
     uitslag = h('p', { class: 'controle-klopt' }, h('span', { class: 'vink', 'aria-hidden': 'true', text: '✓' }),
-      h('span', { text: `Alles klopt in ${jaar}. Vergelijk het eindsaldo met je bankafschrift.` }));
+      h('span', { text: kasInGebruik ? `Alles klopt in ${jaar}. Vergelijk het eindsaldo bank met je bankafschrift en tel je kas na.`
+        : `Alles klopt in ${jaar}. Vergelijk het eindsaldo bank met je bankafschrift.` }));
   } else if (controle.punten.every((p) => !p.link)) {
     // Jaar zonder boekingen met een afwijkend beginsaldo (S3 ronde 3): alleen de zin van de Worker, zonder maandlink
     uitslag = h('div', { class: 'melding controle-fout' }, controle.punten.map((p) => h('p', { text: p.tekst })));
@@ -273,32 +278,47 @@ function controleBlok(jaar, controle) {
   return h('section', { class: 'controle-blok', 'aria-labelledby': kopId }, kop, uitslag);
 }
 
+// Per rekening (S3b, Ontwerprichting punt 1; O58–O60): h4 "Bank" en h4 "Kas", elk met een eigen tabel (≥ 761 px) of eigen kaarten.
+const REKENING = { bank: { kop: 'Bank', boekingen: 'bankboekingen' }, kas: { kop: 'Kas', boekingen: 'kasboekingen' } };
+
 function saldiBlok(jaar, o) {
   const kopId = 'ov-saldi-kop';
   const n = zichtbareMaanden(jaar, o.laatste_maand);
   const maanden = o.maanden.slice(0, n); // januari → december, alleen de zichtbare maanden (O35)
-  const t = o.totaal;
+  return h('section', { class: 'saldi-blok', 'aria-labelledby': kopId }, h('h3', { class: 'groep-kop', id: kopId, text: 'Saldi per maand' }),
+    rekeningSaldi(jaar, 'bank', maanden, o.totaal.bank, true),
+    rekeningSaldi(jaar, 'kas', maanden, o.totaal.kas, o.kas_in_gebruik));
+}
 
-  // Desktop (≥ 761 px): tabel met caption, th scope en tfoot "Heel <jaar>" (O21, O34)
+function rekeningSaldi(jaar, r, maanden, t, inGebruik) {
+  const kopId = `ov-saldi-${r}-kop`;
+  const kop = h('h4', { class: 'rekening-kop', id: kopId, text: REKENING[r].kop });
+  // Kas niet in gebruik (O59): alleen één zin met het saldo, zonder tabel of kaarten (ook als het beginsaldo kas niet 0 is)
+  if (!inGebruik) {
+    return h('div', { class: 'rekening-saldi', 'data-rekening': r }, kop,
+      h('p', { class: 'saldo-geen-kas' }, `Geen kasboekingen in ${jaar}. Saldo kas het hele jaar: `, h('span', { class: 'nowrap', text: saldoTekst(t.eind_cent) })));
+  }
+
+  // Desktop (≥ 761 px): tabel met caption, th scope en tfoot "Heel <jaar>" (O21, O34); een lege maand is een gewone rij met € 0,00
   const tabel = h('table', { class: 'lijst-tabel saldi-tabel' },
-    h('caption', { class: 'sr-only', text: `Saldi per maand ${jaar}` }),
+    h('caption', { class: 'sr-only', text: `Saldi ${r} per maand ${jaar}` }),
     h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: 'Maand' }),
       ['Beginsaldo', 'Bij', 'Af', 'Eindsaldo'].map((k) => h('th', { scope: 'col', class: 'n', text: k })))),
     h('tbody', {}, maanden.map((m) => h('tr', { class: 'lees' }, h('th', { scope: 'row', text: maandNaam(m.maand, true) }),
-      [m.begin_cent, m.bij_cent, m.af_cent, m.eind_cent].map((c) => h('td', { class: 'n', text: saldoTekst(c) }))))),
+      [m[r].begin_cent, m[r].bij_cent, m[r].af_cent, m[r].eind_cent].map((c) => h('td', { class: 'n', text: saldoTekst(c) }))))),
     h('tfoot', {}, h('tr', {}, h('th', { scope: 'row', text: `Heel ${jaar}` }),
       [t.begin_cent, t.bij_cent, t.af_cent, t.eind_cent].map((c) => h('td', { class: 'n', text: saldoTekst(c) })))));
 
-  // Telefoon: per maand een kaart zonder link (lege maand één regel), daarna "Heel <jaar>"
+  // Telefoon: per maand een kaart zonder link; een maand zonder boekingen op deze rekening één regel (O60), daarna "Heel <jaar>"
   const kaart = (titel, paren) => h('li', { class: 'saldo-kaart' }, h('p', { class: 's-maand', text: titel }), regels(paren));
   const kaarten = h('ul', { class: 'saldo-kaarten' },
-    maanden.map((m) => (m.aantal
-      ? kaart(maandNaam(m.maand, true), [['Beginsaldo', m.begin_cent], ['Bij', m.bij_cent], ['Af', m.af_cent], ['Eindsaldo', m.eind_cent, 'eind']])
-      : h('li', { class: 'saldo-kaart leeg' }, h('p', { class: 'saldo-regel' }, h('span', { text: `${maandNaam(m.maand, true)} · geen boekingen` }), h('span', { class: 'n', text: saldoTekst(m.eind_cent) }))))),
+    maanden.map((m) => (m[r].aantal
+      ? kaart(maandNaam(m.maand, true), [['Beginsaldo', m[r].begin_cent], ['Bij', m[r].bij_cent], ['Af', m[r].af_cent], ['Eindsaldo', m[r].eind_cent, 'eind']])
+      : h('li', { class: 'saldo-kaart leeg' }, h('p', { class: 'saldo-regel' }, h('span', { text: `${maandNaam(m.maand, true)} · geen ${REKENING[r].boekingen}` }), h('span', { class: 'n', text: saldoTekst(m[r].eind_cent) }))))),
     kaart(`Heel ${jaar}`, [['Beginsaldo', t.begin_cent], ['Bij', t.bij_cent], ['Af', t.af_cent], ['Eindsaldo', t.eind_cent, 'eind']]));
   kaarten.lastElementChild.classList.add('heel');
 
-  return h('section', { class: 'saldi-blok', 'aria-labelledby': kopId }, h('h3', { class: 'groep-kop', id: kopId, text: 'Saldi per maand' }), tabel, kaarten);
+  return h('div', { class: 'rekening-saldi', 'data-rekening': r }, kop, tabel, kaarten);
 }
 
 // ---------- Btw per kwartaal (S4; Ontwerprichting S3/S4 punt 6; O5, O13, O21, O39–O41) ----------
@@ -397,33 +417,44 @@ async function toonNieuw(versie) {
     jaarInvoer = jaarBlok.querySelector('input');
     delen.push(jaarBlok);
   }
-  const eind = volgend ? v.vorig.eindsaldo_cent : null;
-  const saldoBlok = veld({
-    id: 'bj-beginsaldo',
-    label: volgend ? `Beginsaldo op 1 januari ${v.jaar}` : 'Beginsaldo op 1 januari',
-    waarde: volgend ? toonBedrag(eind) : '',
-    hulp: volgend ? `Eindsaldo december ${v.vorig.jaar}: ${toonBedrag(eind)}.` : 'Het saldo van je zakelijke rekening en kas samen aan het begin van het jaar.',
-    // een negatief saldo mag (rood staan): inputmode text, want het cijfertoetsenbord van iOS heeft geen minteken
-    attrs: { inputmode: 'text', autocomplete: 'off', spellcheck: 'false' },
-  });
-  const saldo = saldoBlok.querySelector('input');
-  // bij een afwijking van het eindsaldo van december een melding, geen blokkade (punt 2)
-  let afwijking = null;
-  if (volgend) {
-    afwijking = h('p', { class: 'hulp afwijking', id: 'bj-beginsaldo-afwijking', hidden: true, text: `Dit wijkt af van het eindsaldo van december ${v.vorig.jaar} (${toonBedrag(eind)}).` });
-    saldoBlok.append(afwijking);
-    const kijkAfwijking = () => {
-      const c = naarCenten(saldo.value);
-      const wijkt = c !== null && c !== eind;
-      afwijking.hidden = !wijkt;
-      const d = (saldo.getAttribute('aria-describedby') || '').split(' ').filter((x) => x && x !== afwijking.id);
-      if (wijkt) d.push(afwijking.id);
-      saldo.setAttribute('aria-describedby', d.join(' '));
-    };
-    saldo.addEventListener('input', kijkAfwijking);
+  // Twee beginsaldi (S3b criterium 7, O69): bank en kas, elk met een eigen label, hulp en afwijkingsregel; volgorde jaar · bank · kas · IBAN
+  function saldoVeld({ id, rekening, eind, waarde, label, hulp }) {
+    const blok = veld({ id, label, waarde, hulp,
+      // een negatief saldo mag (rood staan): inputmode text, want het cijfertoetsenbord van iOS heeft geen minteken
+      attrs: { inputmode: 'text', autocomplete: 'off', spellcheck: 'false' } });
+    const invoer = blok.querySelector('input');
+    // bij een afwijking van het eindsaldo van december een melding, geen blokkade (punt 2)
+    if (volgend) {
+      const afwijking = h('p', { class: 'hulp afwijking', id: `${id}-afwijking`, hidden: true, text: `Dit wijkt af van het eindsaldo ${rekening} van december ${v.vorig.jaar} (${toonBedrag(eind)}).` });
+      blok.append(afwijking);
+      invoer.addEventListener('input', () => {
+        const c = naarCenten(invoer.value);
+        const wijkt = c !== null && c !== eind;
+        afwijking.hidden = !wijkt;
+        const d = (invoer.getAttribute('aria-describedby') || '').split(' ').filter((x) => x && x !== afwijking.id);
+        if (wijkt) d.push(afwijking.id);
+        invoer.setAttribute('aria-describedby', d.join(' '));
+      });
+    }
+    invoer.addEventListener('blur', () => { const c = naarCenten(invoer.value); if (c !== null) invoer.value = toonBedrag(c); });
+    delen.push(blok);
+    return invoer;
   }
-  saldo.addEventListener('blur', () => { const c = naarCenten(saldo.value); if (c !== null) saldo.value = toonBedrag(c); });
-  delen.push(saldoBlok);
+  const eindBank = volgend ? v.vorig.eindsaldo_cent : null;
+  const eindKas = volgend ? v.vorig.eindsaldo_kas_cent : null;
+  const saldo = saldoVeld({
+    id: 'bj-beginsaldo', rekening: 'bank', eind: eindBank,
+    label: volgend ? `Beginsaldo bank op 1 januari ${v.jaar}` : 'Beginsaldo bank op 1 januari',
+    waarde: volgend ? toonBedrag(eindBank) : '',
+    hulp: volgend ? `Eindsaldo bank december ${v.vorig.jaar}: ${toonBedrag(eindBank)}.` : 'Het saldo van je zakelijke rekening aan het begin van het jaar.',
+  });
+  const kas = saldoVeld({
+    id: 'bj-beginsaldo-kas', rekening: 'kas', eind: eindKas,
+    label: volgend ? `Beginsaldo kas op 1 januari ${v.jaar}` : 'Beginsaldo kas op 1 januari',
+    // eerste jaar: vooraf € 0,00
+    waarde: toonBedrag(volgend ? eindKas : (v.beginsaldo_kas_cent || 0)),
+    hulp: volgend ? `Eindsaldo kas december ${v.vorig.jaar}: ${toonBedrag(eindKas)}.` : 'Het contante geld in je kas aan het begin van het jaar. Geen kas? Laat € 0,00 staan.',
+  });
 
   const ibanBlok = veld({ id: 'bj-iban', label: 'Rekeningnummer (IBAN)', waarde: toonIban(v.iban), hulp: IBAN_HULP,
     attrs: { autocapitalize: 'characters', spellcheck: 'false', autocomplete: 'off' } });
@@ -448,7 +479,7 @@ async function toonNieuw(versie) {
   form.addEventListener('input', wisMelding);
 
   // ----- Fouten (O18): bij het veld, invoer blijft, focus naar de eerste fout -----
-  const VELD = { jaar: jaarInvoer, beginsaldo: saldo, iban };
+  const VELD = { jaar: jaarInvoer, beginsaldo: saldo, beginsaldo_kas: kas, iban };
   const vind = (k) => VELD[k] || null;
   function fouten(velden, melding) {
     const metVeld = Object.fromEntries(Object.entries(velden || {}).filter(([k]) => vind(k)));
@@ -468,7 +499,7 @@ async function toonNieuw(versie) {
     bezig = true;
     knop.disabled = true;
     try {
-      const body = { jaar: volgend ? v.jaar : jaarInvoer.value.trim(), beginsaldo: saldo.value, iban: iban.value };
+      const body = { jaar: volgend ? v.jaar : jaarInvoer.value.trim(), beginsaldo: saldo.value, beginsaldo_kas: kas.value, iban: iban.value };
       const uit = await api('boekjaren', { methode: 'POST', body });
       if (!uit.ok) {
         if (uit.status === 422) fouten(uit.data.velden, uit.data.fout);

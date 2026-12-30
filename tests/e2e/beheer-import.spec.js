@@ -185,8 +185,8 @@ test.describe('voorvertoning en importeren', () => {
     await page.waitForTimeout(100);
     await expect(page.locator('#overzicht-status')).toHaveText('');
     await expect(p.locator('.controle-klopt')).toHaveText('✓Alles klopt: 23 boekingen in 12 maanden. Het eindsaldo van elke maand is gelijk aan dat in je Excel. Bij 2 maanden staat een opmerking; lees ze voordat je importeert.');
-    // kasboekingen: één zin boven "Per maand", geen melding per maand (ronde 3)
-    await expect(p.locator('.import-kas')).toHaveText('Je Excel rekent het eindsaldo zonder kas. Deze vergelijking doet dat ook; in Overzicht tellen kasboekingen nog mee tot bank en kas apart worden getoond.');
+    // kasboekingen: één zin boven "Per maand", geen melding per maand (ronde 3); S3b (O70): de nieuwe zin, variant nieuw jaar
+    await expect(p.locator('.import-kas')).toHaveText('In dit bestand staan kasboekingen. Die komen in de kas, apart van de bank. Het eindsaldo hieronder is alleen de bank, zoals in je Excel. Je Excel heeft geen beginsaldo kas, dus dat wordt € 0,00.');
     await expect(p.locator('.import-meldingen li', { hasText: /kas/i })).toHaveCount(0);
     await expect(p.locator('.controle-klopt .vink')).toHaveAttribute('aria-hidden', 'true');
     await expect(p.locator('dl.import-gegevens dt')).toHaveText(['Boekjaar', 'Rekeningnummer', 'Beginsaldo op 1 januari', 'Btw-codes', 'Wat er gebeurt']);
@@ -285,14 +285,16 @@ test.describe('voorvertoning en importeren', () => {
     const verzoeken = [];
     page.on('request', (r) => { if (r.method() === 'POST') verzoeken.push({ url: r.url(), type: r.headers()['content-type'] || '', body: r.postData() || '' }); });
     await kies(page, bouwXlsx(metJaar(fixtureModel(), J)));
-    await expect(p.locator('dl.import-gegevens dd').last()).toHaveText(`Boekjaar ${J} heeft al 7 boekingen. Die worden vervangen door de 23 uit je Excel.`);
+    // S3b: het lopende jaar heeft ook een kasuitgave (8 boekingen) en een beginsaldo kas van € 20,00 dat blijft staan (O70)
+    await expect(p.locator('dl.import-gegevens dd').last()).toHaveText(`Boekjaar ${J} heeft al 8 boekingen. Die worden vervangen door de 23 uit je Excel.`);
     await expect(p.locator('.import-begin')).toHaveText(`Nu staat bij ${J} een beginsaldo van € 253,00. Na importeren is dat het beginsaldo uit je Excel.`);
+    await expect(p.locator('.import-kas')).toHaveText(`In dit bestand staan kasboekingen. Die komen in de kas, apart van de bank. Het eindsaldo hieronder is alleen de bank, zoals in je Excel. Het beginsaldo kas van ${J} (€ 20,00) blijft staan.`);
     const knop = p.getByRole('button', { name: `Vervang alle boekingen van ${J}` });
     await knop.click();
     const dlg = page.getByRole('dialog', { name: `Alle boekingen van ${J} vervangen?` });
     await expect(dlg).toBeVisible();
     await expect(dlg.locator('dt')).toHaveText(['Nu', 'Na import']);
-    await expect(dlg.locator('dd')).toHaveText(['7', '23']);
+    await expect(dlg.locator('dd')).toHaveText(['8', '23']);
     await expect(dlg).toContainText('Dit kun je niet ongedaan maken.');
     await expect(dlg.getByRole('button', { name: 'Annuleren' })).toBeFocused();
     await page.keyboard.press('Escape');
@@ -309,6 +311,10 @@ test.describe('voorvertoning en importeren', () => {
     expect(JSON.parse(verzoeken[0].body).boekingen).toHaveLength(23);
     const n = await page.evaluate((j) => fetch(`/api/beheer/boekingen?jaar=${j}`).then((r) => r.json()).then((d) => d.boekingen.length), J);
     expect(n).toBe(23);
+    // S3b criterium 8: het beginsaldo kas is blijven staan; de kas uit het bestand: 20,00 + 30,00 + 45,00 − 12,10 − 14,52 + 20,00 = 88,38
+    await expect(paneel(page).locator('.rekening-saldi[data-rekening="kas"]')).toBeVisible();
+    const bj = await page.evaluate((j) => fetch(`/api/beheer/boekjaren/${j}`).then((r) => r.json()).then((d) => d.boekjaar), J);
+    expect([bj.beginsaldo_cent, bj.beginsaldo_kas_cent, bj.eindsaldo_kas_cent]).toEqual([50000, 2000, 8838]);
   });
 
   test('afgesloten jaar: wel de hele voorvertoning, geen importknop (O46)', async ({ page }) => {

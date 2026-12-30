@@ -1,8 +1,11 @@
 // Beheer S3: maandoverzicht met saldi en controle in testmodus (scripts/serveer.mjs; brief 2026-11-07-beheer-administratie,
 // S3 criteria 1–3 en 6; Ontwerprichting S3 punt 1–5 en 7; O6, O13, O14, O17, O33–O38). De testopslag heeft het jaar ervoor
 // (afgesloten), het lopende jaar (open; januari, maart en juni) en het jaar erna (leeg). "afwijkend" (O38): in het lopende jaar wijkt
-// het beginsaldo af en telt in maart de verdeling van één boeking niet op. Verwachte bedragen met de hand uitgerekend:
-// januari 253,00 + 35,00 − 23,45 = 264,55; februari leeg; maart + 50,00 − 6,95 = 307,60; juni + 100,00 − 24,50 = 383,10.
+// het beginsaldo af en telt in maart de verdeling van één boeking niet op. Verwachte bedragen met de hand uitgerekend.
+// S3b (brief 2026-12-30-beheer-bank-kas): bank en kas apart; eerst stonden hier de saldi van bank en kas samen (… 307,60 … 383,10).
+// Bank: januari 253,00 + 35,00 − 23,45 = 264,55; februari leeg; maart − 6,95 = 257,60; juni + 100,00 − 24,50 = 333,10.
+// Kas: beginsaldo 20,00; maart + 50,00 − 12,50 = 57,50. afwijkend: bank begint met 250,00, kas met 15,00, en in juni staat een
+// ontvangst op 4200 (rubriek aan de andere kant).
 // De axe-toetsen van deze schermen staan in beheer-toegankelijkheid.spec.js.
 import { test, expect, wachtOpRust } from './hulp.js';
 
@@ -33,7 +36,8 @@ test.describe('overzicht: controle', () => {
       const p = overzicht(page);
       await expect(p.getByRole('heading', { level: 3 })).toHaveText(rol === 'schrijven' ? ['Controle', 'Btw per kwartaal', 'Saldi per maand', 'Boekjaren'] : ['Controle', 'Btw per kwartaal', 'Saldi per maand']);
       const uitslag = p.locator('.controle-klopt');
-      await expect(uitslag).toHaveText(`✓Alles klopt in ${J}. Vergelijk het eindsaldo met je bankafschrift.`);
+      // S3b (O63): in een jaar met kasboekingen noemt de zin ook de kas
+      await expect(uitslag).toHaveText(`✓Alles klopt in ${J}. Vergelijk het eindsaldo bank met je bankafschrift en tel je kas na.`);
       await expect(uitslag.locator('.vink')).toHaveAttribute('aria-hidden', 'true');
       const kleur = await uitslag.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]);
       expect(kleur).toEqual(['rgb(195, 207, 188)', 'rgb(32, 32, 32)']);
@@ -51,7 +55,8 @@ test.describe('overzicht: controle', () => {
     await open(page, `/beheer#overzicht/${J - 1}`, { rol: 'lezen' });
     const p = overzicht(page);
     await expect(p.locator('.afgesloten-regel')).toHaveText(`Boekjaar ${J - 1} is afgesloten. Je kunt het bekijken en exporteren.`);
-    await expect(p.locator('.controle-klopt')).toContainText(`Alles klopt in ${J - 1}.`);
+    // S3b (O63): het jaar ervoor heeft geen kasboekingen, dus alleen de bank
+    await expect(p.locator('.controle-klopt')).toHaveText(`✓Alles klopt in ${J - 1}. Vergelijk het eindsaldo bank met je bankafschrift.`);
     if (MOBIEL.includes(info.project.name)) expect(await inBeeld(p.locator('.controle-klopt'), page)).toBe(true);
   });
 
@@ -63,15 +68,19 @@ test.describe('overzicht: controle', () => {
       const melding = p.locator('.controle-fout');
       await expect(melding.locator('> p')).toHaveText(`Niet alles klopt in ${J}. Bekijk de maanden hieronder.`);
       await expect(melding).toHaveCSS('border-top-width', '2px');
+      // S3b (O63, O64): eigen regels voor bank en kas en de regel "andere kant", in de volgorde van punt 3
       await expect(melding.locator('li > span')).toHaveText([
-        `Januari ${J}: het beginsaldo wijkt af van het eindsaldo van december ${J - 1}.`,
+        `Januari ${J}: het beginsaldo bank wijkt af van het eindsaldo bank van december ${J - 1}.`,
+        `Januari ${J}: het beginsaldo kas wijkt af van het eindsaldo kas van december ${J - 1}.`,
         `Maart ${J}: bij 1 boeking telt de verdeling over de rubrieken niet op tot het bedrag.`,
+        `Juni ${J}: bij 1 boeking past de rubriek niet bij ontvangen of uitgegeven.`,
       ]);
       const links = melding.getByRole('link');
-      await expect(links).toHaveText([`Naar januari ${J}`, `Naar maart ${J}`]);
+      await expect(links).toHaveText([`Naar januari ${J}`, `Naar januari ${J}`, `Naar maart ${J}`, `Naar juni ${J}`]);
       await expect(links.first()).toHaveAttribute('href', `#boekingen/${J}/01`);
+      await expect(links.nth(3)).toHaveAttribute('href', `#boekingen/${J}/06`);
       for (const b of await links.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(b).toBeGreaterThanOrEqual(44);
-      // O33: de kop en minstens de eerste maandregel zonder scrollen in beeld (ook met "Je kijkt mee")
+      // O33 (en O63): de kop en minstens de eerste maandregel zonder scrollen in beeld (ook met "Je kijkt mee" en vier regels)
       if (MOBIEL.includes(info.project.name)) {
         expect(await inBeeld(p.getByRole('heading', { level: 3, name: 'Controle' }), page)).toBe(true);
         expect(await inBeeld(melding.locator('li').first(), page), 'eerste maandregel in beeld').toBe(true);
@@ -79,7 +88,7 @@ test.describe('overzicht: controle', () => {
 
       // O37: de link naar maart
       const start = Date.now();
-      await links.nth(1).click();
+      await links.nth(2).click();
       await expect(page.getByRole('tab', { name: 'Boekingen' })).toHaveAttribute('aria-selected', 'true');
       const kop = boekingen(page).getByRole('heading', { level: 3, name: `Maart ${J}` });
       await expect(kop).toBeFocused({ timeout: 1000 });
@@ -112,8 +121,22 @@ test.describe('overzicht: controle', () => {
 
       // en de link naar januari
       await page.getByRole('tab', { name: 'Overzicht' }).click();
-      await overzicht(page).getByRole('link', { name: `Naar januari ${J}` }).click();
+      await overzicht(page).getByRole('link', { name: `Naar januari ${J}` }).first().click();
       await expect(boekingen(page).getByRole('heading', { level: 3, name: `Januari ${J}` })).toBeFocused();
+
+      // S3b (O64, O37, O72): de link "andere kant" naar juni, binnen 1 s, focus op de maandkop; de boeking draagt het tekstlabel
+      await page.getByRole('tab', { name: 'Overzicht' }).click();
+      const start2 = Date.now();
+      await overzicht(page).getByRole('link', { name: `Naar juni ${J}` }).click();
+      const juni = boekingen(page).getByRole('heading', { level: 3, name: `Juni ${J}` });
+      await expect(juni).toBeFocused({ timeout: 1000 });
+      expect(Date.now() - start2, 'binnen 1 s').toBeLessThan(1000);
+      const juniBlok = juni.locator('..');
+      await expect(juniBlok.locator('.label-fout:visible')).toHaveText(['Rubriek past niet bij ontvangen']);
+      const juniRij = smal(page) ? juniBlok.locator('.lijst-kaarten li', { hasText: 'Rubriek past niet' }) : juniBlok.locator('tbody tr', { hasText: 'Rubriek past niet' });
+      await expect(juniRij).toContainText('Testretour stof');
+      // rol lezen: geen link naar de boeking (O72); rol schrijven wel
+      await expect(juniRij.locator('a[href^="#boeking/"]')).toHaveCount(rol === 'lezen' ? 0 : 1);
     });
   }
 
@@ -130,10 +153,11 @@ test.describe('overzicht: controle', () => {
   test('leeg jaar met een afwijkend beginsaldo: alleen de zin met wat te doen, zonder maandlink en zonder "Bekijk de maanden", geen saldi (ronde 3)', async ({ page }) => {
     await open(page, `/beheer#overzicht/${J + 1}`, { opslag: 'afwijkend' });
     const p = overzicht(page);
-    await expect(p.locator('.controle-fout')).toHaveText(`Het beginsaldo op 1 januari ${J + 1} wijkt af van het eindsaldo van december ${J} (€ 12.765,77). Controleer ${J}.`);
+    // S3b: alleen de bank wijkt af (de kas klopt: € 52,50); bank 250,00 + … + 12.345,67 + 15,00 = 12.730,77
+    await expect(p.locator('.controle-fout')).toHaveText(`Het beginsaldo bank op 1 januari ${J + 1} wijkt af van het eindsaldo bank van december ${J} (€ 12.730,77). Controleer ${J}.`);
     await expect(p.locator('.controle-fout a, .controle-fout li')).toHaveCount(0);
     await expect(p.locator('.controle-blok')).not.toContainText('Bekijk de maanden');
-    await expect(p.locator('.overzicht-leeg p')).toHaveText([`Nog geen boekingen in ${J + 1}.`, `Beginsaldo op 1 januari ${J + 1}: € 400,00`]);
+    await expect(p.locator('.overzicht-leeg p')).toHaveText([`Nog geen boekingen in ${J + 1}.`, `Beginsaldo bank op 1 januari ${J + 1}: € 400,00`, `Beginsaldo kas op 1 januari ${J + 1}: € 52,50`]);
     await expect(p.locator('.saldi-blok')).toHaveCount(0);
     await expect(p.getByRole('heading', { level: 3 })).toHaveText(['Controle', 'Boekjaren']);
   });
@@ -141,42 +165,75 @@ test.describe('overzicht: controle', () => {
 
 // ---------- Saldi per maand (O13, O34, O35) ----------
 test.describe('overzicht: saldi per maand', () => {
-  test('januari → december t/m de zichtbare maand; desktop tabel met caption, th scope en tfoot "Heel <jaar>", mobiel kaarten met dl', async ({ page }) => {
+  // S3b (O58, O60): per rekening een eigen tabel of eigen kaarten onder h4 "Bank" en h4 "Kas"; nergens bank en kas samen
+  test('januari → december t/m de zichtbare maand; per rekening (h4 Bank, h4 Kas) desktop tabel met caption, th scope en tfoot "Heel <jaar>", mobiel kaarten met dl', async ({ page }) => {
     await open(page);
     const blok = overzicht(page).locator('.saldi-blok');
+    await expect(blok.getByRole('heading', { level: 4 })).toHaveText(['Bank', 'Kas']);
+    const bank = blok.locator('.rekening-saldi[data-rekening="bank"]');
+    const kas = blok.locator('.rekening-saldi[data-rekening="kas"]');
+    const kop = await blok.locator('.rekening-kop').first().evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).fontWeight, getComputedStyle(e).color]);
+    expect(kop).toEqual(['16px', '600', 'rgb(32, 32, 32)']);
     if (!smal(page)) {
-      const tabel = blok.locator('table.saldi-tabel');
-      await expect(tabel).toBeVisible();
-      await expect(blok.locator('.saldo-kaarten')).toBeHidden();
-      await expect(tabel.locator('caption')).toHaveText(`Saldi per maand ${J}`);
-      expect(await tabel.locator('thead th').allTextContents()).toEqual(['Maand', 'Beginsaldo', 'Bij', 'Af', 'Eindsaldo']);
-      expect(await tabel.locator('th').evaluateAll((els) => els.every((e) => e.getAttribute('scope') === (e.closest('thead') ? 'col' : 'row')))).toBe(true);
-      expect(await tabel.locator('tbody th').allTextContents()).toEqual(NAMEN.slice(0, TOT));
-      expect(await tabel.locator('tbody tr').nth(0).locator('td').allTextContents()).toEqual(['€ 253,00', '€ 35,00', '€ 23,45', '€ 264,55']);
-      expect(await tabel.locator('tbody tr').nth(1).locator('td').allTextContents()).toEqual(['€ 264,55', '€ 0,00', '€ 0,00', '€ 264,55']);
-      expect(await tabel.locator('tbody tr').nth(2).locator('td').allTextContents()).toEqual(['€ 264,55', '€ 50,00', '€ 6,95', '€ 307,60']);
-      expect(await tabel.locator('tbody tr').nth(5).locator('td').allTextContents()).toEqual(['€ 307,60', '€ 100,00', '€ 24,50', '€ 383,10']);
-      await expect(tabel.locator('tfoot th')).toHaveText(`Heel ${J}`);
-      expect(await tabel.locator('tfoot td').allTextContents()).toEqual(['€ 253,00', '€ 185,00', '€ 54,90', '€ 383,10']);
-      const m = await tabel.evaluate((t) => ({ breed: t.getBoundingClientRect().width, rechts: getComputedStyle(t.querySelector('td.n')).textAlign, cijfers: getComputedStyle(t.querySelector('td.n')).fontVariantNumeric }));
-      expect(m.breed).toBeLessThanOrEqual(720);
-      expect(m.rechts).toBe('right');
-      expect(m.cijfers).toContain('tabular-nums');
+      await expect(blok.locator('table.saldi-tabel')).toHaveCount(2);
+      await expect(blok.locator('.saldo-kaarten').first()).toBeHidden();
+      for (const [r, loc] of [['bank', bank], ['kas', kas]]) {
+        const tabel = loc.locator('table.saldi-tabel');
+        await expect(tabel).toBeVisible();
+        await expect(tabel.locator('caption')).toHaveText(`Saldi ${r} per maand ${J}`);
+        expect(await tabel.locator('thead th').allTextContents()).toEqual(['Maand', 'Beginsaldo', 'Bij', 'Af', 'Eindsaldo']);
+        expect(await tabel.locator('th').evaluateAll((els) => els.every((e) => e.getAttribute('scope') === (e.closest('thead') ? 'col' : 'row')))).toBe(true);
+        expect(await tabel.locator('tbody th').allTextContents()).toEqual(NAMEN.slice(0, TOT));
+        await expect(tabel.locator('tfoot th')).toHaveText(`Heel ${J}`);
+        const m = await tabel.evaluate((t) => ({ breed: t.getBoundingClientRect().width, rechts: getComputedStyle(t.querySelector('td.n')).textAlign, cijfers: getComputedStyle(t.querySelector('td.n')).fontVariantNumeric }));
+        expect(m.breed).toBeLessThanOrEqual(720);
+        expect(m.rechts).toBe('right');
+        expect(m.cijfers).toContain('tabular-nums');
+      }
+      const tb = bank.locator('table.saldi-tabel');
+      expect(await tb.locator('tbody tr').nth(0).locator('td').allTextContents()).toEqual(['€ 253,00', '€ 35,00', '€ 23,45', '€ 264,55']);
+      expect(await tb.locator('tbody tr').nth(1).locator('td').allTextContents()).toEqual(['€ 264,55', '€ 0,00', '€ 0,00', '€ 264,55']);
+      expect(await tb.locator('tbody tr').nth(2).locator('td').allTextContents()).toEqual(['€ 264,55', '€ 0,00', '€ 6,95', '€ 257,60']);
+      expect(await tb.locator('tbody tr').nth(5).locator('td').allTextContents()).toEqual(['€ 257,60', '€ 100,00', '€ 24,50', '€ 333,10']);
+      expect(await tb.locator('tfoot td').allTextContents()).toEqual(['€ 253,00', '€ 135,00', '€ 54,90', '€ 333,10']);
+      const tk = kas.locator('table.saldi-tabel');
+      // desktop: een maand zonder kasboekingen is een gewone rij met € 0,00
+      expect(await tk.locator('tbody tr').nth(0).locator('td').allTextContents()).toEqual(['€ 20,00', '€ 0,00', '€ 0,00', '€ 20,00']);
+      expect(await tk.locator('tbody tr').nth(2).locator('td').allTextContents()).toEqual(['€ 20,00', '€ 50,00', '€ 12,50', '€ 57,50']);
+      expect(await tk.locator('tfoot td').allTextContents()).toEqual(['€ 20,00', '€ 50,00', '€ 12,50', '€ 57,50']);
     } else {
-      await expect(blok.locator('table')).toBeHidden();
-      const kaarten = blok.locator('.saldo-kaart');
+      await expect(blok.locator('table').first()).toBeHidden();
+      const kaarten = bank.locator('.saldo-kaart');
       await expect(kaarten).toHaveCount(TOT + 1);
+      await expect(kas.locator('.saldo-kaart')).toHaveCount(TOT + 1);
       await expect(kaarten.nth(0).locator('.s-maand')).toHaveText('Januari');
       expect(await kaarten.nth(0).locator('dt').allTextContents()).toEqual(['Beginsaldo', 'Bij', 'Af', 'Eindsaldo']);
       expect(await kaarten.nth(0).locator('dd').allTextContents()).toEqual(['€ 253,00', '€ 35,00', '€ 23,45', '€ 264,55']);
       expect(await kaarten.nth(0).locator('.s-maand').evaluate((e) => getComputedStyle(e).fontWeight)).toBe('600');
-      // lege maand: één regel met het saldo rechts
-      await expect(kaarten.nth(1)).toHaveText('Februari · geen boekingen€ 264,55');
+      // lege maand per rekening: één regel met het saldo rechts (O60)
+      await expect(kaarten.nth(1)).toHaveText('Februari · geen bankboekingen€ 264,55');
+      await expect(kas.locator('.saldo-kaart').nth(0)).toHaveText('Januari · geen kasboekingen€ 20,00');
+      expect(await kas.locator('.saldo-kaart').nth(2).locator('dd').allTextContents()).toEqual(['€ 20,00', '€ 50,00', '€ 12,50', '€ 57,50']);
       await expect(kaarten.last().locator('.s-maand')).toHaveText(`Heel ${J}`);
-      expect(await kaarten.last().locator('dd').allTextContents()).toEqual(['€ 253,00', '€ 185,00', '€ 54,90', '€ 383,10']);
+      expect(await kaarten.last().locator('dd').allTextContents()).toEqual(['€ 253,00', '€ 135,00', '€ 54,90', '€ 333,10']);
+      expect(await kas.locator('.saldo-kaart').last().locator('dd').allTextContents()).toEqual(['€ 20,00', '€ 50,00', '€ 12,50', '€ 57,50']);
       const r = await kaarten.nth(0).locator('dd').first().evaluate((e) => [getComputedStyle(e).fontVariantNumeric, e.getBoundingClientRect().right]);
       expect(r[0]).toContain('tabular-nums');
+      // het bedrag breekt nooit af (O60)
+      expect(await kas.locator('.saldo-kaart.leeg .n').first().evaluate((e) => getComputedStyle(e).whiteSpace)).toBe('nowrap');
     }
+    // nergens één saldo van bank + kas samen (333,10 + 57,50 = 390,60; 264,55 + 20,00 = 284,55)
+    await expect(blok).not.toContainText('390,60');
+    await expect(blok).not.toContainText('284,55');
+    expect(await geenHorizontaalScrollen(page)).toBe(true);
+  });
+
+  test('jaar zonder kasboekingen (O59): onder "Kas" alleen de zin met het saldo, zonder tabel of kaarten', async ({ page }) => {
+    await open(page, `/beheer#overzicht/${J - 1}`, { rol: 'lezen' });
+    const kas = overzicht(page).locator('.rekening-saldi[data-rekening="kas"]');
+    await expect(kas.getByRole('heading', { level: 4 })).toHaveText('Kas');
+    await expect(kas.locator('.saldo-geen-kas')).toHaveText(`Geen kasboekingen in ${J - 1}. Saldo kas het hele jaar: € 20,00`);
+    await expect(kas.locator('table, .saldo-kaarten')).toHaveCount(0);
     expect(await geenHorizontaalScrollen(page)).toBe(true);
   });
 
@@ -204,10 +261,10 @@ test.describe('overzicht: saldi per maand', () => {
     });
   }
 
-  test('jaar zonder boekingen: alleen de zin en het beginsaldo, zonder controle en saldi (O17)', async ({ page }) => {
+  test('jaar zonder boekingen: alleen de zin en beide beginsaldi, zonder controle en saldi (O17, O59)', async ({ page }) => {
     await open(page, `/beheer#overzicht/${J + 1}`);
     const p = overzicht(page);
-    await expect(p.locator('.overzicht-leeg p')).toHaveText([`Nog geen boekingen in ${J + 1}.`, `Beginsaldo op 1 januari ${J + 1}: € 383,10`]);
+    await expect(p.locator('.overzicht-leeg p')).toHaveText([`Nog geen boekingen in ${J + 1}.`, `Beginsaldo bank op 1 januari ${J + 1}: € 333,10`, `Beginsaldo kas op 1 januari ${J + 1}: € 57,50`]);
     await expect(p.locator('.controle-blok, .saldi-blok')).toHaveCount(0);
     await expect(p.getByRole('heading', { level: 3 })).toHaveText(['Boekjaren']);
   });
@@ -223,6 +280,7 @@ test.describe('overzicht: saldi per maand', () => {
     await expect(page.locator('#overzicht-status')).toHaveText(`Boekjaar ${J - 1}`);
     // voorbij jaar: alle twaalf maanden; 200,00 → november + 65,00 → december − 12,00 = 253,00
     if (!smal(page)) {
+      // S3b: het jaar ervoor heeft alleen bankboekingen, dus één tabel (bank)
       await expect(overzicht(page).locator('.saldi-tabel tbody tr')).toHaveCount(12);
       expect(await overzicht(page).locator('.saldi-tabel tfoot td').allTextContents()).toEqual(['€ 200,00', '€ 65,00', '€ 12,00', '€ 253,00']);
     } else {
@@ -241,9 +299,10 @@ for (const breedte of [768, 1440]) {
     test.skip(info.project.name !== 'desktop', 'breedte wordt hier zelf gezet');
     await page.setViewportSize({ width: breedte, height: 900 });
     await open(page, '/beheer#overzicht', { opslag: 'afwijkend' });
-    const tabel = overzicht(page).locator('table.saldi-tabel');
+    // S3b: de banktabel; juni bij 100,00 + 12.345,67 + 15,00 (de ontvangst op 4200) = 12.460,67
+    const tabel = overzicht(page).locator('.rekening-saldi[data-rekening="bank"] table.saldi-tabel');
     await expect(tabel).toBeVisible();
-    await expect(tabel.locator('tbody tr').nth(5).locator('td').nth(1)).toHaveText('€ 12.445,67');
+    await expect(tabel.locator('tbody tr').nth(5).locator('td').nth(1)).toHaveText('€ 12.460,67');
     const m = await tabel.evaluate((t) => ({
       tabel: t.getBoundingClientRect().width,
       kop: [...t.querySelectorAll('thead th')].map((th) => th.getBoundingClientRect().width),
@@ -258,44 +317,66 @@ for (const breedte of [768, 1440]) {
 
 // ---------- Saldi in Boekingen (O14, O35, O36) ----------
 test.describe('boekingen: saldi per maand', () => {
-  test('beginsaldo boven, Bij/Af/Eindsaldo onder; lege maand ≤ 120 px met begin- en eindsaldo; gelijk aan Overzicht', async ({ page }, info) => {
+  // S3b (O61, O62): per rekening; eerst één saldo van bank en kas samen ("Beginsaldo 1 maart", "Totaal", O35-tekst
+  // "Beginsaldo € … · Eindsaldo € …"); nu "bank"/"kas" in de labels en een lege maand met "Saldo bank" en "Saldo kas"
+  test('beginsaldo bank en kas boven, Bij/Af/Eindsaldo per rekening onder; lege maand ≤ 120 px met de saldi per rekening; gelijk aan Overzicht', async ({ page }, info) => {
     if (MOBIEL.includes(info.project.name)) await page.setViewportSize({ width: 390, height: 844 });
     await open(page, '/beheer#boekingen');
     const p = boekingen(page);
     await expect(p.getByRole('heading', { level: 3 })).toHaveText(NAMEN.slice(0, TOT).reverse().map((n) => `${n} ${J}`));
     const maart = p.locator(`#bk-maand-${J}-03`).locator('..');
     const begin = maart.locator('.saldo-regel.begin');
-    await expect(begin).toHaveText('Beginsaldo 1 maart€ 264,55');
+    await expect(begin).toHaveText(['Beginsaldo bank 1 maart€ 264,55', 'Beginsaldo kas 1 maart€ 20,00']);
     // het beginsaldo staat boven de eerste boeking
     const eerste = smal(page) ? maart.locator('.lijst-kaarten li').first() : maart.locator('tbody tr').first();
-    expect((await begin.boundingBox()).y).toBeLessThan((await eerste.boundingBox()).y);
+    expect((await begin.last().boundingBox()).y).toBeLessThan((await eerste.boundingBox()).y);
     const eind = maart.locator('dl.maand-saldi .eind');
-    await expect(eind).toHaveText('Eindsaldo 31 maart€ 307,60');
-    expect(await eind.evaluate((e) => getComputedStyle(e).fontWeight)).toBe('600');
+    await expect(eind).toHaveText(['Eindsaldo bank 31 maart€ 257,60', 'Eindsaldo kas 31 maart€ 57,50']);
+    expect(await eind.first().evaluate((e) => getComputedStyle(e).fontWeight)).toBe('600');
     if (smal(page)) {
-      await expect(maart.locator('dl.maand-saldi > div:visible dt')).toHaveText(['Bij', 'Af', 'Eindsaldo 31 maart']);
-      await expect(maart.locator('dl.maand-saldi > div:visible dd')).toHaveText(['€ 50,00', '€ 6,95', '€ 307,60']);
+      await expect(maart.locator('dl.maand-saldi > div:visible dt')).toHaveText(['Bij bank', 'Af bank', 'Eindsaldo bank 31 maart', 'Bij kas', 'Af kas', 'Eindsaldo kas 31 maart']);
+      await expect(maart.locator('dl.maand-saldi > div:visible dd')).toHaveText(['€ 0,00', '€ 6,95', '€ 257,60', '€ 50,00', '€ 12,50', '€ 57,50']);
+      // twee groepjes met 8 px ertussen
+      const [a, b] = await maart.locator('dl.maand-saldi').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+      expect(Math.round(b.top - a.bottom)).toBe(8);
     } else {
-      await expect(maart.locator('tfoot th')).toHaveText('Totaal');
-      await expect(maart.locator('tfoot th')).toHaveAttribute('scope', 'row');
-      expect(await maart.locator('tfoot td').allTextContents()).toEqual(['€ 50,00', '€ 6,95']);
-      await expect(maart.locator('dl.maand-saldi > div:visible dt')).toHaveText(['Eindsaldo 31 maart']);
-      // de eindsaldoregel staat rechts op de tabelrand
+      await expect(maart.locator('tfoot th')).toHaveText(['Totaal bank', 'Totaal kas']);
+      for (const th of await maart.locator('tfoot th').all()) await expect(th).toHaveAttribute('scope', 'row');
+      expect(await maart.locator('tfoot td').allTextContents()).toEqual(['€ 0,00', '€ 6,95', '€ 50,00', '€ 12,50']);
+      await expect(maart.locator('dl.maand-saldi > div:visible dt')).toHaveText(['Eindsaldo bank 31 maart', 'Eindsaldo kas 31 maart']);
+      // de eindsaldoregels staan rechts op de tabelrand
       const t = await maart.locator('table').boundingBox();
-      const e = await eind.locator('dd').boundingBox();
-      expect(Math.abs((t.x + t.width) - (e.x + e.width))).toBeLessThan(2);
+      for (const dd of await eind.locator('dd').all()) {
+        const e = await dd.boundingBox();
+        expect(Math.abs((t.x + t.width) - (e.x + e.width))).toBeLessThan(2);
+      }
     }
-    // eindsaldo van een maand = beginsaldo van de volgende (februari is leeg)
+    // eindsaldo van een maand = beginsaldo van de volgende, per rekening (februari is leeg)
     const feb = p.locator(`#bk-maand-${J}-02`).locator('..');
     await expect(feb.locator('.maand-zin')).toHaveText('Geen boekingen in februari.');
-    await expect(feb.locator('.saldo-regel')).toHaveText('Beginsaldo € 264,55 · Eindsaldo € 264,55');
+    await expect(feb.locator('.saldo-regel')).toHaveText(['Saldo bank€ 264,55', 'Saldo kas€ 20,00']);
     await expect(feb.locator('table, .lijst-kaarten')).toHaveCount(0);
-    if (MOBIEL.includes(info.project.name)) expect((await feb.boundingBox()).height, 'lege maand ≤ 120 px op 390 px').toBeLessThanOrEqual(120);
-    await expect(p.locator(`#bk-maand-${J}-01`).locator('..').locator('.eind dd')).toHaveText('€ 264,55');
-    await expect(p.locator(`#bk-maand-${J}-06`).locator('..').locator('.eind dd')).toHaveText('€ 383,10');
-    // geen label "Verdeling klopt niet" als alles klopt
+    if (MOBIEL.includes(info.project.name)) expect((await feb.boundingBox()).height, 'lege maand ≤ 120 px op 390 px (O62)').toBeLessThanOrEqual(120);
+    await expect(p.locator(`#bk-maand-${J}-01`).locator('..').locator('.eind dd')).toHaveText(['€ 264,55', '€ 20,00']);
+    await expect(p.locator(`#bk-maand-${J}-06`).locator('..').locator('.eind dd')).toHaveText(['€ 333,10', '€ 57,50']);
+    // (dezelfde bedragen als Overzicht per maand en rekening: zie de test hierboven en tests/beheer-kas.test.js)
+    // geen label "Verdeling klopt niet" of "Rubriek past niet" als alles klopt
     await expect(p.locator('.label-fout')).toHaveCount(0);
     expect(await geenHorizontaalScrollen(page)).toBe(true);
+  });
+
+  test('jaar zonder kasboekingen (O59, punt 2): alleen de bank, met "bank" in de labels', async ({ page }, info) => {
+    if (MOBIEL.includes(info.project.name)) await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, `/beheer#boekingen/${J - 1}`, { rol: 'lezen' });
+    const dec = boekingen(page).locator(`#bk-maand-${J - 1}-12`).locator('..');
+    await expect(dec.locator('.saldo-regel.begin')).toHaveText(['Beginsaldo bank 1 december€ 265,00']);
+    await expect(dec.locator('dl.maand-saldi .eind')).toHaveText(['Eindsaldo bank 31 december€ 253,00']);
+    if (!smal(page)) await expect(dec.locator('tfoot th')).toHaveText(['Totaal bank']);
+    else await expect(dec.locator('dl.maand-saldi > div:visible dt')).toHaveText(['Bij bank', 'Af bank', 'Eindsaldo bank 31 december']);
+    const feb = boekingen(page).locator(`#bk-maand-${J - 1}-02`).locator('..');
+    await expect(feb.locator('.saldo-regel')).toHaveText(['Saldo bank€ 200,00']);
+    if (MOBIEL.includes(info.project.name)) expect((await feb.boundingBox()).height).toBeLessThanOrEqual(120);
+    await expect(boekingen(page).locator('[data-rekening="kas"]')).toHaveCount(0);
   });
 
   test('voorbij jaar: alle twaalf maanden; leeg jaar: alleen de zin', async ({ page }) => {

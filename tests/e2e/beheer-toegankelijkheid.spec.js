@@ -227,12 +227,12 @@ test.describe('overzicht, rol schrijven: nieuw boekjaar, afsluiten en heropenen'
 
     await openOverzicht(page, '/beheer#boekjaar/nieuw', 'schrijven');
     await axe(page, 'nieuw boekjaar, volgend jaar');
-    await page.getByLabel(/^Beginsaldo/).fill('veel');
+    await page.getByLabel(/^Beginsaldo bank/).fill('veel');
     await page.getByRole('button', { name: /^Begin boekjaar/ }).click();
     await expect(page.locator('#paneel-overzicht .fout').first()).toBeVisible();
     await axe(page, 'nieuw boekjaar met fouten');
-    await page.getByLabel(/^Beginsaldo/).fill('1,00');
-    await expect(page.locator('#paneel-overzicht .afwijking')).toBeVisible();
+    await page.getByLabel(/^Beginsaldo bank/).fill('1,00');
+    await expect(page.locator('#paneel-overzicht #bj-beginsaldo-afwijking')).toBeVisible(); // S3b: bank en kas hebben elk een afwijkingsregel
     await axe(page, 'nieuw boekjaar met afwijking');
 
     await openOverzicht(page, '/beheer#boekjaar/nieuw', 'schrijven', { 'x-testopslag': 'leeg' });
@@ -243,7 +243,7 @@ test.describe('overzicht, rol schrijven: nieuw boekjaar, afsluiten en heropenen'
     await axe(page, 'eerste jaar met fouten');
     // Boekingen direct na een nieuw jaar (eerste jaar, met een hier uitgerekend IBAN: er staat er geen letterlijk in de repo)
     await page.getByLabel('Jaar', { exact: true }).fill(String(JAAR));
-    await page.getByLabel(/^Beginsaldo/).fill('0');
+    await page.getByLabel(/^Beginsaldo bank/).fill('0');
     await page.getByLabel('Rekeningnummer (IBAN)').fill(maakIban('NL', 'TEST' + '0000000042'));
     await page.getByRole('button', { name: `Begin boekjaar ${JAAR}` }).click();
     await expect(page.locator('#boeking-status')).toHaveText(`Boekjaar ${JAAR} is begonnen.`);
@@ -489,5 +489,84 @@ test.describe('klanten importeren uit Wix, rol schrijven', () => {
     await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
     await expect(page.locator('#klant-status')).toHaveText('5 klanten toegevoegd.');
     await axe(page, 'klantenlijst na import');
+  });
+});
+
+// ---------- Bank en kas apart, rubriek aan de goede kant (S3b, brief 2026-12-30-beheer-bank-kas; criterium 18, O21, O22, O58–O72) ----------
+// Op elk project (1440, 768, 390 × 844) en op de telefoon ook 390 × 664; beide rollen waar het scherm voor beide bestaat.
+for (const rol of ['schrijven', 'lezen']) {
+  test.describe(`bank en kas, rol ${rol}`, () => {
+    test(`toegankelijkheid: overzicht met bank en kas, zonder kas, met de regels voor bank, kas en andere kant; boekingen met saldi per rekening en het label; export met de kasregel (${rol})`, async ({ page }, info) => {
+      const maten = info.project.name === 'mobiel' ? [{ width: 390, height: 844 }, { width: 390, height: 664 }] : [null];
+      for (const maat of maten) {
+        if (maat) await page.setViewportSize(maat);
+        const w = maat ? ` ${maat.width}×${maat.height}` : '';
+        await openOverzicht(page, '/beheer#overzicht', rol);
+        await expect(page.locator('#paneel-overzicht .rekening-saldi[data-rekening="kas"] h4')).toBeVisible();
+        await axe(page, `overzicht bank en kas ${rol}${w}`);
+        await openOverzicht(page, `/beheer#overzicht/${JAAR - 1}`, rol);
+        await expect(page.locator('#paneel-overzicht .saldo-geen-kas')).toBeVisible();
+        await axe(page, `overzicht zonder kas ${rol}${w}`);
+        await openOverzicht(page, '/beheer#overzicht', rol, { 'x-testopslag': 'afwijkend' });
+        await expect(page.locator('#paneel-overzicht .controle-punten li')).toHaveCount(4);
+        await axe(page, `overzicht met regels bank, kas en andere kant ${rol}${w}`);
+        await page.getByRole('link', { name: `Naar juni ${JAAR}` }).click();
+        await expect(page.locator(`#bk-maand-${JAAR}-06`)).toBeFocused();
+        await expect(page.locator('#paneel-boekingen .label-fout:visible').first()).toBeVisible();
+        await axe(page, `boekingen met het label andere kant ${rol}${w}`);
+        await openBoekingen(page, `/beheer#boekingen/${JAAR - 1}`, rol);
+        await expect(page.locator('#paneel-boekingen .saldo-regel').first()).toBeVisible();
+        await axe(page, `boekingen zonder kas ${rol}${w}`);
+        await page.clock.setFixedTime(new Date(JAAR, 4, 15, 10, 0));
+        await page.setExtraHTTPHeaders({ 'x-testrol': rol, 'x-testsessie': uniek() });
+        await page.goto('about:blank');
+        await page.goto('/beheer#exporteren');
+        await wachtOpRust(page);
+        await expect(page.locator('#paneel-exporteren .export-kas')).toBeVisible();
+        await axe(page, `export met de kasregel ${rol}${w}`);
+      }
+    });
+  });
+}
+
+test.describe('bank en kas, rol schrijven: invullen', () => {
+  test('toegankelijkheid: nieuwe boeking vóór de kant, kant gewisseld, boeking aan de andere kant (met fout), nieuw boekjaar met twee beginsaldi (ook fout en eerste jaar), import met kaszin', async ({ page }, info) => {
+    const maten = info.project.name === 'mobiel' ? [{ width: 390, height: 844 }, { width: 390, height: 664 }] : [null];
+    for (const maat of maten) {
+      if (maat) await page.setViewportSize(maat);
+      const w = maat ? ` ${maat.width}×${maat.height}` : '';
+      await openBoekingen(page, '/beheer#boeking/nieuw', 'schrijven');
+      await expect(page.getByLabel('Rubriek')).toBeDisabled();
+      await axe(page, `nieuwe boeking vóór de kant${w}`);
+      await page.locator('#bk-richting .seg label', { hasText: 'Ontvangen' }).click();
+      await page.getByLabel('Rubriek').selectOption('1300');
+      await page.locator('#bk-richting .seg label', { hasText: 'Uitgegeven' }).click();
+      await expect(page.locator('#bk-rubriek-weg')).not.toHaveText('');
+      await axe(page, `kant gewisseld${w}`);
+      await openBoekingen(page, `/beheer#boekingen/${JAAR}`, 'schrijven', { 'x-testopslag': 'afwijkend' });
+      await page.locator(`#bk-maand-${JAAR}-06`).locator('..').getByRole('link', { name: /Testretour stof/ }).first().click();
+      await expect(page.locator('.andere-kant-melding')).toBeVisible();
+      await axe(page, `boeking aan de andere kant${w}`);
+      await page.getByRole('button', { name: 'Opslaan' }).click();
+      await expect(page.locator('#bk-rubriek + .fout')).toBeVisible();
+      await axe(page, `boeking aan de andere kant met fout${w}`);
+      await openOverzicht(page, '/beheer#boekjaar/nieuw', 'schrijven');
+      await expect(page.getByLabel(/Beginsaldo kas op 1 januari/)).toBeVisible();
+      await axe(page, `nieuw boekjaar met twee beginsaldi${w}`);
+      await page.getByLabel(/Beginsaldo kas op 1 januari/).fill('veel');
+      await page.getByRole('button', { name: /Begin boekjaar/ }).click();
+      await expect(page.locator('#bj-beginsaldo-kas + .fout')).toBeVisible();
+      await axe(page, `nieuw boekjaar met fout${w}`);
+      await openOverzicht(page, '/beheer#boekjaar/nieuw', 'schrijven', { 'x-testopslag': 'leeg' });
+      await expect(page.getByLabel('Beginsaldo kas op 1 januari')).toHaveValue('€ 0,00');
+      await axe(page, `eerste boekjaar${w}`);
+      for (const [model, wat] of [[FIXTURE, 'nieuw jaar'], [bouwXlsx(metJaar(fixtureModel(), JAAR)), 'vervangen']]) {
+        await openOverzicht(page, '/beheer#import', 'schrijven');
+        await page.locator('#imp-bestand').setInputFiles(bestand(model));
+        await page.getByRole('button', { name: 'Bekijk de voorvertoning' }).click();
+        await expect(page.locator('#paneel-overzicht .import-kas')).toBeVisible();
+        await axe(page, `import met kaszin ${wat}${w}`);
+      }
+    }
   });
 });
