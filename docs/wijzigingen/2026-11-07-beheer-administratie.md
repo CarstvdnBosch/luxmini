@@ -345,6 +345,36 @@ Ontwerpcriteria: O15, O16, O21, O22 (plus wat de ontwerper voor het Exporteren-s
 
 Verdeling: S5 = Ontwerprichting S5 punt 1–5 en O42–O49 (+ O2, O7, O13, O15, O18, O20–O23, O32). S6 = Ontwerprichting S6 punt 1–6 en O50–O57 (+ O13, O15, O16, O21–O23). Volgorde: eerst S6 bouwen (export levert de round-trip-fixture voor S5) is toegestaan; de pull requests blijven gescheiden.
 
+### Vergelijking met de echte Excel 2026 (hoofdsessie, 30 dec.; besluiten Carst 30 dec.)
+
+Carst deelde op 30 dec. de echte `administratie_LUX-Mini_2026.xlsx` in de chat. Het bestand en zijn bedragen, omschrijvingen en IBAN komen **nooit** in de repo, tests of briefs; hieronder alleen de indeling (geen gegevens).
+
+**V15 bevestigd (indeling):**
+- Tabbladen `Jan` `Feb` `Mrt` `Apr` `Mei` `Jun` `Jul` `Aug` `Sep` `Okt` `Nov` `Dec`, daarna `OB Aangifte` en `Q1 Belastingdienst` … `Q4 Belastingdienst`.
+- C1 "Lux mini"; D1 het jaar (in Jan een getal, in Feb–Dec de formule `=Jan!$D$1` met opgeslagen waarde); E3 "Periode", E4 `="01-01-"&D1&" t/m 31-01-"&D1`; E5 "Rekeningnummer", E6 IBAN (tekst met spaties); C7 "Beginsaldo", C8 bedrag (Jan een getal, Feb–Dec `=<vorige maand>!C10`); C9 "Eindsaldo", C10 `=C8+E8-E10`; E7 "Totaal bij (EUR)", E8 `=D<somrij>`; E9 "Totaal af (EUR)", E10 `=E<somrij>`; legenda I8–I10 ("1= af te dragen 21%", "2= voorbelasting 21%", "0= tarief 0%") en K8–K10 ("Verkopen", "Inkopen en kosten", "Belasting, onderwijs, verzekeringen, postdiensten, kinderopvang, kansspelen").
+- Rij 14 groepskoppen: D "Bank", F "Kas", I 1, J 2, K "Prive", M "Verkopen", O "Inkopen", Q "Omzetbelasting", S "Kosten". Rij 15 codes: D 1100, F 1000, I "Af te dragen", J "Voorbelasting", K 510, M 1300, O 1400, Q 1500, S–AA 4000–4800. Rij 16 kolomnamen: A "datum", B "dagafschr.", C "omschrijving", D/F "ontvangsten", E/G "uitgaven", K "storting", L "opname", M "ontvangsten", O "uitgaven", Q "ontvangen", R "betaald", S "verzekering", T "porto", U "bedrijfsben.", V "rente/bank", W "km vergoed", X "kantoorkstn", Y "communicatie", Z "representatiekstn", AA "overige kstn", AB–AD "Controle=0". H (btw-code) heeft geen kop.
+- Boekingen vanaf rij 17; de somrij is de eerste rij met `=SUM(D17:D…)` in D (per maand een andere rij, 55–67), zonder "Totaal"-tekst. Formules per rij in I, J, AB–AD zoals V12.
+- Notaties: bedragen `"€" #,##0.00`, datum `d/mm/yy`.
+- **Saldo:** E8/E10 tellen alleen de bank (D/E); kas (F/G) zit niet in het eindsaldo. In 2026 is kas niet gebruikt.
+- **OB Aangifte:** per maand rij 4–15 (jan–dec): H = Verkopen M van de maand, I = H/1,21 (omzet), K = I × 0,21 (btw), M = I van de maand (af te dragen, ter info), Q = J van de maand (voorbelasting), S = K − Q; W4–W7 = som S per kwartaal ("1e kwartaal" … in U4–U7). Het blok links (C3–F27) is een oudere rekenwijze en wordt niet gebruikt voor de aangifte. Dit is precies de rekenwijze van S4.
+- **Q1–Q4 Belastingdienst:** een nagebouwd aangifteformulier met 1a omzet (= som I OB) en 1a btw (= som K OB), 5b voorbelasting (= som Q OB) en "Totaal te betalen/ontvangen" (btw − voorbelasting); verder vaste tekst en twee afbeeldingen.
+
+**Uitkomst van de test met de echte Excel** (de S5-import en S4-btw van branch `wijziging/beheer-import`, lokaal buiten de repo):
+- De import weigerde het bestand eerst: in één rij staat tekst in een bedragkolom (D). Na het weghalen van die ene cel: alle 12 tabbladen gelezen, 103 boekingen, januari–mei eindsaldo exact gelijk aan C10.
+- Vanaf juni wijkt het eindsaldo af door één rij met een onleesbare datum (jaar 1900) die de import oversloeg.
+- Twee rijen waarvan de verdeling niet optelt en één rij zonder bedrag in D–G worden goed gemeld.
+- Btw: 1a omzet en 1a btw per kwartaal exact gelijk aan OB Aangifte; Q3 en Q4 helemaal gelijk. Q1 wijkt af doordat in de Excel één voorbelastingformule (kolom J) naar de verkeerde rij verwijst (de app rekent hier goed); Q2 wijkt alleen af door de overgeslagen rij met de foute datum.
+- Fouten in de Excel zelf (gemeld aan Carst, niet in de repo): een J-formule naar de verkeerde rij, `#REF!` in enkele J/I-formules (zonder gevolg), vaste getallen in plaats van formules in enkele controlecellen, somrij V telt vanaf rij 16, in november ontbreekt de somformule in Z.
+
+**Besluiten Carst (30 dec., chat):**
+1. **Bank en kas apart:** de app toont een banksaldo (gelijk aan de Excel en het bankafschrift) en een apart kassaldo; de export rekent zoals de Excel (E8/E10 bank). Eigen story na S5 (S3b), met een beginsaldo kas (standaard € 0,00).
+2. **Onleesbare datum of datum buiten het boekjaar bij import:** opslaan op de 1e van de maand van het tabblad, met de melding "<Maand>, rij <nr>: de datum is niet te lezen of valt buiten <jaar>. Opgeslagen op 1 <maand> <jaar>; pas de datum aan in Boekingen." (vervangt S5 criterium 3 voor dit geval; zo blijven de saldi gelijk aan de Excel).
+3. **Q-tabs in de export:** ja, een eenvoudige versie per kwartaal (1a omzet, 1a btw, 5b voorbelasting, totaal te betalen/terug te vragen, met formules naar OB Aangifte), zonder de afbeeldingen.
+
+**Besluit hoofdsessie (30 dec.):** tekst in een bedragkolom (D–G) blokkeert de import niet meer; de cel telt als leeg en de rij krijgt de melding "<Maand>, rij <nr>: in kolom <K> staat tekst in plaats van een bedrag; die tekst is niet overgenomen." (tekst in een rubriekkolom idem). Alleen als een rij daardoor geen bedrag meer heeft geldt de bestaande regel "geen bedrag in de kolommen D tot en met G".
+
+**Gevolg voor S6:** de export volgt de echte indeling hierboven (cellen, rijen 14–16, tabnamen, notaties, OB Aangifte in kolommen H–W met W4–W7, plus Q1–Q4 eenvoudig) in plaats van Ontwerprichting S6 punt 4–6; de formules worden per rij correct gezet (de fouten van de Excel komen er niet in). De ontwerper werkt punt 4–6 daarop bij.
+
 ## S8 · ING-bankafschrift importeren *(later, niet in release 1)*
 
 **Als** Carien **wil ik** mijn ING-afschrift inlezen **zodat** ik bankboekingen niet over hoef te typen.
