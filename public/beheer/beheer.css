@@ -409,7 +409,7 @@ dl.maand-saldi .eind { font-weight: 600; }
   display: inline-block; justify-self: start; grid-column: 1 / -1; margin: 2px 0 0; padding: 1px 8px;
   font: 600 16px/1.4 var(--sans); border: 1px solid var(--inkt); border-left: 3px solid var(--terracotta); white-space: nowrap;
 }
-.lijst-tabel td.oms .label-fout { display: block; width: fit-content; margin-top: 4px; } /* geen display: table: die erft border-collapse en verliest zo de padding (S3b ronde 2) */
+.lijst-tabel td.oms .label-fout { display: block; width: fit-content; max-width: 100%; box-sizing: border-box; margin-top: 4px; white-space: normal; } /* breekt binnen de kolom Omschrijving (ontwerpgate S3b ronde 2) */ /* geen display: table: die erft border-collapse en verliest zo de padding (S3b ronde 2) */
 
 /* Overzicht: Controle bovenaan, daarna Saldi per maand, onderaan Boekjaren */
 .overzicht-inhoud > section { margin: 0 0 32px; max-width: 720px; }

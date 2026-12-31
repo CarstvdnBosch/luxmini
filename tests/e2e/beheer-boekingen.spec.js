@@ -421,6 +421,26 @@ test.describe('boekingen: invoeren', () => {
     await expect(page.locator('#paneel-overzicht .controle-blok')).not.toContainText('past de rubriek niet');
   });
 
+  // ontwerpgate S3b ronde 2: het label blijft binnen de kolom Omschrijving (768 px breekt het, 1440 px één regel)
+  for (const breedte of [768, 1440]) {
+    test(`label "Rubriek past niet" in de tabel op ${breedte} px: binnen de kolom Omschrijving`, async ({ page }, info) => {
+      test.skip(info.project.name !== 'desktop', 'breedte wordt hier zelf gezet');
+      await page.setViewportSize({ width: breedte, height: 900 });
+      await open(page, `/beheer#boekingen/${J}`, { opslag: 'afwijkend' });
+      const rij = paneel(page).locator('tbody tr', { hasText: 'Testretour stof' });
+      const label = rij.locator('.label-fout');
+      await expect(label).toHaveText('Rubriek past niet bij ontvangen');
+      const m = await rij.evaluate((tr) => {
+        const l = tr.querySelector('.label-fout').getBoundingClientRect();
+        const r = tr.querySelector('td.rubriek').getBoundingClientRect();
+        const regel = parseFloat(getComputedStyle(tr.querySelector('.label-fout')).lineHeight);
+        return { rechts: l.right, rubriekLinks: r.left, regels: Math.round((l.height - 4) / regel) };
+      });
+      expect(m.rechts, 'label niet over de rubriekkolom').toBeLessThanOrEqual(m.rubriekLinks);
+      if (breedte === 1440) expect(m.regels, 'op 1440 px één regel').toBe(1);
+    });
+  }
+
   test('422 van de Worker bij een rubriek aan de andere kant (O68): melding onder de rubriek, invoer blijft, focus naar de rubriek', async ({ page }) => {
     await open(page, '/beheer#boeking/nieuw');
     await page.locator('#bk-richting .seg label', { hasText: 'Uitgegeven' }).click();
