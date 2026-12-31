@@ -35,6 +35,7 @@ function maakD1() {
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec(lees('migrations/0001_beheer.sql'));
   db.exec(lees('migrations/0002_facturen.sql'));
+  db.exec(lees('migrations/0003_kas.sql'));
   const voerUit = (sql, params) => {
     const s = db.prepare(sql);
     if (/^\s*SELECT/i.test(sql)) return { results: s.all(...params), meta: { changes: 0 } };

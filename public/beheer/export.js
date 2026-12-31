@@ -5,9 +5,9 @@
 // (export-xlsx.js, zelfde rekenmodules als de Worker) en biedt het als download aan. Er wordt niets bewaard of gelogd.
 // Alle tekst via textContent. Het gekozen boekjaar is gedeeld met Boekingen en Overzicht (O23).
 import { h, leeg, api, kiesBoekjaar, standaardJaar } from './boekingen.js';
-import { kwartaalStand, maandNaam } from './reken.js';
+import { kwartaalStand, maandNaam, toonBedrag } from './reken.js';
 import { maakXlsx, bestandsnaam } from './export-xlsx.js';
-import { maandVan, teltMee } from './saldi-basis.js';
+import { maandVan, teltMee, rekeningSaldi } from './saldi-basis.js';
 
 const app = document.getElementById('export-app');
 const statusRegel = document.getElementById('export-status');
@@ -19,7 +19,10 @@ const MELDING = {
   laden: 'De gegevens voor de export konden niet worden geladen. Ververs de pagina.',
 };
 const HULP = 'Download de administratie als Excel voor de accountant, met dezelfde tabbladen als je Excel: een tabblad per maand, OB Aangifte en Q1–Q4 Belastingdienst. De Q-tabbladen zijn eenvoudiger: alleen de bedragen, zonder het formulier en de afbeeldingen.';
-const HULP_KAS = 'Net als je Excel rekent het eindsaldo in het bestand alleen de bank. In Overzicht tellen kasboekingen nog mee tot bank en kas apart worden getoond.';
+// S3b (brief 2026-12-30-beheer-bank-kas, criterium 9, O71): het bestand heeft alleen het banksaldo, zoals de Excel; bij een periode
+// met kasboekingen staat hier het eindsaldo kas van die periode (met saldi-basis.js, dezelfde rekenwijze als Overzicht)
+// het bedrag staat in een span.nowrap, zodat het nooit afbreekt (ontwerpgate S3b ronde 1)
+const HULP_KAS = (cent) => ['Kassaldo aan het eind van deze periode: ', h('span', { class: 'nowrap', text: toonBedrag(cent) }), '. Dat staat niet in het bestand, want je Excel heeft geen kassaldo.'];
 const RANG = ['1e', '2e', '3e', '4e'];
 const optieTekst = (j) => (j.afgesloten ? `${j.jaar} (afgesloten)` : String(j.jaar));
 const meervoud = (n, een, meer) => `${n} ${n === 1 ? een : meer}`;
@@ -103,7 +106,7 @@ async function toonExport(versie, gevraagdJaar) {
   const balk = h('div', { class: 'balkje' }, kop, h('div', { class: 'jaarkeuze' }, h('label', { class: 'veld', for: 'ex-jaar', text: 'Boekjaar' }), keuze));
   const regel = h('p', { class: 'meekijken afgesloten-regel', hidden: true });
   const hulp = h('p', { class: 'hulp export-hulp', text: HULP });
-  const kasHulp = h('p', { class: 'hulp export-hulp', text: HULP_KAS, hidden: true });
+  const kasHulp = h('p', { class: 'hulp export-hulp export-kas', hidden: true });
 
   // Periode (punt 2; O51): keuzerondjes onder elkaar, 48 px per keuze; "Heel <jaar>" standaard
   const periode = h('fieldset', { class: 'keuze groot onder-elkaar export-periode', id: 'ex-periode' }, h('legend', { class: 'veld', text: 'Periode' }));
@@ -118,7 +121,7 @@ async function toonExport(versie, gevraagdJaar) {
   const form = h('form', { class: 'factuur-form export-form', novalidate: true }, periode, samenvatting, leegHulp, h('div', { class: 'acties' }, knop), fout);
 
   let gekozen = 0; // 0 = heel jaar, 1–4 = kwartaal
-  let gegevens = null; // { jaar, afgesloten, iban, beginsaldo_cent, boekingen } van het gekozen jaar
+  let gegevens = null; // { jaar, afgesloten, iban, beginsaldo_cent, beginsaldo_kas_cent, boekingen } van het gekozen jaar
 
   const vanJaar = (j) => jaren.find((x) => x.jaar === j);
   const inPeriode = (b, k) => teltMee(b) && (!k || Math.ceil(maandVan(b) / 3) === k);
@@ -153,7 +156,11 @@ async function toonExport(versie, gevraagdJaar) {
     // jaar zonder boekingen: exporteren mag, met de hulpregel (punt 3)
     leegHulp.hidden = boekingen.length > 0;
     leegHulp.textContent = `Er zijn nog geen boekingen in ${jaar}. Het bestand heeft dan lege maandtabbladen.`;
-    kasHulp.hidden = !boekingen.some((b) => inPeriode(b, gekozen) && b.rekening === 'kas');
+    const metKas = boekingen.some((b) => inPeriode(b, gekozen) && b.rekening === 'kas');
+    kasHulp.hidden = !metKas;
+    // het eindsaldo kas van de laatste maand van de periode (december of de laatste maand van het kwartaal)
+    leeg(kasHulp);
+    if (metKas) kasHulp.append(...HULP_KAS(rekeningSaldi(gegevens.beginsaldo_kas_cent, boekingen, 'kas')[(gekozen ? 3 * gekozen : 12) - 1].eind_cent));
   }
 
   function bijwerken() {

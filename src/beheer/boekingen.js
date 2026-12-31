@@ -2,7 +2,12 @@
 // Bedragen staan als gehele centen (R12). De bedragomzetting is dezelfde code als in het beheerscherm (public/beheer/reken.js).
 // Elke fout is { veld: melding } in gewone taal met wat te doen (O18). Een boeking heeft in release 1 één rubriek
 // (criterium 4); de opslag (tabel verdeling) laat later meer rubrieken toe.
+// S3b (brief 2026-12-30-beheer-bank-kas): een rubriek moet bij de richting passen (KANTEN in public/beheer/rubriek-kanten.js,
+// gedeeld met het invulscherm, de import en de export); anders 422 bij het veld rubriek. De import (importeren) blijft zoals hij was.
 import { naarCenten, toonBedrag, geldigeDatum } from '../../public/beheer/reken.js';
+import { KANTEN, pastBijKant } from '../../public/beheer/rubriek-kanten.js';
+
+export { KANTEN };
 
 export const MAX_BEDRAG = 100000000; // € 1.000.000,00 in centen
 export const MAX = { omschrijving: 200, dagafschrift_nr: 20 };
@@ -40,17 +45,24 @@ const tekst = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : ''
 const geheel = (v) => (typeof v === 'number' && Number.isInteger(v) ? v : /^[0-9]{1,6}$/.test(tekst(v)) ? Number(tekst(v)) : null);
 const VB_DATUM = (jaar) => `bijvoorbeeld 12-03-${jaar}`;
 
+const ANDERE = { ontvangen: 'Uitgegeven', uitgegeven: 'Ontvangen' };
+/** 422-melding bij een rubriek aan de andere kant (Ontwerprichting S3b punt 3). */
+export const meldingAndereKant = (code, naam, richting) =>
+  `Rubriek ${code}${naam ? ` ${naam}` : ''} hoort niet bij ${richting}. Kies een rubriek uit de lijst, of kies ${ANDERE[richting]}.`;
+
 /**
  * Controleert een boeking voor het boekjaar `jaar` (het boekjaar zelf controleert de route: bestaat het, is het open).
  * invoer: { richting, bedrag, datum, omschrijving, rubriek, btw_code, rekening, dagafschrift_nr, verdeling? }
  *   verdeling (optioneel): [{ rubriek, bedrag }]; in release 1 precies één regel die optelt tot het bedrag.
- * rubrieken: de codes die bestaan (tabel rubrieken).
+ * rubrieken: de rubrieken die bestaan (tabel rubrieken), als codes of als { code, naam } (dan noemt de melding de naam).
+ * Buiten de import moet de rubriek bij de richting passen (S3b, KANTEN).
  * importeren (S5): de verdeling is een lijst { rubriekcode, bedrag_cent } van nul of meer rubrieken die niet hoeft op te tellen.
  * Geeft { boeking: { jaar, datum, omschrijving, dagafschrift_nr, rekening, richting, bedrag_cent, btw_code, verdeling }, fouten }.
  */
 export function controleerBoeking(invoer = {}, { jaar, rubrieken = [], importeren = false } = {}) {
   const fouten = {};
-  const bestaat = new Set(rubrieken.map(Number));
+  const naamVan = new Map(rubrieken.map((r) => (r && typeof r === 'object' ? [Number(r.code), r.naam] : [Number(r), ''])));
+  const bestaat = new Set(naamVan.keys());
   const b = { jaar };
 
   b.richting = RICHTINGEN.includes(invoer.richting) ? invoer.richting : null;
@@ -104,8 +116,12 @@ export function controleerBoeking(invoer = {}, { jaar, rubrieken = [], importere
   else if (regels.length > 1) fouten.rubriek = 'Kies één rubriek per boeking.';
   else {
     const r = regels[0] || {};
-    const code = geheel(r.rubriek ?? r.rubriekcode);
-    if (code === null || !bestaat.has(code)) fouten.rubriek = 'Kies een rubriek uit de lijst.';
+    const ruwCode = r.rubriek ?? r.rubriekcode;
+    const code = geheel(ruwCode);
+    // S3b (O65): geen rubriek gekozen → "Kies een rubriek."; een code die niet bestaat → "… uit de lijst."
+    if (ruwCode == null || tekst(String(ruwCode)) === '') fouten.rubriek = 'Kies een rubriek.';
+    else if (code === null || !bestaat.has(code)) fouten.rubriek = 'Kies een rubriek uit de lijst.';
+    else if (b.richting && !pastBijKant(code, b.richting)) fouten.rubriek = meldingAndereKant(code, naamVan.get(code), b.richting);
     const deel = r.bedrag_cent != null ? geheel(r.bedrag_cent) : naarCenten(tekst(r.bedrag));
     if (!fouten.rubriek && !fouten.bedrag && deel !== cent) fouten.verdeling = 'De verdeling over de rubrieken telt niet op tot het bedrag.';
     b.verdeling = [{ rubriekcode: code, bedrag_cent: deel }];

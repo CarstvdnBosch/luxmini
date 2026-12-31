@@ -609,3 +609,8 @@ Latere stories (S3–S7) krijgen bij de start elk een eigen tabel Verloop ondera
 | Accountant / Excel en LibreOffice (V16, criterium 8, O56) | Carst / accountant | |
 | Preview bekeken | Carst | |
 | Live gezet (merge) | Carst | |
+
+## Verloop (S3b, bank en kas apart)
+| Stap | Wie | Uitkomst |
+|---|---|---|
+| Plannen en bouwen | website-planner / website-bouwer | Eigen brief `docs/wijzigingen/2026-12-30-beheer-bank-kas.md` (besluit 1 van "Vergelijking met de echte Excel 2026"); gebouwd 31 dec. op `wijziging/beheer-bank-kas` met migratie `0003_kas.sql` (beginsaldo kas, vóór de merge toe te passen door Carst). Verloop in die brief. |

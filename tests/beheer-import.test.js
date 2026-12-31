@@ -13,7 +13,7 @@ import * as lezen from '../public/beheer/import-lezen.js';
 import { leesImport, maandVanTab, datumUitGetal, datumUitCel, MELDING_BESTAND } from '../public/beheer/import-lezen.js';
 import { openZip, heeftZipHandtekening, ZipFout, MAX_UITGEPAKT_BESTAND, MAX_UITGEPAKT_TOTAAL } from '../public/beheer/zip.js';
 import { leesWerkblad, leesGedeeld, celAdres, kolomNaam, ontsnap, loop } from '../public/beheer/xlsx.js';
-import { maandSaldi } from '../public/beheer/saldi-basis.js';
+import { maandSaldi, rekeningSaldi } from '../public/beheer/saldi-basis.js';
 import * as saldiWorker from '../src/beheer/saldi.js';
 import { btwOverzicht } from '../src/beheer/btw.js';
 import { MAX_BEDRAG, MAX } from '../src/beheer/boekingen.js';
@@ -126,11 +126,14 @@ describe('import van de fixture', () => {
 
   test('de totalen per maand en kwartaal zoals de app ze rekent (S3, S4) zijn gelijk aan de JSON (met de hand berekend)', async () => {
     const uit = await leesImport(FIXTURE);
-    const saldi = maandSaldi(uit.beginsaldo_cent, uit.boekingen);
+    // S3b: per rekening; de bank begint met C8, de kas met 0 (de Excel heeft geen beginsaldo kas)
+    const saldi = { bank: rekeningSaldi(uit.beginsaldo_cent, uit.boekingen, 'bank'), kas: rekeningSaldi(0, uit.boekingen, 'kas') };
     for (const v of VERWACHT.maanden) {
-      const s = saldi[v.maand - 1];
-      assert.deepEqual({ maand: s.maand, aantal: s.aantal, begin_cent: s.begin_cent, bij_cent: s.bij_cent, af_cent: s.af_cent, eind_cent: s.eind_cent },
-        { maand: v.maand, aantal: v.aantal, begin_cent: v.begin_cent, bij_cent: v.bij_cent, af_cent: v.af_cent, eind_cent: v.eind_cent }, `maand ${v.maand}`);
+      for (const r of ['bank', 'kas']) {
+        const s = saldi[r][v.maand - 1];
+        assert.deepEqual({ aantal: s.aantal, begin_cent: s.begin_cent, bij_cent: s.bij_cent, af_cent: s.af_cent, eind_cent: s.eind_cent }, v[r], `${r} maand ${v.maand}`);
+      }
+      assert.equal(saldi.bank[v.maand - 1].eind_cent, v.eind_excel_cent, `banksaldo = C10 maand ${v.maand}`);
     }
     const btw = btwOverzicht(uit.boekingen);
     for (const v of VERWACHT.kwartalen) {
@@ -138,7 +141,8 @@ describe('import van de fixture', () => {
       assert.deepEqual({ kwartaal: k.kwartaal, omzet_cent: k.omzet_cent, btw_cent: k.btw_cent, voorbelasting_cent: k.voorbelasting_cent, saldo_cent: k.saldo_cent }, v);
     }
     const j = VERWACHT.heel_jaar;
-    assert.equal(saldi[11].eind_cent, j.eind_cent);
+    assert.equal(saldi.bank[11].eind_cent, j.bank.eind_cent);
+    assert.equal(saldi.kas[11].eind_cent, j.kas.eind_cent);
     assert.deepEqual([btw.jaar.omzet_cent, btw.jaar.btw_cent, btw.jaar.voorbelasting_cent, btw.jaar.saldo_cent], [j.omzet_cent, j.btw_cent, j.voorbelasting_cent, j.saldo_cent]);
   });
 
@@ -428,6 +432,7 @@ function maakD1() {
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec(lees('migrations/0001_beheer.sql'));
   db.exec(lees('migrations/0002_facturen.sql'));
+  db.exec(lees('migrations/0003_kas.sql'));
   const voerUit = (sql, params) => {
     const s = db.prepare(sql);
     if (/^\s*SELECT/i.test(sql)) return { results: s.all(...params), meta: { changes: 0 } };
@@ -456,7 +461,8 @@ function maakD1() {
 // D1: 2026 afgesloten (2 boekingen), 2027 open met 7 verzonnen boekingen, 2028 open en leeg.
 function d1Opslag() {
   const { db, d1 } = maakD1();
-  db.exec("INSERT INTO boekjaren (jaar, afgesloten, iban, beginsaldo_cent) VALUES (2026, 1, 'NL00TEST0000000000', 20000), (2027, 0, 'NL00TEST0000000000', 25300), (2028, 0, 'NL00TEST0000000000', 38310)");
+  // S3b: 2027 heeft een beginsaldo kas (€ 20,00), dat bij vervangen moet blijven staan
+  db.exec("INSERT INTO boekjaren (jaar, afgesloten, iban, beginsaldo_cent, beginsaldo_kas_cent) VALUES (2026, 1, 'NL00TEST0000000000', 20000, 0), (2027, 0, 'NL00TEST0000000000', 25300, 2000), (2028, 0, 'NL00TEST0000000000', 38310, 0)");
   const rijen = [
     [2026, '2026-11-04', 'ontvangen', 6500, 1300], [2026, '2026-12-18', 'uitgegeven', 1200, 4600],
     [2027, '2027-01-05', 'ontvangen', 3500, 1300], [2027, '2027-01-12', 'uitgegeven', 1895, 4200], [2027, '2027-01-31', 'uitgegeven', 450, 4300],
@@ -467,11 +473,12 @@ function d1Opslag() {
     db.exec(`INSERT INTO boekingen (jaar, datum, omschrijving, rekening, richting, bedrag_cent, btw_code) VALUES (${jaar}, '${datum}', 'Oud verzonnen ${i}', 'bank', '${richting}', ${bedrag}, 0)`);
     db.exec(`INSERT INTO verdeling VALUES (${i + 1}, ${rubriek}, ${bedrag})`);
   });
-  return { db, opslag: maakD1Opslag(d1), open: 2027, dicht: 2026, leeg: 2028, aantalOpen: 7 };
+  return { db, opslag: maakD1Opslag(d1), open: 2027, dicht: 2026, leeg: 2028, aantalOpen: 7, kasOpen: 2000 };
 }
 function geheugenOpslag() {
   const j = new Date().getFullYear();
-  return { opslag: maakTestOpslag(), open: j, dicht: j - 1, leeg: j + 1, aantalOpen: 7 };
+  // S3b: het lopende jaar heeft ook een kasuitgave (8 boekingen) en een beginsaldo kas van € 20,00
+  return { opslag: maakTestOpslag(), open: j, dicht: j - 1, leeg: j + 1, aantalOpen: 8, kasOpen: 2000 };
 }
 const OPSLAGEN = [
   ['D1 (node:sqlite, echte migraties)', d1Opslag, zonderSqlite],
@@ -512,14 +519,21 @@ for (const [naam, maak, skip] of OPSLAGEN) {
       assert.equal(bj.data.boekjaar.afgesloten, false);
       assert.equal(bj.data.boekjaar.iban, 'NL00TEST0000000000');
       assert.equal(bj.data.boekjaar.beginsaldo_cent, 50000);
-      assert.equal(bj.data.boekjaar.eindsaldo_cent, VERWACHT.heel_jaar.eind_cent);
+      // S3b: eindsaldo bank = C10 van december; een nieuw jaar krijgt beginsaldo kas 0 (de Excel kent er geen)
+      assert.equal(bj.data.boekjaar.eindsaldo_cent, VERWACHT.heel_jaar.bank.eind_cent);
+      assert.equal(bj.data.boekjaar.beginsaldo_kas_cent, 0);
+      assert.equal(bj.data.boekjaar.eindsaldo_kas_cent, VERWACHT.heel_jaar.kas.eind_cent);
       const lijst = await haal(o.opslag, '/api/beheer/boekingen?jaar=2024');
       const terug = lijst.data.boekingen.map((b) => ({ datum: b.datum, omschrijving: b.omschrijving, dagafschrift_nr: b.dagafschrift_nr || null, rekening: b.rekening,
         richting: b.richting, bedrag_cent: b.bedrag_cent, btw_code: b.btw_code, verdeling: b.verdeling }));
       const sorteer = (l) => [...l].sort((a, b) => a.datum.localeCompare(b.datum) || a.omschrijving.localeCompare(b.omschrijving));
       assert.deepEqual(sorteer(terug), sorteer(VERWACHT.boekingen));
       const ov = await haal(o.opslag, '/api/beheer/overzicht?jaar=2024');
-      assert.deepEqual(ov.data.overzicht.maanden.map((m) => m.eind_cent), VERWACHT.maanden.map((m) => m.eind_cent));
+      // criterium 3 (S3b): het banksaldo in Overzicht (en Boekingen, dezelfde gegevens) is per maand gelijk aan C10 van de Excel
+      assert.deepEqual(ov.data.overzicht.maanden.map((m) => m.bank.eind_cent), VERWACHT.maanden.map((m) => m.eind_excel_cent));
+      assert.deepEqual(ov.data.overzicht.maanden.map((m) => m.bank), VERWACHT.maanden.map((m) => m.bank));
+      assert.deepEqual(ov.data.overzicht.maanden.map((m) => m.kas), VERWACHT.maanden.map((m) => m.kas));
+      assert.deepEqual(lijst.data.overzicht.maanden, ov.data.overzicht.maanden, 'Boekingen en Overzicht tonen dezelfde saldi');
       assert.deepEqual(ov.data.btw.kwartalen.map((k) => k.saldo_cent), VERWACHT.kwartalen.map((k) => k.saldo_cent));
       assert.equal(ov.data.overzicht.controle.klopt, true);
       // nog een keer met "nieuw": het jaar bestaat nu, dus 409 en niets dubbel
@@ -539,7 +553,13 @@ for (const [naam, maak, skip] of OPSLAGEN) {
       const lijst = (await haal(o.opslag, `/api/beheer/boekingen?jaar=${o.open}`)).data.boekingen;
       assert.equal(lijst.length, 23);
       assert.ok(lijst.every((b) => !/^Oud verzonnen|^Test/.test(b.omschrijving)), 'de oude boekingen zijn weg');
-      assert.equal((await haal(o.opslag, `/api/beheer/boekjaren/${o.open}`)).data.boekjaar.beginsaldo_cent, 50000);
+      const bj = (await haal(o.opslag, `/api/beheer/boekjaren/${o.open}`)).data.boekjaar;
+      assert.equal(bj.beginsaldo_cent, 50000);
+      // S3b criterium 8: bij "Vervang alle boekingen" blijft het beginsaldo kas staan (de Excel kent er geen)
+      assert.equal(bj.beginsaldo_kas_cent, o.kasOpen);
+      // kas uit het bestand (met de hand, zie de JSON): 20,00 + 30,00 + 45,00 − 12,10 − 14,52 + 20,00 = 88,38
+      assert.equal(bj.eindsaldo_kas_cent, 8838);
+      assert.equal(bj.eindsaldo_cent, VERWACHT.heel_jaar.bank.eind_cent, 'de bank zoals C10 van december');
       const twee = lijst.find((b) => b.omschrijving === 'Verzonnen inkoop en telefoon');
       assert.deepEqual(twee.verdeling, [{ rubriekcode: 1400, bedrag_cent: 5000 }, { rubriekcode: 4600, bedrag_cent: 1050 }]);
     });

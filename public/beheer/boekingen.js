@@ -6,7 +6,11 @@
 // S3: bij elke maand het beginsaldo boven en Bij, Af en het eindsaldo onder (O14, O36), lege maanden met de saldi (O17, O35)
 // en #boekingen/<jaar>/<mm> (de maandlink van de controle op Overzicht: die maand krijgt de focus, O37). De saldi rekent de
 // Worker (src/beheer/saldi.js); hier worden ze alleen getoond.
+// S3b (brief 2026-12-30-beheer-bank-kas; Ontwerprichting punt 2–4; O61, O62, O64–O68, O72): de saldi per maand per rekening (bank,
+// en in een jaar met kasboekingen ook kas), het label "Rubriek past niet bij …" en in het invulscherm alleen de rubrieken van de
+// gekozen kant (KANTEN uit rubriek-kanten.js, dezelfde tabel als de Worker).
 import { naarCenten, toonBedrag, toonDatum, MIN, zichtbareMaanden, laatsteDag, maandNaam as naamVanMaand } from './reken.js';
+import { pastBijKant, opAndereKant } from './rubriek-kanten.js';
 
 const app = document.getElementById('boekingen-app');
 const statusRegel = document.getElementById('boeking-status');
@@ -321,7 +325,7 @@ async function toonLijst(versie, gevraagdJaar, gevraagdeMaand = null) {
     }
     // zichtbare maanden, nieuwste eerst (O35): ook lege maanden, met hun saldi; nooit toekomstige maanden zonder boekingen
     for (let m = zichtbareMaanden(j, overzicht.laatste_maand); m >= 1; m--) {
-      inhoud.append(maandBlok(j, overzicht.maanden[m - 1], perMaand.get(m) || [], schrijfbaar));
+      inhoud.append(maandBlok(j, overzicht.maanden[m - 1], perMaand.get(m) || [], schrijfbaar, overzicht.kas_in_gebruik));
     }
     return true;
   }
@@ -346,34 +350,41 @@ function bedragDelen(b) {
 // Een saldoregel: label links, bedrag rechts (tabular-nums); negatief als "− € 12,50" (toonBedrag), nooit alleen kleur.
 const saldoRegel = (label, cent, klasse = '') => h('p', { class: `saldo-regel ${klasse}`.trim() }, h('span', { text: label }), h('span', { class: 'n', text: toonBedrag(cent) }));
 
-function maandBlok(jaar, saldo, boekingen, schrijfbaar) {
+// De rekeningen die een maand toont (S3b): altijd de bank; de kas alleen in een jaar met kasboekingen (O59, O61)
+const REKENING_NAAM = { bank: 'bank', kas: 'kas' };
+
+function maandBlok(jaar, saldo, boekingen, schrijfbaar, kasInGebruik) {
   const mm = String(saldo.maand).padStart(2, '0');
   const klein = naamVanMaand(saldo.maand);
   const naam = `${naamVanMaand(saldo.maand, true)} ${jaar}`;
   const kopId = `bk-maand-${jaar}-${mm}`;
   const kop = h('h3', { class: 'groep-kop', id: kopId, tabindex: '-1', text: naam });
+  const rekeningen = kasInGebruik ? ['bank', 'kas'] : ['bank'];
 
-  // Lege maand (O17, O35): de kop, de zin en één regel met begin- en eindsaldo
+  // Lege maand (O17, O35, O62): de kop, de zin en per rekening één regel met het saldo
   if (!boekingen.length) {
     return h('section', { class: 'maand maand-leeg', 'aria-labelledby': kopId }, kop,
       h('p', { class: 'maand-zin', text: `Geen boekingen in ${klein}.` }),
-      h('p', { class: 'saldo-regel kort', text: `Beginsaldo ${toonBedrag(saldo.begin_cent)} · Eindsaldo ${toonBedrag(saldo.eind_cent)}` }));
+      rekeningen.map((r) => h('p', { class: 'saldo-regel kort', 'data-rekening': r }, h('span', { text: `Saldo ${REKENING_NAAM[r]}` }), h('span', { class: 'n', text: toonBedrag(saldo[r].eind_cent) }))));
   }
 
   const afwijkend = new Set(saldo.afwijkend || []);
-  const foutLabel = () => h('span', { class: 'label-fout', text: 'Verdeling klopt niet' });
+  const andereKant = new Set(saldo.andere_kant || []);
+  const foutLabel = (tekst) => h('span', { class: 'label-fout', text: tekst });
+  // tekstlabels, niet alleen kleur (O37, O64); ook voor rol lezen (O72)
+  const labels = (b) => [afwijkend.has(b.id) ? foutLabel('Verdeling klopt niet') : null,
+    andereKant.has(b.id) ? foutLabel(`Rubriek past niet bij ${b.richting}`) : null];
   const ul = h('ul', { class: 'lijst-kaarten' });
   const tbody = h('tbody');
   for (const b of boekingen) {
     const meta = [toonDatum(b.datum), rubriekNaam(b.rubriek), `btw ${b.btw_code}`, rekeningTekst(b.rekening), b.dagafschrift_nr ? `dagafschrift ${b.dagafschrift_nr}` : null].filter(Boolean).join(' · ');
-    const fout = afwijkend.has(b.id);
-    const delen = [h('span', { class: 'b-oms', text: b.omschrijving }), h('span', { class: 'l-bedrag' }, bedragDelen(b)), h('span', { class: 'l-meta', text: meta }), fout ? foutLabel() : null];
+    const delen = [h('span', { class: 'b-oms', text: b.omschrijving }), h('span', { class: 'l-bedrag' }, bedragDelen(b)), h('span', { class: 'l-meta', text: meta }), labels(b)];
     // rol schrijven in een open boekjaar: de hele kaart is één link (O12); anders geen link, alle velden zichtbaar (O24)
     ul.append(h('li', {}, schrijfbaar ? h('a', { href: `#boeking/${b.id}` }, delen) : h('div', { class: 'b-kaart' }, delen)));
     const uit = b.richting === 'uitgegeven';
     const rij = h('tr', {},
       h('td', { class: 'datum', text: toonDatum(b.datum) }),
-      h('td', { class: 'oms' }, schrijfbaar ? h('a', { href: `#boeking/${b.id}`, text: b.omschrijving }) : b.omschrijving, fout ? foutLabel() : null),
+      h('td', { class: 'oms' }, schrijfbaar ? h('a', { href: `#boeking/${b.id}`, text: b.omschrijving }) : b.omschrijving, labels(b)),
       h('td', { class: 'rubriek', text: rubriekNaam(b.rubriek).replace(/\//g, '/\u200B') }), // mag na "/" breken, nooit midden in een woord
       h('td', { text: String(b.btw_code) }),
       h('td', { text: rekeningTekst(b.rekening) }),
@@ -389,15 +400,17 @@ function maandBlok(jaar, saldo, boekingen, schrijfbaar) {
       ['Datum', 'Omschrijving', 'Rubriek', 'Btw', 'Bank/kas'].map((t) => h('th', { scope: 'col', text: t })),
       h('th', { scope: 'col', class: 'n', text: 'Ontvangen' }), h('th', { scope: 'col', class: 'n', text: 'Uitgegeven' }))),
     tbody,
-    // Totaal van de maand (O36): bij in Ontvangen, af in Uitgegeven
-    h('tfoot', {}, h('tr', {}, h('th', { scope: 'row', colspan: '5', text: 'Totaal' }),
-      h('td', { class: 'n', text: toonBedrag(saldo.bij_cent) }), h('td', { class: 'n', text: toonBedrag(saldo.af_cent) }))));
-  // Onder de maand (O14, O36): op de telefoon Bij, Af en Eindsaldo; vanaf 761 px staan Bij en Af in de tfoot, dus alleen het eindsaldo
+    // Totaal van de maand per rekening (O36, O61): bij in Ontvangen, af in Uitgegeven
+    h('tfoot', {}, rekeningen.map((r) => h('tr', { 'data-rekening': r }, h('th', { scope: 'row', colspan: '5', text: `Totaal ${REKENING_NAAM[r]}` }),
+      h('td', { class: 'n', text: toonBedrag(saldo[r].bij_cent) }), h('td', { class: 'n', text: toonBedrag(saldo[r].af_cent) })))));
+  // Onder de maand (O14, O36, O61): op de telefoon per rekening Bij, Af en Eindsaldo; vanaf 761 px staan Bij en Af in de tfoot,
+  // dus alleen de eindsaldi (rechts, 600)
   const rij = (dt, cent, klasse) => h('div', { class: klasse }, h('dt', { text: dt }), h('dd', { class: 'n', text: toonBedrag(cent) }));
-  const onder = h('dl', { class: 'maand-saldi' },
-    rij('Bij', saldo.bij_cent, 'alleen-smal'), rij('Af', saldo.af_cent, 'alleen-smal'),
-    rij(`Eindsaldo ${laatsteDag(jaar, saldo.maand)} ${klein}`, saldo.eind_cent, 'eind'));
-  return h('section', { class: 'maand', 'aria-labelledby': kopId }, kop, saldoRegel(`Beginsaldo 1 ${klein}`, saldo.begin_cent, 'begin'), ul, tabel, onder);
+  const onder = rekeningen.map((r) => h('dl', { class: 'maand-saldi', 'data-rekening': r },
+    rij(`Bij ${REKENING_NAAM[r]}`, saldo[r].bij_cent, 'alleen-smal'), rij(`Af ${REKENING_NAAM[r]}`, saldo[r].af_cent, 'alleen-smal'),
+    rij(`Eindsaldo ${REKENING_NAAM[r]} ${laatsteDag(jaar, saldo.maand)} ${klein}`, saldo[r].eind_cent, 'eind')));
+  const boven = rekeningen.map((r) => saldoRegel(`Beginsaldo ${REKENING_NAAM[r]} 1 ${klein}`, saldo[r].begin_cent, 'begin'));
+  return h('section', { class: 'maand', 'aria-labelledby': kopId }, kop, boven, ul, tabel, onder);
 }
 
 // ---------- Invulscherm: nieuwe boeking en wijzigen (Ontwerprichting 3, O7–O11, O18, O25–O27) ----------
@@ -446,9 +459,12 @@ async function toonFormulier(versie, id) {
     ? { id: opgeslagen.id, versie: opgeslagen.versie, richting: opgeslagen.richting, bedrag: toonBedrag(opgeslagen.bedrag_cent), datum: opgeslagen.datum,
       omschrijving: opgeslagen.omschrijving, rubriek: opgeslagen.rubriek, btw_code: opgeslagen.btw_code, rekening: opgeslagen.rekening, dagafschrift_nr: opgeslagen.dagafschrift_nr || '' }
     : { id: null, versie: null, richting: null, bedrag: '', datum: standaardDatum, omschrijving: '',
-      rubriek: bestaatRubriek(vorige.rubriek) ? Number(vorige.rubriek) : null, btw_code: 0,
-      rekening: vorige.rekening === 'kas' ? 'kas' : 'bank', dagafschrift_nr: '' };
-  if (!opgeslagen && st.rubriek != null) st.btw_code = lijst.find((r) => r.code === st.rubriek).btw_code;
+      rubriek: null, btw_code: 0, rekening: vorige.rekening === 'kas' ? 'kas' : 'bank', dagafschrift_nr: '' };
+  // S3b (O66): de laatst gebruikte rubriek wordt pas voorgesteld als de kant gekozen is, en alleen als hij daarbij past
+  let voorstel = !opgeslagen && bestaatRubriek(vorige.rubriek) ? Number(vorige.rubriek) : null;
+  // S3b (O65): een opgeslagen boeking met een rubriek aan de andere kant: rubriek leeg tot er een passende is
+  let oudeRubriek = opgeslagen && opAndereKant(opgeslagen) ? opgeslagen.rubriek : null;
+  if (oudeRubriek != null) st.rubriek = null;
   let bewaard = opgeslagen; // de laatst opgeslagen stand (voor de bevestiging bij verwijderen)
 
   const kop = h('h2', { class: 'paneel-kop', tabindex: '-1', text: st.id ? 'Boeking wijzigen' : 'Nieuwe boeking' });
@@ -457,7 +473,7 @@ async function toonFormulier(versie, id) {
   const foutBoven = h('p', { class: 'melding', role: 'alert', tabindex: '-1', hidden: true });
 
   const richting = segmenten({ id: 'bk-richting', legend: 'Ontvangen of uitgegeven', naam: 'bk-richting', klasse: 'groot',
-    keuzes: [['ontvangen', 'Ontvangen'], ['uitgegeven', 'Uitgegeven']], waarde: st.richting, onchange: (w) => { st.richting = w; balkBijwerken(); } });
+    keuzes: [['ontvangen', 'Ontvangen'], ['uitgegeven', 'Uitgegeven']], waarde: st.richting, onchange: (w) => { st.richting = w; balkBijwerken(); kantGewisseld(); } });
   const bedrag = veld({ id: 'bk-bedrag', label: 'Bedrag', waarde: st.bedrag, hulp: 'Bijvoorbeeld 12,50. Zonder minteken; een uitgave kies je hierboven.',
     attrs: { inputmode: 'decimal', autocomplete: 'off' }, oninput: (e) => { st.bedrag = e.target.value; balkBijwerken(); } });
   const bedragInvoer = bedrag.querySelector('input');
@@ -465,33 +481,86 @@ async function toonFormulier(versie, id) {
   const datum = veld({ id: 'bk-datum', label: 'Datum', type: 'date', waarde: st.datum, attrs: { min: `${jaar}-01-01`, max: `${jaar}-12-31` }, oninput: (e) => { st.datum = e.target.value; } });
   const omschrijving = veld({ id: 'bk-omschrijving', label: 'Omschrijving', waarde: st.omschrijving, attrs: { maxlength: '200', autocomplete: 'off' }, oninput: (e) => { st.omschrijving = e.target.value; } });
 
-  // Rubriek met de btw-code als uitleg, aanpasbaar via "Wijzig" zonder de rubriek te wijzigen (O9, O25)
-  const rubriek = h('select', { id: 'bk-rubriek', name: 'bk-rubriek' },
-    st.rubriek == null ? h('option', { value: '', text: 'Kies een rubriek' }) : null,
-    lijst.map((r) => h('option', { value: String(r.code), text: `${r.code} · ${r.naam}` })));
-  rubriek.value = st.rubriek == null ? '' : String(st.rubriek);
+  // Rubriek met de btw-code als uitleg, aanpasbaar via "Wijzig" zonder de rubriek te wijzigen (O9, O25).
+  // S3b (Ontwerprichting punt 4; O66, O67): vóór de kant uitgeschakeld met "Kies eerst ontvangen of uitgegeven"; daarna alleen de
+  // rubrieken van die kant (KANTEN), zonder optgroups. De hulp staat altijd in beeld en in aria-describedby.
+  const RUBRIEK_HULP = 'Welke rubrieken je kunt kiezen, hangt af van ontvangen of uitgegeven.';
+  const rubriek = h('select', { id: 'bk-rubriek', name: 'bk-rubriek', 'aria-describedby': 'bk-rubriek-hulp' });
+  const rubriekHulp = h('p', { class: 'hulp', id: 'bk-rubriek-hulp', text: RUBRIEK_HULP });
+  const rubriekWeg = h('p', { class: 'hulp rubriek-weg', id: 'bk-rubriek-weg', 'aria-live': 'polite' });
+  const naamVan = (code) => { const r = lijst.find((x) => x.code === code); return r ? `${r.code} · ${r.naam}` : String(code); };
+  const tegen = { ontvangen: 'uitgegeven', uitgegeven: 'ontvangen' };
+  const soortVan = { ontvangen: 'ontvangst', uitgegeven: 'uitgave' };
+  const hoofd = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  // O65: bij een opgeslagen boeking aan de andere kant noemt de hulp onder de keuze de oude rubriek
+  const oudeHulp = oudeRubriek != null ? h('p', { class: 'hulp', id: 'bk-rubriek-oud',
+    text: `Deze boeking stond op ${naamVan(oudeRubriek)}. Die rubriek hoort bij ${tegen[st.richting]}. Is het een ${soortVan[tegen[st.richting]]}? Kies dan hierboven ${hoofd(tegen[st.richting])}.` }) : null;
+  if (oudeHulp) rubriek.setAttribute('aria-describedby', 'bk-rubriek-hulp bk-rubriek-oud');
+  function vulRubrieken() {
+    leeg(rubriek);
+    if (!st.richting) {
+      rubriek.disabled = true;
+      rubriek.append(h('option', { value: '', text: 'Kies eerst ontvangen of uitgegeven' }));
+      rubriek.value = '';
+      return;
+    }
+    rubriek.disabled = false;
+    if (st.rubriek == null) rubriek.append(h('option', { value: '', text: 'Kies een rubriek' }));
+    rubriek.append(...lijst.filter((r) => pastBijKant(r.code, st.richting)).map((r) => h('option', { value: String(r.code), text: `${r.code} · ${r.naam}` })));
+    rubriek.value = st.rubriek == null ? '' : String(st.rubriek);
+  }
   const btwTekst = h('span', { id: 'bk-btw-uitleg' });
   const btwKnop = h('button', { class: 'knop-tekst', type: 'button', text: 'Wijzig', 'aria-label': 'Wijzig btw-code', 'aria-expanded': 'false', 'aria-controls': 'bk-btw' });
   const btwKeuze = segmenten({ id: 'bk-btw', legend: 'Btw-code', naam: 'bk-btw', klasse: 'onder-elkaar',
-    keuzes: btwCodes.map((b) => [b.code, `${b.code} · ${b.uitleg}`]), waarde: st.btw_code, onchange: (w) => { st.btw_code = Number(w); btwBijwerken(); } });
+    keuzes: btwCodes.map((b) => [b.code, `${b.code} · ${b.uitleg}`]), waarde: st.btw_code, onchange: (w) => { st.btw_code = Number(w); btwZelf = true; btwBijwerken(); } });
   btwKeuze.hidden = true;
   const zetBtwRadio = () => { for (const r of btwKeuze.querySelectorAll('input')) r.checked = Number(r.value) === Number(st.btw_code); };
-  function btwBijwerken() { btwTekst.textContent = `Btw-code ${st.btw_code} · ${btwUitleg(st.btw_code)}`; }
-  rubriek.addEventListener('change', () => {
-    st.rubriek = rubriek.value ? Number(rubriek.value) : null;
-    const r = lijst.find((x) => x.code === st.rubriek);
+  // S3b ronde 2: zonder rubriek (nog niet gekozen, of leeggemaakt na wisselen van kant) volgt de btw-code nog uit de rubriek,
+  // tenzij hij met "Wijzig" zelf is gekozen
+  let btwZelf = false;
+  function btwBijwerken() {
+    btwTekst.textContent = st.rubriek == null && !btwZelf ? 'Btw-code volgt uit de rubriek' : `Btw-code ${st.btw_code} · ${btwUitleg(st.btw_code)}`;
+  }
+  const kiesRubriek = (code) => {
+    st.rubriek = code;
+    btwZelf = false;
+    const r = lijst.find((x) => x.code === code);
     if (r) { st.btw_code = r.btw_code; zetBtwRadio(); btwBijwerken(); }
+  };
+  rubriek.addEventListener('change', () => {
+    kiesRubriek(rubriek.value ? Number(rubriek.value) : null);
+    rubriekWeg.textContent = '';
     const leegOptie = rubriek.querySelector('option[value=""]');
     if (leegOptie && st.rubriek != null) leegOptie.remove();
   });
+  // Wisselen van kant (O67): 510 en 1500 blijven; past de rubriek niet, dan leeg met een regel (aria-live); nooit stil een andere
+  // rubriek; de focus blijft op het keuzerondje. Een opgeslagen boeking aan de andere kant krijgt bij de passende kant zijn rubriek terug.
+  function kantGewisseld() {
+    rubriekWeg.textContent = '';
+    if (st.rubriek != null && !pastBijKant(st.rubriek, st.richting)) {
+      rubriekWeg.textContent = `${naamVan(st.rubriek)} past niet bij ${st.richting} en is weggehaald. Kies een rubriek.`;
+      st.rubriek = null;
+    } else if (st.rubriek == null && oudeRubriek != null && pastBijKant(oudeRubriek, st.richting)) {
+      st.rubriek = oudeRubriek; // de opgeslagen rubriek en btw-code (niet de standaard)
+    } else if (st.rubriek == null && voorstel != null) {
+      if (pastBijKant(voorstel, st.richting)) kiesRubriek(voorstel);
+      voorstel = null; // alleen bij de eerste keuze van de kant
+    }
+    vulRubrieken();
+    btwBijwerken();
+  }
+  vulRubrieken();
   btwKnop.addEventListener('click', () => {
     btwKeuze.hidden = !btwKeuze.hidden;
     btwKnop.setAttribute('aria-expanded', String(!btwKeuze.hidden));
     if (!btwKeuze.hidden) (btwKeuze.querySelector('input:checked') || btwKeuze.querySelector('input')).focus();
   });
   btwBijwerken();
-  const rubriekBlok = h('div', { class: 'veld-blok' }, h('label', { class: 'veld', for: 'bk-rubriek', text: 'Rubriek' }), rubriek,
+  const rubriekBlok = h('div', { class: 'veld-blok' }, h('label', { class: 'veld', for: 'bk-rubriek', text: 'Rubriek' }), rubriek, rubriekHulp, oudeHulp, rubriekWeg,
     h('p', { class: 'hulp btw-regel' }, btwTekst, btwKnop), btwKeuze);
+  // O65: de melding staat direct onder de kop (statisch, geen role=alert)
+  const andereKantMelding = oudeRubriek != null ? h('p', { class: 'melding andere-kant-melding',
+    text: `De rubriek van deze boeking past niet bij ${st.richting}. Kies hieronder een rubriek die past.` }) : null;
 
   const rekening = segmenten({ id: 'bk-rekening', legend: 'Bank of kas', naam: 'bk-rekening', keuzes: [['bank', 'Bank'], ['kas', 'Kas']], waarde: st.rekening, onchange: (w) => { st.rekening = w; } });
   const meer = h('details', { class: 'inklap', open: !!st.dagafschrift_nr }, h('summary', { text: 'Meer: dagafschrift-nr' }),
@@ -576,6 +645,13 @@ async function toonFormulier(versie, id) {
       st.id = bewaard.id;
       st.versie = bewaard.versie;
       bewaarLaatst(st.rubriek, st.rekening);
+      if (oudeRubriek != null) {
+        // opgeslagen met een passende rubriek: de melding en de hulp over de oude rubriek zijn niet meer nodig (O65)
+        oudeRubriek = null;
+        if (andereKantMelding) andereKantMelding.remove();
+        if (oudeHulp) oudeHulp.remove();
+        rubriek.setAttribute('aria-describedby', [...(rubriek.getAttribute('aria-describedby') || '').split(' ')].filter((x) => x && x !== 'bk-rubriek-oud').join(' '));
+      }
       if (nieuw) {
         if (history.replaceState) history.replaceState(null, '', '#boeking/' + st.id);
         kop.textContent = 'Boeking wijzigen';
@@ -606,7 +682,7 @@ async function toonFormulier(versie, id) {
     location.hash = `#boekingen/${jaar}`;
   });
 
-  if (!scherm(versie, h('a', { class: 'terug', href: `#boekingen/${jaar}`, text: '← Boekingen' }), kop, jaarRegel, form)) return null;
+  if (!scherm(versie, h('a', { class: 'terug', href: `#boekingen/${jaar}`, text: '← Boekingen' }), kop, jaarRegel, andereKantMelding, form)) return null;
   volgToetsenbord();
   return kop;
 }

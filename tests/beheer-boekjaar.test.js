@@ -4,7 +4,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { eindsaldo, totalen } from '../src/beheer/saldi.js';
+import { eindsaldo, totalen, eindsaldi, rekeningEindsaldo } from '../src/beheer/saldi.js';
 import { controleerBoekjaar, jaarUit } from '../src/beheer/boekjaar.js';
 import { iban97 } from '../src/beheer/factuur.js';
 import { behandelBeheer } from '../src/beheer/api.js';
@@ -32,6 +32,7 @@ function maakD1() {
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec(lees('migrations/0001_beheer.sql'));
   db.exec(lees('migrations/0002_facturen.sql'));
+  db.exec(lees('migrations/0003_kas.sql'));
   const voerUit = (sql, params) => {
     const s = db.prepare(sql);
     if (/^\s*SELECT/i.test(sql)) return { results: s.all(...params), meta: { changes: 0 } };
@@ -59,27 +60,29 @@ function maakD1() {
 }
 
 // Zelfde opbouw in beide opslagen: het jaar ervoor afgesloten, het nieuwste jaar open met verzonnen boekingen.
-// D1: 2026 dicht, 2027 open (beginsaldo € 253,00; + 35,00 + 50,00 + 100,00 − 18,95 − 4,50 − 6,95 − 24,50 = € 383,10).
+// D1: 2026 dicht, 2027 open. S3b: bank (beginsaldo € 253,00; + 35,00 + 100,00 − 18,95 − 4,50 − 6,95 − 24,50 = € 333,10) en kas
+// (beginsaldo € 20,00; + 50,00 − 12,50 = € 57,50) apart; eerst stond hier bank en kas samen (€ 383,10).
 function d1Opslag({ leeg = false } = {}) {
   const { db, d1 } = maakD1();
   if (!leeg) {
-    db.exec("INSERT INTO boekjaren (jaar, afgesloten, iban, beginsaldo_cent) VALUES (2026, 1, 'NL00TEST0000000000', 20000), (2027, 0, 'NL00TEST0000000000', 25300)");
+    db.exec("INSERT INTO boekjaren (jaar, afgesloten, iban, beginsaldo_cent, beginsaldo_kas_cent) VALUES (2026, 1, 'NL00TEST0000000000', 20000, 2000), (2027, 0, 'NL00TEST0000000000', 25300, 2000)");
     const rijen = [
       ['2027-01-05', 'ontvangen', 'bank', 3500, 1300, 1], ['2027-01-12', 'uitgegeven', 'bank', 1895, 4200, 2], ['2027-01-31', 'uitgegeven', 'bank', 450, 4300, 0],
       ['2027-03-03', 'ontvangen', 'kas', 5000, 1300, 1], ['2027-03-15', 'uitgegeven', 'bank', 695, 4100, 0], ['2027-06-20', 'ontvangen', 'bank', 10000, 510, 0],
-      ['2027-06-21', 'uitgegeven', 'bank', 2450, 1400, 2],
+      ['2027-06-21', 'uitgegeven', 'bank', 2450, 1400, 2], ['2027-03-28', 'uitgegeven', 'kas', 1250, 4100, 0],
     ];
     rijen.forEach(([datum, richting, rekening, bedrag, rubriek, btw], i) => {
       db.exec(`INSERT INTO boekingen (jaar, datum, omschrijving, rekening, richting, bedrag_cent, btw_code) VALUES (2027, '${datum}', 'Verzonnen ${i}', '${rekening}', '${richting}', ${bedrag}, ${btw})`);
       db.exec(`INSERT INTO verdeling VALUES (${i + 1}, ${rubriek}, ${bedrag})`);
     });
   }
-  return { db, opslag: maakD1Opslag(d1), nieuwste: 2027, dicht: 2026, eind: 38310, iban: '' };
+  return { db, opslag: maakD1Opslag(d1), nieuwste: 2027, dicht: 2026, eind: 33310, eindKas: 5750, iban: '' };
 }
-// Testopslag: het jaar ervoor dicht, het lopende jaar open, het jaar erna open en leeg (beginsaldo € 383,10 = eindsaldo lopend jaar).
+// Testopslag: het jaar ervoor dicht, het lopende jaar open, het jaar erna open en leeg (S3b: beginsaldo bank € 333,10 en kas
+// € 57,50 = de eindsaldi van het lopende jaar; zonder boekingen blijven ze zo).
 function geheugenOpslag({ leeg = false } = {}) {
   const j = new Date().getFullYear();
-  return { opslag: maakTestOpslag({ leeg }), nieuwste: j + 1, dicht: j - 1, eind: 38310, iban: 'NL00TEST0000000000' };
+  return { opslag: maakTestOpslag({ leeg }), nieuwste: j + 1, dicht: j - 1, eind: 33310, eindKas: 5750, iban: 'NL00TEST0000000000' };
 }
 const OPSLAGEN = [
   ['D1 (node:sqlite, echte migraties)', d1Opslag, zonderSqlite],
@@ -103,19 +106,23 @@ const boeking = (jaar) => ({ jaar, richting: 'uitgegeven', bedrag: '12,50', datu
 // =====================================================================
 // Eén gedeelde rekenfunctie (saldi.js): eindsaldo december = begin + ontvangen − uitgegeven (V4)
 // =====================================================================
-test('saldi: eindsaldo = beginsaldo + ontvangen − uitgegeven, bank en kas samen, ook negatief', () => {
+// S3b (brief 2026-12-30-beheer-bank-kas): eerst bank en kas samen (161,55); nu per rekening
+test('saldi: eindsaldo = beginsaldo + ontvangen − uitgegeven, per rekening (bank en kas apart), ook negatief', () => {
   // S3 ronde 2: een boeking telt alleen mee met een leesbare datum (gedeeld filter teltMee), dus de voorbeelden hebben er een
   const lijst = [
     { datum: '2027-03-01', richting: 'ontvangen', rekening: 'bank', bedrag_cent: 3500 }, { datum: '2027-03-01', richting: 'ontvangen', rekening: 'kas', bedrag_cent: 5000 },
     { datum: '2027-03-01', richting: 'uitgegeven', rekening: 'bank', bedrag_cent: 1895 }, { datum: '2027-03-01', richting: 'uitgegeven', rekening: 'kas', bedrag_cent: 450 },
   ];
-  assert.deepEqual(totalen(lijst), { bij: 8500, af: 2345 });
-  assert.equal(eindsaldo(10000, lijst), 16155);
+  // bank 100,00 + 35,00 − 18,95 = 116,05; kas 20,00 + 50,00 − 4,50 = 65,50
+  assert.equal(rekeningEindsaldo(10000, lijst, 'bank'), 11605);
+  assert.equal(rekeningEindsaldo(2000, lijst, 'kas'), 6550);
+  assert.deepEqual(eindsaldi({ beginsaldo_cent: 10000, beginsaldo_kas_cent: 2000 }, lijst), { bank: 11605, kas: 6550 });
+  assert.deepEqual(totalen(lijst.filter((b) => b.rekening === 'bank')), { bij: 3500, af: 1895 });
   assert.equal(eindsaldo(0, []), 0, 'een leeg jaar: eindsaldo = beginsaldo');
   assert.equal(eindsaldo(-5000, []), -5000, 'rood staan mag');
   assert.equal(eindsaldo(1000, [{ datum: '2027-12-31', richting: 'uitgegeven', bedrag_cent: 2500 }]), -1500);
   // de route gebruikt deze functie (niet dubbel gebouwd), S3 later ook
-  assert.match(lees('src/beheer/boekjaar-api.js'), /import \{ eindsaldo \} from '\.\/saldi\.js'/);
+  assert.match(lees('src/beheer/boekjaar-api.js'), /import \{ eindsaldi \} from '\.\/saldi\.js'/);
 });
 
 // =====================================================================
@@ -125,7 +132,8 @@ describe('validatie nieuw boekjaar', () => {
   test('een goede invoer: jaar, centen, IBAN zonder spaties in hoofdletters', () => {
     const { boekjaar, fouten } = controleerBoekjaar({ jaar: '2027', beginsaldo: '€ 1.234,56', iban: IBAN.toLowerCase().replace(/(.{4})/g, '$1 ') });
     assert.deepEqual(fouten, {});
-    assert.deepEqual(boekjaar, { jaar: 2027, beginsaldo_cent: 123456, iban: IBAN });
+    // S3b: zonder kasveld (een aanroep van vóór S3b) beginsaldo kas 0
+    assert.deepEqual(boekjaar, { jaar: 2027, beginsaldo_cent: 123456, beginsaldo_kas_cent: 0, iban: IBAN });
   });
   test('beginsaldo mag 0 en negatief zijn (met "-" en met het echte minteken), maar is verplicht en hooguit € 1.000.000,00', () => {
     assert.equal(controleerBoekjaar({ jaar: 2027, beginsaldo: '0', iban: IBAN }).boekjaar.beginsaldo_cent, 0);
@@ -162,16 +170,20 @@ for (const [naam, maak, skip] of OPSLAGEN) {
       assert.equal(v.jaar, new Date().getUTCFullYear());
       assert.equal(v.iban, o.iban, 'IBAN uit Instellingen voor facturen (of leeg)');
       assert.equal(v.vorig, null);
-      const r = await post(o.opslag, '/api/beheer/boekjaren', { jaar: '2030', beginsaldo: '-12,34', iban: IBAN });
+      assert.equal(v.beginsaldo_kas_cent, 0, 'S3b: eerste jaar beginsaldo kas vooraf € 0,00');
+      const r = await post(o.opslag, '/api/beheer/boekjaren', { jaar: '2030', beginsaldo: '-12,34', beginsaldo_kas: '7,50', iban: IBAN });
       assert.equal(r.status, 201, JSON.stringify(r.data));
-      assert.deepEqual(r.data.boekjaar, { jaar: 2030, afgesloten: false, iban: IBAN, beginsaldo_cent: -1234, aantal_boekingen: 0, eindsaldo_cent: -1234 });
+      // S3b: ook het beginsaldo kas en het eindsaldo kas
+      assert.deepEqual(r.data.boekjaar, { jaar: 2030, afgesloten: false, iban: IBAN, beginsaldo_cent: -1234, beginsaldo_kas_cent: 750, aantal_boekingen: 0,
+        eindsaldo_cent: -1234, eindsaldo_kas_cent: 750 });
       assert.equal(r.data.vorig, null);
       assert.deepEqual((await jsonVan(await vraag(o.opslag, '/api/beheer/boekjaren'))).data.boekjaren, [{ jaar: 2030, afgesloten: false }]);
       const lijst = await jsonVan(await vraag(o.opslag, '/api/beheer/boekingen?jaar=2030'));
       // S3: de lijst krijgt ook het maandoverzicht mee; verder dezelfde velden als in S7
       const { overzicht, ...rest } = lijst.data;
       assert.deepEqual(rest, { jaar: 2030, afgesloten: false, boekingen: [] });
-      assert.deepEqual(overzicht.totaal, { begin_cent: -1234, bij_cent: 0, af_cent: 0, eind_cent: -1234 });
+      assert.deepEqual(overzicht.totaal.bank, { begin_cent: -1234, bij_cent: 0, af_cent: 0, eind_cent: -1234 });
+      assert.deepEqual(overzicht.totaal.kas, { begin_cent: 750, bij_cent: 0, af_cent: 0, eind_cent: 750 });
       assert.equal(overzicht.controle.klopt, true, 'eerste boekjaar: geen vorig jaar om mee te vergelijken');
       // en meteen boeken
       assert.equal((await post(o.opslag, '/api/beheer/boekingen', boeking(2030))).status, 201);
@@ -187,12 +199,17 @@ for (const [naam, maak, skip] of OPSLAGEN) {
       assert.equal(v.iban, 'NL00TEST0000000000');
       const vorig = (await jsonVan(await vraag(o.opslag, `/api/beheer/boekjaren/${o.nieuwste}`))).data.boekjaar;
       assert.equal(v.beginsaldo_cent, vorig.eindsaldo_cent);
-      if (naam.startsWith('D1')) assert.equal(v.beginsaldo_cent, o.eind, 'met de hand gerekend: € 383,10');
+      assert.equal(v.beginsaldo_cent, o.eind, 'met de hand gerekend: bank € 333,10');
+      // S3b criterium 7: het voorstel geeft ook het eindsaldo kas van december
+      assert.equal(v.beginsaldo_kas_cent, o.eindKas, 'met de hand gerekend: kas € 57,50');
+      assert.equal(v.vorig.eindsaldo_cent, o.eind);
+      assert.equal(v.vorig.eindsaldo_kas_cent, o.eindKas);
 
       // het beginsaldo is aanpasbaar: een afwijking blokkeert niet
-      const r = await post(o.opslag, '/api/beheer/boekjaren', { jaar: v.jaar, beginsaldo: '400,00', iban: IBAN });
+      const r = await post(o.opslag, '/api/beheer/boekjaren', { jaar: v.jaar, beginsaldo: '400,00', beginsaldo_kas: '-3,00', iban: IBAN });
       assert.equal(r.status, 201, JSON.stringify(r.data));
       assert.equal(r.data.boekjaar.beginsaldo_cent, 40000);
+      assert.equal(r.data.boekjaar.beginsaldo_kas_cent, -300, 'S3b: kas aanpasbaar, negatief mag (V3)');
       assert.equal(r.data.boekjaar.iban, IBAN);
       assert.deepEqual(r.data.vorig, { jaar: o.nieuwste, afgesloten: true, was_al_afgesloten: false });
       const jaren = (await jsonVan(await vraag(o.opslag, '/api/beheer/boekjaren'))).data.boekjaren;

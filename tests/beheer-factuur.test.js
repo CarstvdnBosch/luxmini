@@ -34,6 +34,7 @@ function maakD1() {
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec(lees('migrations/0001_beheer.sql'));
   db.exec(lees('migrations/0002_facturen.sql'));
+  db.exec(lees('migrations/0003_kas.sql'));
   const voerUit = (sql, params) => {
     const s = db.prepare(sql);
     if (/^\s*SELECT/i.test(sql)) return { results: s.all(...params), meta: { changes: 0 } };
@@ -340,7 +341,7 @@ describe('migratie 0002 (criterium 1)', { skip: zonderSqlite }, () => {
     assert.deepEqual(kol('factuurregels'), ['factuur_id', 'volgorde', 'omschrijving', 'aantal', 'prijs_cent', 'tarief']);
     assert.doesNotMatch(lees('migrations/0002_facturen.sql').replace(/--.*$/gm, ''), /^\s*INSERT\s+INTO/im, 'geen gegevens');
     assert.match(lees('migrations/0001_beheer.sql'), /^-- Beheer LUX mini: basis van de administratie/);
-    assert.deepEqual(readdirSync(new URL('../migrations/', import.meta.url)).sort(), ['0001_beheer.sql', '0002_facturen.sql']);
+    assert.deepEqual(readdirSync(new URL('../migrations/', import.meta.url)).sort(), ['0001_beheer.sql', '0002_facturen.sql', '0003_kas.sql']);
   });
   test('database bewaakt: tarief 21/9/0, aantal 1–999, nummer UNIQUE, definitief niet wijzigen of verwijderen', async () => {
     const { db, opslag } = await d1Opslag();

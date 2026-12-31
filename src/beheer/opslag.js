@@ -1,5 +1,6 @@
 // Beheer: opslag in Cloudflare D1 (binding BEHEER_DB, jurisdictie EU; brief R11).
-// Tabellen: migrations/0001_beheer.sql (boekjaren) en migrations/0002_facturen.sql (facturen, brief 2026-12-28-beheer-factuur).
+// Tabellen: migrations/0001_beheer.sql (boekjaren), migrations/0002_facturen.sql (facturen, brief 2026-12-28-beheer-factuur) en
+// migrations/0003_kas.sql (boekjaren.beginsaldo_kas_cent, brief 2026-12-30-beheer-bank-kas; beginsaldo_cent = de bank).
 // Bedragen staan als gehele centen (R12).
 //
 // Gelijktijdig schrijven: elke schrijfactie op een factuur is één D1-batch (één transactie). Regels worden gekoppeld via een
@@ -141,17 +142,18 @@ export function maakD1Opslag(db) {
       return this._waaromBoeking(id);
     },
     // ---------- Boekjaren (brief 2026-11-07-beheer-administratie, S7) ----------
-    /** Eén boekjaar met rekeningnummer en beginsaldo, of null. */
+    /** Eén boekjaar met rekeningnummer, beginsaldo bank en beginsaldo kas (S3b, migratie 0003), of null. */
     async boekjaarGegevens(jaar) {
-      const r = await db.prepare('SELECT jaar, afgesloten, iban, beginsaldo_cent FROM boekjaren WHERE jaar = ?').bind(jaar).first();
-      return r ? { jaar: Number(r.jaar), afgesloten: Number(r.afgesloten) === 1, iban: r.iban || '', beginsaldo_cent: Number(r.beginsaldo_cent) || 0 } : null;
+      const r = await db.prepare('SELECT jaar, afgesloten, iban, beginsaldo_cent, beginsaldo_kas_cent FROM boekjaren WHERE jaar = ?').bind(jaar).first();
+      return r ? { jaar: Number(r.jaar), afgesloten: Number(r.afgesloten) === 1, iban: r.iban || '', beginsaldo_cent: Number(r.beginsaldo_cent) || 0,
+        beginsaldo_kas_cent: Number(r.beginsaldo_kas_cent) || 0 } : null;
     },
     /**
      * Nieuw boekjaar in één batch: het vorige jaar afsluiten en het nieuwe aanmaken, alles of niets.
      * Beide statements hebben dezelfde voorwaarde, op dezelfde stand: zonder vorig jaar zijn er nog geen boekjaren; met een vorig
      * jaar is dat precies het nieuwste en bestaat het nieuwe jaar nog niet. Het afsluiten staat eerst, zodat het aanmaken
      * dezelfde stand ziet (afsluiten verandert niets aan welke jaren er zijn).
-     * b: { jaar, iban, beginsaldo_cent, vorig } (vorig = het nieuwste jaar, of null bij het eerste boekjaar).
+     * b: { jaar, iban, beginsaldo_cent, beginsaldo_kas_cent, vorig } (vorig = het nieuwste jaar, of null bij het eerste boekjaar).
      * Geeft 'ok' | 'bestaat' | 'gewijzigd'.
      */
     async nieuwBoekjaar(b, wie) {
@@ -162,9 +164,9 @@ export function maakD1Opslag(db) {
       const res = await db.batch([
         db.prepare(`UPDATE boekjaren SET afgesloten = 1, gewijzigd_door = ?3, gewijzigd_op = ?4 WHERE jaar = ?2 AND afgesloten = 0 AND ${voorwaarde}`)
           .bind(b.jaar, b.vorig ?? null, wie, tijd),
-        db.prepare(`INSERT INTO boekjaren (jaar, iban, beginsaldo_cent, afgesloten, aangemaakt_door)
-                    SELECT ?1, ?3, ?4, 0, ?5 WHERE ${voorwaarde}`)
-          .bind(b.jaar, b.vorig ?? null, b.iban, b.beginsaldo_cent, wie),
+        db.prepare(`INSERT INTO boekjaren (jaar, iban, beginsaldo_cent, beginsaldo_kas_cent, afgesloten, aangemaakt_door)
+                    SELECT ?1, ?3, ?4, ?6, 0, ?5 WHERE ${voorwaarde}`)
+          .bind(b.jaar, b.vorig ?? null, b.iban, b.beginsaldo_cent, wie, b.beginsaldo_kas_cent ?? 0),
       ]);
       if (res[1].meta.changes === 1) return 'ok';
       return (await this.boekjaar(b.jaar)) ? 'bestaat' : 'gewijzigd';
@@ -179,11 +181,13 @@ export function maakD1Opslag(db) {
     // ---------- Import van een boekjaar (brief 2026-11-07-beheer-administratie, S5) ----------
     /**
      * Een boekjaar uit de Excel opslaan in één D1-batch (één transactie), alles of niets: het boekjaar aanmaken of bijwerken
-     * (rekeningnummer en beginsaldo uit het bestand), alle boekingen van dat jaar verwijderen en de nieuwe met hun verdeling
+     * (rekeningnummer en beginsaldo bank uit het bestand), alle boekingen van dat jaar verwijderen en de nieuwe met hun verdeling
      * invoegen. Het eerste statement bewaakt dat de toestand nog is wat de voorvertoning liet zien (verwacht): klopt dat niet,
      * dan faalt het (NOT NULL) en rolt D1 de hele batch terug. De nieuwe boekingen krijgen oplopende ids in de volgorde van de
      * lijst; de verdeling wordt daaraan gekoppeld via hun volgnummer binnen het jaar (er staan op dat moment geen andere).
      * b: { jaar, iban, beginsaldo_cent, boekingen: [gecontroleerd], verwacht: { bestaat: false } | { bestaat: true, aantal } }
+     * Het beginsaldo kas (S3b) staat niet in de Excel: een nieuw jaar krijgt 0 (de standaard van de kolom), bij vervangen blijft het
+     * bestaande beginsaldo kas staan (de UPDATE noemt de kolom niet).
      * Geeft 'ok' | 'gewijzigd'.
      */
     async importeerBoekjaar(b, wie) {

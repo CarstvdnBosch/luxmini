@@ -1,7 +1,12 @@
-// LUX mini — beheer: de saldi per maand (brief 2026-11-07-beheer-administratie, S3 en S5). Eén bron voor de Worker
-// (src/beheer/saldi.js zet deze functies door) en het beheerscherm: de import (S5) leest de Excel in de browser en rekent de
-// voorvertoning met precies dezelfde functies als het overzicht in de Worker.
-// Zoals de Excel: bij = alle ontvangsten (D en F), af = alle uitgaven (E en G); eindsaldo = begin + bij − af (V4); in centen (R12).
+// LUX mini — beheer: de saldi per maand (brief 2026-11-07-beheer-administratie, S3 en S5; brief 2026-12-30-beheer-bank-kas, S3b).
+// Eén bron voor de Worker (src/beheer/saldi.js zet deze functies door) en het beheerscherm: de import (S5) en de export (S6) lezen
+// en schrijven de Excel in de browser en rekenen met precies dezelfde functies als het overzicht in de Worker.
+// S3b: bank en kas zijn twee rekeningen, elk met een eigen saldo. Per maand en per rekening: begin + bij − af = eind; de bank
+// begint in januari met het beginsaldo bank (boekjaren.beginsaldo_cent), de kas met het beginsaldo kas (beginsaldo_kas_cent).
+// Een bankboeking verandert het kassaldo nooit en een kasboeking het banksaldo nooit; er bestaat geen saldo van bank en kas samen.
+// Zoals de Excel: C8/C10 (en E8/E10) zijn de bank (D en E), F en G de kas. Alles in gehele centen (R12).
+
+export const REKENINGEN = ['bank', 'kas'];
 
 /**
  * Telt een boeking mee in de saldi? Alleen met een leesbare datum "jjjj-mm-dd" (maand 1–12). Eén gedeeld filter voor
@@ -10,7 +15,13 @@
  */
 export const teltMee = (b) => maandVan(b) > 0;
 
-/** Totaal ontvangen (bij) en uitgegeven (af) van een lijst boekingen ({ datum, richting, bedrag_cent }). */
+/** De boekingen van één rekening ('bank' of 'kas'). */
+export const vanRekening = (boekingen = [], rekening) => boekingen.filter((b) => b && b.rekening === rekening);
+
+/**
+ * Totaal ontvangen (bij) en uitgegeven (af) van een lijst boekingen ({ datum, richting, bedrag_cent }). De lijst is één rekening:
+ * gebruik rekeningEindsaldo/rekeningSaldi (of vanRekening) om bank en kas nooit samen te tellen.
+ */
 export function totalen(boekingen = []) {
   let bij = 0;
   let af = 0;
@@ -23,10 +34,18 @@ export function totalen(boekingen = []) {
   return { bij, af };
 }
 
-/** Saldo na een lijst boekingen: begin + bij − af. Voor het hele jaar is dat het eindsaldo van december. */
+/** Saldo na een lijst boekingen van één rekening: begin + bij − af. Voor het hele jaar is dat het eindsaldo van december. */
 export function eindsaldo(beginsaldoCent, boekingen = []) {
   const { bij, af } = totalen(boekingen);
   return Math.trunc(Number(beginsaldoCent) || 0) + bij - af;
+}
+
+/** Eindsaldo december van één rekening van een boekjaar (de andere rekening telt niet mee). */
+export const rekeningEindsaldo = (beginsaldoCent, boekingen, rekening) => eindsaldo(beginsaldoCent, vanRekening(boekingen, rekening));
+
+/** Eindsaldo december van bank en kas apart: { bank, kas } (S7: het voorstel voor het volgende boekjaar). */
+export function eindsaldi({ beginsaldo_cent = 0, beginsaldo_kas_cent = 0 } = {}, boekingen = []) {
+  return { bank: rekeningEindsaldo(beginsaldo_cent, boekingen, 'bank'), kas: rekeningEindsaldo(beginsaldo_kas_cent, boekingen, 'kas') };
 }
 
 export const MAANDNAMEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
@@ -49,15 +68,20 @@ export function verdelingKlopt(b) {
   return som === Math.trunc(Number(b.bedrag_cent) || 0);
 }
 
+/** De boekingen per maand: twaalf lijsten (januari eerst); een boeking zonder leesbare datum staat nergens. */
+export function perMaand(boekingen = []) {
+  const lijsten = Array.from({ length: 12 }, () => []);
+  for (const b of boekingen) if (teltMee(b)) lijsten[maandVan(b) - 1].push(b);
+  return lijsten;
+}
+
 /**
- * Twaalf maanden met saldi: [{ maand: 1–12, begin_cent, bij_cent, af_cent, eind_cent, aantal, afwijkend: [id, …] }].
- * afwijkend = de boekingen van die maand waarvan de verdeling niet optelt.
+ * Twaalf maanden met saldi van één rekening: [{ maand: 1–12, begin_cent, bij_cent, af_cent, eind_cent, aantal, afwijkend: [id, …] }].
+ * afwijkend = de boekingen van die maand waarvan de verdeling niet optelt. De lijst is één rekening (zie rekeningSaldi).
  */
 export function maandSaldi(beginsaldoCent, boekingen = []) {
-  const perMaand = Array.from({ length: 12 }, () => []);
-  for (const b of boekingen) if (teltMee(b)) perMaand[maandVan(b) - 1].push(b);
   let saldo = Math.trunc(Number(beginsaldoCent) || 0);
-  return perMaand.map((lijst, i) => {
+  return perMaand(boekingen).map((lijst, i) => {
     const { bij, af } = totalen(lijst);
     const begin = saldo;
     saldo = begin + bij - af;
@@ -65,3 +89,6 @@ export function maandSaldi(beginsaldoCent, boekingen = []) {
       afwijkend: lijst.filter((b) => !verdelingKlopt(b)).map((b) => b.id) };
   });
 }
+
+/** Twaalf maanden met saldi van één rekening ('bank' of 'kas') uit alle boekingen van het jaar. */
+export const rekeningSaldi = (beginsaldoCent, boekingen, rekening) => maandSaldi(beginsaldoCent, vanRekening(boekingen, rekening));

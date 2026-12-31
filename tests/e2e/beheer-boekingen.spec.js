@@ -218,9 +218,13 @@ test.describe('boekingen: invoeren', () => {
     await expect(page.getByLabel('Bedrag')).toHaveAttribute('inputmode', 'decimal');
     await expect(page.locator('#bk-rekening-bank')).toBeChecked();
     await expect(page.locator('details.inklap')).not.toHaveAttribute('open', '');
+    // S3b (O66): vóór de kant is de rubriek uitgeschakeld (eerst te kiezen zonder kant)
+    await expect(page.getByLabel('Rubriek')).toBeDisabled();
     // O9: rubriek → btw-code met uitleg; "Wijzig" past de code aan zonder de rubriek te wijzigen
+    await page.locator('#bk-richting .seg label', { hasText: 'Uitgegeven' }).click();
     await page.getByLabel('Rubriek').selectOption('4200');
     await expect(page.locator('#bk-btw-uitleg')).toHaveText('Btw-code 2 · voorbelasting 21%');
+    await page.locator('#bk-richting .seg label', { hasText: 'Ontvangen' }).click();
     await page.getByLabel('Rubriek').selectOption('1300');
     await expect(page.locator('#bk-btw-uitleg')).toHaveText('Btw-code 1 · af te dragen 21%');
     const wijzig = page.getByRole('button', { name: 'Wijzig btw-code' });
@@ -274,6 +278,9 @@ test.describe('boekingen: invoeren', () => {
     await expect(paneel(page).getByRole('heading', { level: 2 })).toHaveText('Nieuwe boeking');
     await expect(page.getByLabel('Bedrag')).toHaveValue('');
     await expect(page.getByLabel('Omschrijving')).toHaveValue('');
+    // S3b (O66): de laatste rubriek pas na de keuze van de kant, en alleen als hij past
+    await expect(page.getByLabel('Rubriek')).toBeDisabled();
+    await page.locator('#bk-richting .seg label', { hasText: 'Uitgegeven' }).click();
     await expect(page.getByLabel('Rubriek')).toHaveValue('4500');
     await expect(page.locator('#bk-btw-uitleg')).toHaveText('Btw-code 2 · voorbelasting 21%');
     await expect(page.locator('#bk-rekening-kas')).toBeChecked();
@@ -311,7 +318,8 @@ test.describe('boekingen: invoeren', () => {
     expect(await page.locator('#' + foutId).evaluate((e) => [e.previousElementSibling.id, getComputedStyle(e).fontSize])).toEqual(['bk-bedrag', '16px']);
     await expect(page.locator('#bk-richting .fout')).toHaveText('Kies Ontvangen of Uitgegeven.');
     await expect(page.locator('#bk-richting-ontvangen')).toBeFocused();
-    await expect(page.locator('#bk-rubriek + .fout')).toHaveText('Kies een rubriek uit de lijst.');
+    // S3b (O65): zonder rubriek "Kies een rubriek." (eerst "Kies een rubriek uit de lijst.", nu alleen voor een code die niet bestaat)
+    await expect(page.locator('#bk-rubriek + .fout')).toHaveText('Kies een rubriek.');
     await expect(page.getByLabel('Omschrijving')).toHaveValue('Verzonnen blijft staan');
     await expect(bedrag).toHaveValue('vijf');
     // gecorrigeerd: de meldingen gaan weg
@@ -322,6 +330,135 @@ test.describe('boekingen: invoeren', () => {
     await expect(page.locator('#boeking-status')).toHaveText('Boeking opgeslagen: Verzonnen blijft staan, € 35,00.');
     await expect(paneel(page).locator('.fout')).toHaveCount(0);
     await expect(bedrag).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  // ---------- S3b: rubriek aan de goede kant (brief 2026-12-30-beheer-bank-kas; Ontwerprichting punt 4; O65–O68) ----------
+  test('rubriek per kant (O66, O67): vóór de kant uit met hulp; ontvangen 3, uitgegeven 12 rubrieken; wisselen leegt een rubriek die niet past', async ({ page }) => {
+    await open(page, '/beheer#boeking/nieuw');
+    const rubriek = page.getByLabel('Rubriek');
+    await expect(rubriek).toBeDisabled();
+    await expect(rubriek.locator('option')).toHaveText(['Kies eerst ontvangen of uitgegeven']);
+    const hulp = page.locator('#bk-rubriek-hulp');
+    await expect(hulp).toHaveText('Welke rubrieken je kunt kiezen, hangt af van ontvangen of uitgegeven.');
+    await expect(hulp).toBeVisible();
+    expect((await rubriek.getAttribute('aria-describedby')).split(' ')).toContain('bk-rubriek-hulp');
+    // tekst in inkt, ook uitgeschakeld (≥ 4,5:1 op grijsblauw)
+    expect(await rubriek.evaluate((e) => getComputedStyle(e).color)).toBe('rgb(32, 32, 32)');
+    await page.locator('#bk-richting .seg label', { hasText: 'Ontvangen' }).click();
+    await expect(rubriek).toBeEnabled();
+    await expect(rubriek.locator('option')).toHaveText(['Kies een rubriek', '510 · Privé (storting/opname)', '1300 · Verkopen', '1500 · Omzetbelasting (ontvangen/betaald)']);
+    await expect(rubriek.locator('optgroup')).toHaveCount(0);
+    await rubriek.selectOption('1300');
+    // wisselen naar Uitgegeven: 1300 past niet → leeg met de regel (aria-live), focus blijft op het keuzerondje
+    const uit = page.locator('#bk-richting-uitgegeven');
+    await page.locator('#bk-richting .seg label', { hasText: 'Uitgegeven' }).click();
+    await expect(uit).toBeFocused();
+    await expect(rubriek).toHaveValue('');
+    await expect(rubriek.locator('option')).toHaveCount(13);
+    await expect(rubriek.locator('option').first()).toHaveText('Kies een rubriek');
+    const weg = page.locator('#bk-rubriek-weg');
+    await expect(weg).toHaveAttribute('aria-live', 'polite');
+    await expect(weg).toHaveText('1300 · Verkopen past niet bij uitgegeven en is weggehaald. Kies een rubriek.');
+    // S3b ronde 2: zonder rubriek volgt de btw-code nog uit de rubriek
+    await expect(page.locator('#bk-btw-uitleg')).toHaveText('Btw-code volgt uit de rubriek');
+    // 510 en 1500 blijven staan bij wisselen (nooit stil een andere rubriek)
+    for (const code of ['510', '1500']) {
+      await rubriek.selectOption(code);
+      await expect(weg).toHaveText('');
+      await page.locator('#bk-richting .seg label', { hasText: 'Ontvangen' }).click();
+      await expect(rubriek).toHaveValue(code);
+      await page.locator('#bk-richting .seg label', { hasText: 'Uitgegeven' }).click();
+      await expect(rubriek).toHaveValue(code);
+      await expect(weg).toHaveText('');
+    }
+  });
+
+  test('de laatste rubriek uit localStorage alleen als hij bij de gekozen kant past (O66)', async ({ page }) => {
+    await open(page, '/beheer#boeking/nieuw');
+    await page.evaluate(() => localStorage.setItem('lux-beheer-boeking-laatst', JSON.stringify({ rubriek: 4500, rekening: 'bank' })));
+    await page.goto('/beheer#boeking/nieuw');
+    await wachtOpRust(page);
+    await page.locator('#bk-richting .seg label', { hasText: 'Ontvangen' }).click();
+    await expect(page.getByLabel('Rubriek')).toHaveValue('');
+    await expect(page.locator('#bk-rubriek-weg')).toHaveText('');
+    await page.locator('#bk-richting .seg label', { hasText: 'Uitgegeven' }).click();
+    await expect(page.getByLabel('Rubriek')).toHaveValue('', { timeout: 1000 }); // het voorstel geldt alleen bij de eerste keuze
+  });
+
+  test('bestaande boeking aan de andere kant (O65): melding in beeld, rubriek leeg met de oude rubriek in de hulp; passende kant → oude rubriek terug', async ({ page }, info) => {
+    if (MOBIEL.includes(info.project.name)) await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, `/beheer#boekingen/${J}`, { opslag: 'afwijkend' });
+    const juni = paneel(page).locator(`#bk-maand-${J}-06`).locator('..');
+    await expect(juni.locator('.label-fout:visible')).toHaveText(['Rubriek past niet bij ontvangen']);
+    await juni.getByRole('link', { name: /Testretour stof/ }).first().click();
+    await expect(paneel(page).getByRole('heading', { level: 2 })).toHaveText('Boeking wijzigen');
+    const melding = paneel(page).locator('.andere-kant-melding');
+    await expect(melding).toHaveText('De rubriek van deze boeking past niet bij ontvangen. Kies hieronder een rubriek die past.');
+    await expect(melding).not.toHaveAttribute('role', /.+/);
+    expect(await inBeeld(melding, page), 'melding direct in beeld').toBe(true);
+    const rubriek = page.getByLabel('Rubriek');
+    await expect(rubriek).toHaveValue('');
+    await expect(rubriek.locator('option').first()).toHaveText('Kies een rubriek');
+    const oud = page.locator('#bk-rubriek-oud');
+    await expect(oud).toHaveText('Deze boeking stond op 4200 · Bedrijfsbenodigdheden. Die rubriek hoort bij uitgegeven. Is het een uitgave? Kies dan hierboven Uitgegeven.');
+    await expect(page.locator('#bk-btw-uitleg')).toHaveText('Btw-code volgt uit de rubriek'); // S3b ronde 2
+    expect((await rubriek.getAttribute('aria-describedby')).split(' ')).toEqual(expect.arrayContaining(['bk-rubriek-hulp', 'bk-rubriek-oud']));
+    // opslaan zonder passende rubriek: "Kies een rubriek." bij het veld (O18), invoer blijft
+    await page.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.locator('#bk-rubriek + .fout')).toHaveText('Kies een rubriek.');
+    await expect(rubriek).toBeFocused();
+    await expect(page.getByLabel('Omschrijving')).toHaveValue('Testretour stof');
+    // de passende kant: de opgeslagen rubriek komt terug
+    await page.locator('#bk-richting .seg label', { hasText: 'Uitgegeven' }).click();
+    await expect(rubriek).toHaveValue('4200');
+    await expect(page.locator('#bk-btw-uitleg')).toHaveText('Btw-code 0 · geen btw'); // de opgeslagen btw-code komt mee terug
+    await page.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.locator('#boeking-status')).toHaveText('Boeking opgeslagen: Testretour stof, € 15,00.');
+    await expect(melding).toHaveCount(0);
+    // in Overzicht is de regel "andere kant" weg
+    await page.getByRole('tab', { name: 'Overzicht' }).click();
+    await expect(page.locator('#paneel-overzicht .controle-blok')).toBeVisible();
+    await expect(page.locator('#paneel-overzicht .controle-blok')).not.toContainText('past de rubriek niet');
+  });
+
+  // ontwerpgate S3b ronde 2: het label blijft binnen de kolom Omschrijving (768 px breekt het, 1440 px één regel)
+  for (const breedte of [768, 1440]) {
+    test(`label "Rubriek past niet" in de tabel op ${breedte} px: binnen de kolom Omschrijving`, async ({ page }, info) => {
+      test.skip(info.project.name !== 'desktop', 'breedte wordt hier zelf gezet');
+      await page.setViewportSize({ width: breedte, height: 900 });
+      await open(page, `/beheer#boekingen/${J}`, { opslag: 'afwijkend' });
+      const rij = paneel(page).locator('tbody tr', { hasText: 'Testretour stof' });
+      const label = rij.locator('.label-fout');
+      await expect(label).toHaveText('Rubriek past niet bij ontvangen');
+      const m = await rij.evaluate((tr) => {
+        const l = tr.querySelector('.label-fout').getBoundingClientRect();
+        const r = tr.querySelector('td.rubriek').getBoundingClientRect();
+        const regel = parseFloat(getComputedStyle(tr.querySelector('.label-fout')).lineHeight);
+        return { rechts: l.right, rubriekLinks: r.left, regels: Math.round((l.height - 4) / regel) };
+      });
+      expect(m.rechts, 'label niet over de rubriekkolom').toBeLessThanOrEqual(m.rubriekLinks);
+      if (breedte === 1440) expect(m.regels, 'op 1440 px één regel').toBe(1);
+    });
+  }
+
+  test('422 van de Worker bij een rubriek aan de andere kant (O68): melding onder de rubriek, invoer blijft, focus naar de rubriek', async ({ page }) => {
+    await open(page, '/beheer#boeking/nieuw');
+    await page.locator('#bk-richting .seg label', { hasText: 'Uitgegeven' }).click();
+    await page.getByLabel('Bedrag').fill('12,50');
+    await page.getByLabel('Omschrijving').fill('Verzonnen 422');
+    await page.getByLabel('Rubriek').selectOption('4200');
+    // de browser stuurt een rubriek die niet bij uitgegeven past (zoals een oud of ander venster): de echte Worker antwoordt 422
+    await page.route('**/api/beheer/boekingen', (route) => {
+      const body = JSON.parse(route.request().postData() || '{}');
+      return route.continue({ postData: JSON.stringify({ ...body, rubriek: 1300 }) });
+    });
+    await page.getByRole('button', { name: 'Opslaan' }).click();
+    const fout = page.locator('#bk-rubriek + .fout');
+    await expect(fout).toHaveText('Rubriek 1300 Verkopen hoort niet bij uitgegeven. Kies een rubriek uit de lijst, of kies Ontvangen.');
+    await expect(page.getByLabel('Rubriek')).toBeFocused();
+    await expect(page.getByLabel('Rubriek')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByLabel('Omschrijving')).toHaveValue('Verzonnen 422');
+    await expect(page.getByLabel('Bedrag')).toHaveValue('€ 12,50');
   });
 
   test('netwerk- of serverfout: "Opslaan lukte niet. Je invoer staat er nog; probeer het opnieuw."', async ({ page }) => {

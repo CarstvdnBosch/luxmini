@@ -7,14 +7,16 @@
 // Bij elke formule staat ook de opgeslagen waarde (besluit hoofdsessie 30 dec., 1), in hele centen zoals de app ze toont; met
 // fullCalcOnLoad rekent Excel of LibreOffice alles bij het openen opnieuw. Die waarden komen uit dezelfde rekenmodules als de
 // app, geen tweede rekenwijze: de btw (I, J, OB Aangifte, Q-tabs) uit btw-basis.js (S4) en het banksaldo (C8, C10, E8, E10)
-// uit saldi-basis.js, zoals de import het eindsaldo vergelijkt (besluit 2: C10 telt alleen de bank, zoals de Excel).
+// uit saldi-basis.js (rekeningSaldi met 'bank'), zoals de import het eindsaldo vergelijkt (besluit 2: C10 is het banksaldo, zoals
+// de Excel en zoals het banksaldo in Overzicht sinds S3b). Het kassaldo staat niet in het bestand (brief 2026-12-30-beheer-bank-kas).
+// RUBRIEK hieronder klopt precies met KANTEN (rubriek-kanten.js; tests/beheer-kas.test.js).
 // Zo is een export direct weer te importeren (round-trip met S5).
 //
 // Draait in de browser (de Worker levert alleen de boekingen als JSON, zie src/beheer/export-api.js; meting CPU in het Verloop)
 // en in de tests. Tekst wordt altijd als inline tekst geschreven, nooit als formule (criterium 5), en XML-tekens worden
 // geëscaped. Er wordt niets verstuurd, bewaard of gelogd.
 import { btwRegel, btwOverzicht, naarCent } from './btw-basis.js';
-import { maandSaldi, maandVan, teltMee } from './saldi-basis.js';
+import { rekeningSaldi, maandVan, teltMee } from './saldi-basis.js';
 import { toonIban, laatsteDag, maandNaam } from './reken.js';
 
 export const TABNAMEN = ['Jan', 'Feb', 'Mrt', 'Apr', 'Mei', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dec'];
@@ -186,8 +188,8 @@ export function werkmapBestanden({ jaar, iban = '', beginsaldo_cent = 0, boeking
   const gekozen = alle.filter((b) => inPeriode(maandVan(b)));
   // Banksaldo per maand (C8/C10/E8/E10 tellen alleen de bank, zoals de Excel en de import): uit alle boekingen van het jaar,
   // zodat de eerste maand van een kwartaal het echte banksaldo op de 1e heeft (Ontwerprichting punt 4, kwartaalexport)
-  const bankAlle = maandSaldi(beginsaldo_cent, alle.filter((b) => b.rekening === 'bank'));
-  const bankGekozen = maandSaldi(kw ? bankAlle[3 * kw - 3].begin_cent : beginsaldo_cent, gekozen.filter((b) => b.rekening === 'bank'));
+  const bankAlle = rekeningSaldi(beginsaldo_cent, alle, 'bank');
+  const bankGekozen = rekeningSaldi(kw ? bankAlle[3 * kw - 3].begin_cent : beginsaldo_cent, gekozen, 'bank');
   const btw = btwOverzicht(gekozen);
   const ibanTekst = toonIban(iban);
 

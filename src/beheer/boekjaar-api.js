@@ -3,27 +3,31 @@
 // op elke POST al 403 (ook afsluiten en heropenen; V5: de accountant niet).
 //   GET  /api/beheer/boekjaren                       alle boekjaren (nieuwste eerst): [{ jaar, afgesloten }]
 //   GET  /api/beheer/boekjaren/voorstel              wat "Nieuw boekjaar" vooraf invult (O20, O29)
-//   GET  /api/beheer/boekjaren/<jaar>                één boekjaar met aantal boekingen en eindsaldo december
-//   POST /api/beheer/boekjaren                       nieuw boekjaar { jaar, beginsaldo, iban }; sluit het vorige jaar af
+//   GET  /api/beheer/boekjaren/<jaar>                één boekjaar met aantal boekingen en de eindsaldi december (bank en kas)
+//   POST /api/beheer/boekjaren                       nieuw boekjaar { jaar, beginsaldo, beginsaldo_kas, iban }; sluit het vorige jaar af
 //   POST /api/beheer/boekjaren/<jaar>/afsluiten      afsluiten (daarna geen wijzigingen meer: 403 op boekingen)
 //   POST /api/beheer/boekjaren/<jaar>/heropenen      heropenen
 // Bestaat het jaar al: 409. Ongeldig: 422 met een melding per veld. Zonder opslag: 503.
-// Het eindsaldo van december rekent saldi.js (één gedeelde functie, die S3 hergebruikt).
+// De eindsaldi van december rekent saldi.js (één gedeelde functie, die S3 hergebruikt); S3b: bank en kas apart.
 import { leesBody } from './facturen-api.js';
 import { controleerBoekjaar, jaarUit, MELDING_JAAR } from './boekjaar.js';
-import { eindsaldo } from './saldi.js';
+import { eindsaldi } from './saldi.js';
 
 const MELDING = {
   velden: 'Het boekjaar is niet gemaakt. Kijk de gemarkeerde velden na.',
   gewijzigd: 'De boekjaren zijn intussen gewijzigd (misschien in een ander venster). Je invoer staat er nog; laad het scherm opnieuw en kijk het na.',
 };
 
-/** Eén boekjaar met het aantal boekingen en het eindsaldo van december (beginsaldo + ontvangen − uitgegeven, V4). */
+/**
+ * Eén boekjaar met het aantal boekingen en de eindsaldi van december per rekening (beginsaldo + ontvangen − uitgegeven, V4; S3b):
+ * eindsaldo_cent = de bank, eindsaldo_kas_cent = de kas.
+ */
 async function metSaldo(opslag, jaar) {
   const bj = await opslag.boekjaarGegevens(jaar);
   if (!bj) return null;
   const boekingen = await opslag.boekingen(jaar);
-  return { ...bj, aantal_boekingen: boekingen.length, eindsaldo_cent: eindsaldo(bj.beginsaldo_cent, boekingen) };
+  const eind = eindsaldi(bj, boekingen);
+  return { ...bj, aantal_boekingen: boekingen.length, eindsaldo_cent: eind.bank, eindsaldo_kas_cent: eind.kas };
 }
 
 /** Voorstel voor "Nieuw boekjaar": een volgend jaar na het nieuwste, of een eerste jaar (IBAN uit de instellingen voor facturen). */
@@ -31,12 +35,14 @@ async function voorstel(opslag) {
   const jaren = await opslag.boekjaren();
   if (!jaren.length) {
     const i = await opslag.instellingen();
-    return { soort: 'eerste', jaar: new Date().getUTCFullYear(), iban: (i && i.iban) || '', beginsaldo_cent: null, vorig: null };
+    // eerste jaar: beginsaldo kas vooraf € 0,00 (S3b criterium 7)
+    return { soort: 'eerste', jaar: new Date().getUTCFullYear(), iban: (i && i.iban) || '', beginsaldo_cent: null, beginsaldo_kas_cent: 0, vorig: null };
   }
   const vorig = await metSaldo(opslag, jaren[0].jaar);
   return {
-    soort: 'volgend', jaar: vorig.jaar + 1, iban: vorig.iban || '', beginsaldo_cent: vorig.eindsaldo_cent,
-    vorig: { jaar: vorig.jaar, afgesloten: vorig.afgesloten, eindsaldo_cent: vorig.eindsaldo_cent, aantal_boekingen: vorig.aantal_boekingen },
+    soort: 'volgend', jaar: vorig.jaar + 1, iban: vorig.iban || '', beginsaldo_cent: vorig.eindsaldo_cent, beginsaldo_kas_cent: vorig.eindsaldo_kas_cent,
+    vorig: { jaar: vorig.jaar, afgesloten: vorig.afgesloten, eindsaldo_cent: vorig.eindsaldo_cent, eindsaldo_kas_cent: vorig.eindsaldo_kas_cent,
+      aantal_boekingen: vorig.aantal_boekingen },
   };
 }
 

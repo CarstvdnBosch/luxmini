@@ -44,9 +44,10 @@ const kopieKlant = (k) => Object.fromEntries(KLANT_VELDEN.map((v) => [v, k[v] ||
  * @param {{ leeg?: boolean, zonderInstellingen?: boolean }} opties
  *   leeg: geen klanten, facturen en boekjaren (voor de unit-tests van de nummering en de lege staat)
  *   zonderInstellingen: btw-id, IBAN en tenaamstelling nog niet ingevuld
- *   afwijkend: het lopende jaar klopt niet (S3, O38): het beginsaldo wijkt af van het eindsaldo december van het jaar ervoor
- *              en in maart staat een boeking waarvan de verdeling over de rubrieken niet optelt (dubbel geteld); in juni een
- *              grote verkoop (€ 12.345,67); het lege jaar erna heeft ook een afwijkend beginsaldo
+ *   afwijkend: het lopende jaar klopt niet (S3, O38): het beginsaldo bank en (S3b) het beginsaldo kas wijken af van de
+ *              eindsaldi december van het jaar ervoor, in maart staat een boeking waarvan de verdeling over de rubrieken niet
+ *              optelt (dubbel geteld), in juni een grote verkoop (€ 12.345,67) en (S3b) een ontvangst op een kostenrubriek (rubriek
+ *              aan de andere kant); het lege jaar erna heeft een afwijkend beginsaldo bank (de kas klopt daar)
  */
 export function maakTestOpslag({ leeg = false, zonderInstellingen = false, afwijkend = false } = {}) {
   let instellingen = { ...(zonderInstellingen ? LEGE_INSTELLINGEN : TEST_INSTELLINGEN), gewijzigd_door: '', gewijzigd_op: '' };
@@ -124,6 +125,14 @@ export function maakTestOpslag({ leeg = false, zonderInstellingen = false, afwij
   // Welk kwartaal loopt of nog niet begonnen is, volgt uit de datum: e2e en schermafdrukken zetten de browserklok op 15 mei,
   // dan loopt het 2e kwartaal en zijn het 3e en 4e nog niet begonnen.
   // S7: een nieuw boekjaar komt na het nieuwste (het jaar erna), afsluiten en heropenen werken op elk jaar.
+  // S3b (bank en kas apart; met de hand gerekend): het jaar ervoor heeft geen kasboekingen en een beginsaldo kas van € 20,00
+  // ("Geen kasboekingen in …"); het lopende jaar begint met bank € 253,00 en kas € 20,00 en heeft een kasontvangst (maart € 50,00)
+  // en een kasuitgave (ook maart, € 12,50; het 2e kwartaal heeft dus geen kasboekingen). Bank: januari 253,00 + 35,00 − 18,95
+  // − 4,50 = 264,55; maart − 6,95 = 257,60; juni + 100,00 − 24,50 = 333,10. Kas: 20,00; maart + 50,00 − 12,50 = 57,50. Het lege
+  // jaar erna begint met bank € 333,10 en kas € 57,50, dus alles klopt.
+  // afwijkend: begin bank € 250,00 (moet 253,00) en kas € 15,00 (moet 20,00); bank januari 250,00 + 35,00 − 18,95 − 4,50 = 261,55;
+  // maart − 6,95 + 40,00 = 294,60; juni + 100,00 − 24,50 + 12.345,67 + 15,00 (de ontvangst op 4200) = 12.730,77; kas 15,00 + 50,00
+  // − 12,50 = 52,50. Het jaar erna begint met bank € 400,00 (wijkt af) en kas € 52,50 (klopt).
   // leeg: geen boekjaren (de lege staat "Er is nog geen boekjaar", live tot S7).
   const boekjaren = new Map();
   const boekingen = new Map();
@@ -144,9 +153,9 @@ export function maakTestOpslag({ leeg = false, zonderInstellingen = false, afwij
     // de beginsaldi lopen door: beginsaldo = eindsaldo december van het jaar ervoor (S7)
     // afwijkend (S3): begin lopend jaar € 250,00 in plaats van € 253,00, plus € 40,00 ontvangen in maart en een grote verkoop van
     // € 12.345,67 in juni → eind € 12.765,77; het jaar erna (leeg) begint met € 400,00, dus ook daar wijkt het beginsaldo af
-    boekjaren.set(j + 1, { jaar: j + 1, afgesloten: false, iban: 'NL00TEST0000000000', beginsaldo_cent: afwijkend ? 40000 : 38310 });
-    boekjaren.set(j, { jaar: j, afgesloten: false, iban: 'NL00TEST0000000000', beginsaldo_cent: afwijkend ? 25000 : 25300 });
-    boekjaren.set(j - 1, { jaar: j - 1, afgesloten: true, iban: 'NL00TEST0000000000', beginsaldo_cent: 20000 });
+    boekjaren.set(j + 1, { jaar: j + 1, afgesloten: false, iban: 'NL00TEST0000000000', beginsaldo_cent: afwijkend ? 40000 : 33310, beginsaldo_kas_cent: afwijkend ? 5250 : 5750 });
+    boekjaren.set(j, { jaar: j, afgesloten: false, iban: 'NL00TEST0000000000', beginsaldo_cent: afwijkend ? 25000 : 25300, beginsaldo_kas_cent: afwijkend ? 1500 : 2000 });
+    boekjaren.set(j - 1, { jaar: j - 1, afgesloten: true, iban: 'NL00TEST0000000000', beginsaldo_cent: 20000, beginsaldo_kas_cent: 2000 });
     const boek = (jaar, datum, richting, rekening, bedrag_cent, rubriekcode, btw_code, omschrijving, dagafschrift_nr = '') =>
       nieuweBoekingNu({ jaar, datum: `${jaar}-${datum}`, richting, rekening, bedrag_cent, btw_code, omschrijving, dagafschrift_nr, verdeling: [{ rubriekcode, bedrag_cent }] }, wie);
     boek(j - 1, '11-04', 'ontvangen', 'bank', 6500, 1300, 1, 'Testverkoop kraamcadeaubox € 65', '41');
@@ -156,6 +165,7 @@ export function maakTestOpslag({ leeg = false, zonderInstellingen = false, afwij
     boek(j, '01-31', 'uitgegeven', 'bank', 450, 4300, 0, 'Testkosten bank', '3');
     boek(j, '03-03', 'ontvangen', 'kas', 5000, 1300, 1, 'Testverkoop op de markt');
     boek(j, '03-15', 'uitgegeven', 'bank', 695, 4100, 0, 'Testporto pakket');
+    boek(j, '03-28', 'uitgegeven', 'kas', 1250, 4100, 0, 'Testporto contant betaald');
     boek(j, '06-20', 'ontvangen', 'bank', 10000, 510, 0, 'Teststorting privé', '12');
     boek(j, '06-21', 'uitgegeven', 'bank', 2450, 1400, 2, 'Testinkoop siliconen kralen', '12');
     if (afwijkend) {
@@ -164,6 +174,8 @@ export function maakTestOpslag({ leeg = false, zonderInstellingen = false, afwij
         omschrijving: 'Testverkoop dubbel geteld', dagafschrift_nr: '7', verdeling: [{ rubriekcode: 1300, bedrag_cent: 4000 }, { rubriekcode: 1500, bedrag_cent: 840 }] }, wie);
       // een groot verzonnen bedrag, zodat de kolommen van de saldi-tabel ook met vijf cijfers voor de komma passen (ronde 2)
       boek(j, '06-25', 'ontvangen', 'bank', 1234567, 1300, 1, 'Testverkoop grote order');
+      // S3b: een ontvangst op Bedrijfsbenodigdheden (4200 hoort alleen bij uitgegeven): rubriek aan de andere kant (verzonnen)
+      boek(j, '06-26', 'ontvangen', 'bank', 1500, 4200, 0, 'Testretour stof');
     }
   }
   const RUBRIEKEN = [
@@ -190,7 +202,7 @@ export function maakTestOpslag({ leeg = false, zonderInstellingen = false, afwij
     // ---------- Boekjaren (S7), zoals maakD1Opslag ----------
     async boekjaarGegevens(jaar) {
       const b = boekjaren.get(Number(jaar));
-      return b ? { jaar: b.jaar, afgesloten: b.afgesloten, iban: b.iban || '', beginsaldo_cent: b.beginsaldo_cent } : null;
+      return b ? { jaar: b.jaar, afgesloten: b.afgesloten, iban: b.iban || '', beginsaldo_cent: b.beginsaldo_cent, beginsaldo_kas_cent: b.beginsaldo_kas_cent || 0 } : null;
     },
     // in één stap, zoals de D1-batch: vorig jaar afsluiten en het nieuwe aanmaken, of niets
     async nieuwBoekjaar(b, wie) {
@@ -198,7 +210,7 @@ export function maakTestOpslag({ leeg = false, zonderInstellingen = false, afwij
       const mag = b.vorig == null ? jaren.length === 0 : boekjaren.has(b.vorig) && !jaren.some((x) => x > b.vorig);
       if (!mag) return boekjaren.has(Number(b.jaar)) ? 'bestaat' : 'gewijzigd';
       if (b.vorig != null && !boekjaren.get(b.vorig).afgesloten) Object.assign(boekjaren.get(b.vorig), { afgesloten: true, gewijzigd_door: wie, gewijzigd_op: nu() });
-      boekjaren.set(b.jaar, { jaar: b.jaar, afgesloten: false, iban: b.iban, beginsaldo_cent: b.beginsaldo_cent, aangemaakt_door: wie, aangemaakt_op: nu() });
+      boekjaren.set(b.jaar, { jaar: b.jaar, afgesloten: false, iban: b.iban, beginsaldo_cent: b.beginsaldo_cent, beginsaldo_kas_cent: b.beginsaldo_kas_cent ?? 0, aangemaakt_door: wie, aangemaakt_op: nu() });
       return 'ok';
     },
     async zetAfgesloten(jaar, afgesloten, wie) {
@@ -215,8 +227,9 @@ export function maakTestOpslag({ leeg = false, zonderInstellingen = false, afwij
       const zelfde = b.verwacht.bestaat ? !!bj && !bj.afgesloten && aantal === b.verwacht.aantal : !bj;
       if (!zelfde) return 'gewijzigd';
       for (const x of b.boekingen) for (const v of x.verdeling || []) if (!RUBRIEKEN.some((r) => r.code === v.rubriekcode)) throw new Error('FOREIGN KEY constraint failed');
+      // zoals de D1-batch: het beginsaldo kas blijft bij vervangen staan, een nieuw jaar krijgt 0 (S3b)
       if (bj) Object.assign(bj, { iban: b.iban, beginsaldo_cent: b.beginsaldo_cent, gewijzigd_door: wie, gewijzigd_op: nu() });
-      else boekjaren.set(jaar, { jaar, afgesloten: false, iban: b.iban, beginsaldo_cent: b.beginsaldo_cent, aangemaakt_door: wie, aangemaakt_op: nu() });
+      else boekjaren.set(jaar, { jaar, afgesloten: false, iban: b.iban, beginsaldo_cent: b.beginsaldo_cent, beginsaldo_kas_cent: 0, aangemaakt_door: wie, aangemaakt_op: nu() });
       for (const [id, x] of [...boekingen]) if (x.jaar === jaar) boekingen.delete(id);
       for (const x of b.boekingen) nieuweBoekingNu({ ...x, jaar }, wie);
       return 'ok';

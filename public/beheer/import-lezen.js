@@ -10,7 +10,7 @@
 // waarden van I en J in de somrij voor de btw-controle (punt 5, ter info).
 // Meldingen noemen tabblad, cel, kolom en rij, nooit een bedrag of omschrijving.
 import { leesWerkmap, kolomNaam, ZipFout } from './xlsx.js';
-import { maandSaldi, verdelingKlopt, MAANDNAMEN } from './saldi-basis.js';
+import { rekeningSaldi, verdelingKlopt, MAANDNAMEN } from './saldi-basis.js';
 
 // Zelfde grenzen als de Worker (src/beheer/boekingen.js en boekjaar.js; tests/beheer-import.test.js toetst dat ze gelijk zijn)
 export const MAX_BEDRAG = 100000000;
@@ -264,8 +264,9 @@ export function controleerWerkmap({ date1904 = false, bladen = [] }) {
   }
 
   const op = gelezen.flatMap((g) => g.boekingen);
-  // C10 in de Excel telt alleen de bank (C8 + E8 − E10); de app telt nu bank en kas samen (V4; bank en kas apart volgt, S3b)
-  const bank = maandSaldi(jan.begin_cent, op.filter((b) => b.rekening === 'bank'));
+  // C10 in de Excel is het banksaldo (C8 + E8 − E10), net als het banksaldo van de app (S3b: bank en kas apart, saldi-basis.js);
+  // C8 van januari wordt het beginsaldo bank. De kas heeft in de Excel geen beginsaldo: bij een nieuw jaar wordt dat € 0,00.
+  const bank = rekeningSaldi(jan.begin_cent, op, 'bank');
   const maanden = gelezen.map((g) => {
     const M = maandTekst(g.maand);
     const extra = [];
