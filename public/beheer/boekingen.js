@@ -512,12 +512,18 @@ async function toonFormulier(versie, id) {
   const btwTekst = h('span', { id: 'bk-btw-uitleg' });
   const btwKnop = h('button', { class: 'knop-tekst', type: 'button', text: 'Wijzig', 'aria-label': 'Wijzig btw-code', 'aria-expanded': 'false', 'aria-controls': 'bk-btw' });
   const btwKeuze = segmenten({ id: 'bk-btw', legend: 'Btw-code', naam: 'bk-btw', klasse: 'onder-elkaar',
-    keuzes: btwCodes.map((b) => [b.code, `${b.code} · ${b.uitleg}`]), waarde: st.btw_code, onchange: (w) => { st.btw_code = Number(w); btwBijwerken(); } });
+    keuzes: btwCodes.map((b) => [b.code, `${b.code} · ${b.uitleg}`]), waarde: st.btw_code, onchange: (w) => { st.btw_code = Number(w); btwZelf = true; btwBijwerken(); } });
   btwKeuze.hidden = true;
   const zetBtwRadio = () => { for (const r of btwKeuze.querySelectorAll('input')) r.checked = Number(r.value) === Number(st.btw_code); };
-  function btwBijwerken() { btwTekst.textContent = `Btw-code ${st.btw_code} · ${btwUitleg(st.btw_code)}`; }
+  // S3b ronde 2: zonder rubriek (nog niet gekozen, of leeggemaakt na wisselen van kant) volgt de btw-code nog uit de rubriek,
+  // tenzij hij met "Wijzig" zelf is gekozen
+  let btwZelf = false;
+  function btwBijwerken() {
+    btwTekst.textContent = st.rubriek == null && !btwZelf ? 'Btw-code volgt uit de rubriek' : `Btw-code ${st.btw_code} · ${btwUitleg(st.btw_code)}`;
+  }
   const kiesRubriek = (code) => {
     st.rubriek = code;
+    btwZelf = false;
     const r = lijst.find((x) => x.code === code);
     if (r) { st.btw_code = r.btw_code; zetBtwRadio(); btwBijwerken(); }
   };
@@ -541,6 +547,7 @@ async function toonFormulier(versie, id) {
       voorstel = null; // alleen bij de eerste keuze van de kant
     }
     vulRubrieken();
+    btwBijwerken();
   }
   vulRubrieken();
   btwKnop.addEventListener('click', () => {

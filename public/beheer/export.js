@@ -21,7 +21,8 @@ const MELDING = {
 const HULP = 'Download de administratie als Excel voor de accountant, met dezelfde tabbladen als je Excel: een tabblad per maand, OB Aangifte en Q1–Q4 Belastingdienst. De Q-tabbladen zijn eenvoudiger: alleen de bedragen, zonder het formulier en de afbeeldingen.';
 // S3b (brief 2026-12-30-beheer-bank-kas, criterium 9, O71): het bestand heeft alleen het banksaldo, zoals de Excel; bij een periode
 // met kasboekingen staat hier het eindsaldo kas van die periode (met saldi-basis.js, dezelfde rekenwijze als Overzicht)
-const HULP_KAS = (cent) => `Kassaldo aan het eind van deze periode: ${toonBedrag(cent)}. Dat staat niet in het bestand, want je Excel heeft geen kassaldo.`;
+// het bedrag staat in een span.nowrap, zodat het nooit afbreekt (ontwerpgate S3b ronde 1)
+const HULP_KAS = (cent) => ['Kassaldo aan het eind van deze periode: ', h('span', { class: 'nowrap', text: toonBedrag(cent) }), '. Dat staat niet in het bestand, want je Excel heeft geen kassaldo.'];
 const RANG = ['1e', '2e', '3e', '4e'];
 const optieTekst = (j) => (j.afgesloten ? `${j.jaar} (afgesloten)` : String(j.jaar));
 const meervoud = (n, een, meer) => `${n} ${n === 1 ? een : meer}`;
@@ -158,7 +159,8 @@ async function toonExport(versie, gevraagdJaar) {
     const metKas = boekingen.some((b) => inPeriode(b, gekozen) && b.rekening === 'kas');
     kasHulp.hidden = !metKas;
     // het eindsaldo kas van de laatste maand van de periode (december of de laatste maand van het kwartaal)
-    kasHulp.textContent = metKas ? HULP_KAS(rekeningSaldi(gegevens.beginsaldo_kas_cent, boekingen, 'kas')[(gekozen ? 3 * gekozen : 12) - 1].eind_cent) : '';
+    leeg(kasHulp);
+    if (metKas) kasHulp.append(...HULP_KAS(rekeningSaldi(gegevens.beginsaldo_kas_cent, boekingen, 'kas')[(gekozen ? 3 * gekozen : 12) - 1].eind_cent));
   }
 
   function bijwerken() {

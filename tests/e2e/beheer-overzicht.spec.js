@@ -135,6 +135,8 @@ test.describe('overzicht: controle', () => {
       await expect(juniBlok.locator('.label-fout:visible')).toHaveText(['Rubriek past niet bij ontvangen']);
       const juniRij = smal(page) ? juniBlok.locator('.lijst-kaarten li', { hasText: 'Rubriek past niet' }) : juniBlok.locator('tbody tr', { hasText: 'Rubriek past niet' });
       await expect(juniRij).toContainText('Testretour stof');
+      // S3b ronde 2: ook in de tabel ruimte tussen de tekst van het label en de rand
+      expect(await juniRij.locator('.label-fout:visible').evaluate((e) => parseFloat(getComputedStyle(e).paddingLeft))).toBeGreaterThanOrEqual(8);
       // rol lezen: geen link naar de boeking (O72); rol schrijven wel
       await expect(juniRij.locator('a[href^="#boeking/"]')).toHaveCount(rol === 'lezen' ? 0 : 1);
     });
@@ -350,6 +352,9 @@ test.describe('boekingen: saldi per maand', () => {
         const e = await dd.boundingBox();
         expect(Math.abs((t.x + t.width) - (e.x + e.width))).toBeLessThan(2);
       }
+      // S3b ronde 2: de twee eindsaldi staan onder elkaar uitgelijnd (bedragkolom even breed)
+      const links = await eind.locator('dd').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+      expect(links[0]).toBe(links[1]);
     }
     // eindsaldo van een maand = beginsaldo van de volgende, per rekening (februari is leeg)
     const feb = p.locator(`#bk-maand-${J}-02`).locator('..');

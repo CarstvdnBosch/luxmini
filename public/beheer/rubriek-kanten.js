@@ -2,7 +2,7 @@
 // de gekozen oplossing). Eén bron voor de Worker (validatie in src/beheer/boekingen.js, de Controle in src/beheer/saldi.js en
 // GET /api/beheer/rubrieken) en het beheerscherm (de rubriekkeuze in boekingen.js). De kanten volgen de kolommen van de Excel:
 // ontvangsten K 510, M 1300 en Q 1500; uitgaven L 510, O 1400, R 1500 en S–AA 4000–4800. Alleen 510 en 1500 horen bij beide kanten.
-// tests/beheer-kanten.test.js toetst dat RUBRIEK (export-xlsx.js) en RUBRIEKKOLOMMEN (import-lezen.js) hier precies mee kloppen.
+// tests/beheer-kas.test.js toetst dat RUBRIEK (export-xlsx.js) en RUBRIEKKOLOMMEN (import-lezen.js) hier precies mee kloppen.
 
 const BEIDE = Object.freeze(['ontvangen', 'uitgegeven']);
 const ONTVANGEN = Object.freeze(['ontvangen']);

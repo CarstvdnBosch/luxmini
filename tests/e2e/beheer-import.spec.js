@@ -189,7 +189,7 @@ test.describe('voorvertoning en importeren', () => {
     await expect(p.locator('.import-kas')).toHaveText('In dit bestand staan kasboekingen. Die komen in de kas, apart van de bank. Het eindsaldo hieronder is alleen de bank, zoals in je Excel. Je Excel heeft geen beginsaldo kas, dus dat wordt € 0,00.');
     await expect(p.locator('.import-meldingen li', { hasText: /kas/i })).toHaveCount(0);
     await expect(p.locator('.controle-klopt .vink')).toHaveAttribute('aria-hidden', 'true');
-    await expect(p.locator('dl.import-gegevens dt')).toHaveText(['Boekjaar', 'Rekeningnummer', 'Beginsaldo op 1 januari', 'Btw-codes', 'Wat er gebeurt']);
+    await expect(p.locator('dl.import-gegevens dt')).toHaveText(['Boekjaar', 'Rekeningnummer', 'Beginsaldo bank op 1 januari', 'Btw-codes', 'Wat er gebeurt']);
     await expect(p.locator('dl.import-gegevens dd')).toHaveText(['2024', 'NL00 TEST 0000 0000 00', '€ 500,00', 'geen btw: 9 · af te dragen 21%: 7 · voorbelasting 21%: 7',
       'Boekjaar 2024 bestaat nog niet en wordt aangemaakt.']);
     // meldingen ter info staan bij hun maand, ook als alles klopt (ronde 2)
@@ -287,7 +287,7 @@ test.describe('voorvertoning en importeren', () => {
     await kies(page, bouwXlsx(metJaar(fixtureModel(), J)));
     // S3b: het lopende jaar heeft ook een kasuitgave (8 boekingen) en een beginsaldo kas van € 20,00 dat blijft staan (O70)
     await expect(p.locator('dl.import-gegevens dd').last()).toHaveText(`Boekjaar ${J} heeft al 8 boekingen. Die worden vervangen door de 23 uit je Excel.`);
-    await expect(p.locator('.import-begin')).toHaveText(`Nu staat bij ${J} een beginsaldo van € 253,00. Na importeren is dat het beginsaldo uit je Excel.`);
+    await expect(p.locator('.import-begin')).toHaveText(`Nu staat bij ${J} een beginsaldo bank van € 253,00. Na importeren is dat het beginsaldo uit je Excel.`);
     await expect(p.locator('.import-kas')).toHaveText(`In dit bestand staan kasboekingen. Die komen in de kas, apart van de bank. Het eindsaldo hieronder is alleen de bank, zoals in je Excel. Het beginsaldo kas van ${J} (€ 20,00) blijft staan.`);
     const knop = p.getByRole('button', { name: `Vervang alle boekingen van ${J}` });
     await knop.click();
@@ -378,6 +378,20 @@ test.describe('voorvertoning en importeren', () => {
 });
 
 // ---------- Afwijkende indeling (punt 4; O47) ----------
+// S3b ronde 2 (ontwerpgate): het bedrag in de kaszin breekt nooit af, ook niet op 360 px
+test('kaszin op 360 px: het bedrag (nieuw jaar en vervangen) staat op één regel', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobiel', 'breedte wordt hier zelf gezet');
+  await page.setViewportSize({ width: 360, height: 800 });
+  for (const [bestand, bedrag] of [[FIXTURE, '€ 0,00'], [bouwXlsx(metJaar(fixtureModel(), J)), '€ 20,00']]) {
+    await open(page);
+    await kies(page, bestand);
+    const span = paneel(page).locator('.import-kas .nowrap');
+    await expect(span).toHaveText(bedrag);
+    const r = await span.evaluate((e) => ({ regels: e.getClientRects().length, ws: getComputedStyle(e).whiteSpace }));
+    expect(r).toEqual({ regels: 1, ws: 'nowrap' });
+  }
+});
+
 test.describe('afwijkende indeling', () => {
   test('niets opgeslagen, geen importknop, elke regel noemt tabblad, cel, kolom of rij maar nooit een bedrag of omschrijving', async ({ page }) => {
     await open(page);

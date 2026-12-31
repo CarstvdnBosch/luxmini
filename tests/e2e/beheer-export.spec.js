@@ -86,6 +86,16 @@ test.describe('exporteren', () => {
     });
   }
 
+  // S3b ronde 2 (ontwerpgate): het bedrag in de kasregel breekt nooit af, ook niet op 360 px
+  test('kasregel op 360 px: het bedrag staat op één regel', async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobiel', 'breedte wordt hier zelf gezet');
+    await page.setViewportSize({ width: 360, height: 800 });
+    await open(page);
+    const span = p(page).locator('.export-kas .nowrap');
+    await expect(span).toHaveText('€ 57,50');
+    expect(await span.evaluate((e) => [e.getClientRects().length, getComputedStyle(e).whiteSpace])).toEqual([1, 'nowrap']);
+  });
+
   test('afgesloten jaar, rol lezen: de O16-regel, alle vier kwartalen en een werkende download (O16, O52)', async ({ page }) => {
     await open(page, `/beheer#exporteren/${J - 1}`, { rol: 'lezen' });
     await expect(page.locator('#meekijken')).toBeVisible();

@@ -9,7 +9,7 @@
 // app, geen tweede rekenwijze: de btw (I, J, OB Aangifte, Q-tabs) uit btw-basis.js (S4) en het banksaldo (C8, C10, E8, E10)
 // uit saldi-basis.js (rekeningSaldi met 'bank'), zoals de import het eindsaldo vergelijkt (besluit 2: C10 is het banksaldo, zoals
 // de Excel en zoals het banksaldo in Overzicht sinds S3b). Het kassaldo staat niet in het bestand (brief 2026-12-30-beheer-bank-kas).
-// RUBRIEK hieronder klopt precies met KANTEN (rubriek-kanten.js; tests/beheer-kanten.test.js).
+// RUBRIEK hieronder klopt precies met KANTEN (rubriek-kanten.js; tests/beheer-kas.test.js).
 // Zo is een export direct weer te importeren (round-trip met S5).
 //
 // Draait in de browser (de Worker levert alleen de boekingen als JSON, zie src/beheer/export-api.js; meting CPU in het Verloop)

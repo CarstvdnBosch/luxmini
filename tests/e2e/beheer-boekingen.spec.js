@@ -359,6 +359,8 @@ test.describe('boekingen: invoeren', () => {
     const weg = page.locator('#bk-rubriek-weg');
     await expect(weg).toHaveAttribute('aria-live', 'polite');
     await expect(weg).toHaveText('1300 · Verkopen past niet bij uitgegeven en is weggehaald. Kies een rubriek.');
+    // S3b ronde 2: zonder rubriek volgt de btw-code nog uit de rubriek
+    await expect(page.locator('#bk-btw-uitleg')).toHaveText('Btw-code volgt uit de rubriek');
     // 510 en 1500 blijven staan bij wisselen (nooit stil een andere rubriek)
     for (const code of ['510', '1500']) {
       await rubriek.selectOption(code);
@@ -399,6 +401,7 @@ test.describe('boekingen: invoeren', () => {
     await expect(rubriek.locator('option').first()).toHaveText('Kies een rubriek');
     const oud = page.locator('#bk-rubriek-oud');
     await expect(oud).toHaveText('Deze boeking stond op 4200 · Bedrijfsbenodigdheden. Die rubriek hoort bij uitgegeven. Is het een uitgave? Kies dan hierboven Uitgegeven.');
+    await expect(page.locator('#bk-btw-uitleg')).toHaveText('Btw-code volgt uit de rubriek'); // S3b ronde 2
     expect((await rubriek.getAttribute('aria-describedby')).split(' ')).toEqual(expect.arrayContaining(['bk-rubriek-hulp', 'bk-rubriek-oud']));
     // opslaan zonder passende rubriek: "Kies een rubriek." bij het veld (O18), invoer blijft
     await page.getByRole('button', { name: 'Opslaan' }).click();
@@ -408,6 +411,7 @@ test.describe('boekingen: invoeren', () => {
     // de passende kant: de opgeslagen rubriek komt terug
     await page.locator('#bk-richting .seg label', { hasText: 'Uitgegeven' }).click();
     await expect(rubriek).toHaveValue('4200');
+    await expect(page.locator('#bk-btw-uitleg')).toHaveText('Btw-code 0 · geen btw'); // de opgeslagen btw-code komt mee terug
     await page.getByRole('button', { name: 'Opslaan' }).click();
     await expect(page.locator('#boeking-status')).toHaveText('Boeking opgeslagen: Testretour stof, € 15,00.');
     await expect(melding).toHaveCount(0);

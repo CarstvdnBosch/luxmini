@@ -159,12 +159,12 @@ export function toonImport({ toon, meld, wis, terugJaar, klaar }) {
     const gegevens = h('dl', { class: 'gegevens import-gegevens' },
       h('dt', { text: 'Boekjaar' }), h('dd', { text: String(jaar) }),
       h('dt', { text: 'Rekeningnummer' }), h('dd', { text: toonIban(d.iban) }),
-      h('dt', { text: 'Beginsaldo op 1 januari' }), h('dd', { text: toonBedrag(d.beginsaldo_cent) }),
+      h('dt', { text: 'Beginsaldo bank op 1 januari' }), h('dd', { text: toonBedrag(d.beginsaldo_cent) }),
       h('dt', { text: 'Btw-codes' }), h('dd', { text: d.btw_codes.map((n, c) => `${d.uitleg[c] || `btw-code ${c}`}: ${n}`).join(' · ') }),
       h('dt', { text: 'Wat er gebeurt' }), h('dd', { text: gebeurt }));
     // een bestaand jaar krijgt het beginsaldo uit de Excel: dat staat er dan ook (nooit stil iets veranderen)
     const anderBegin = (bj.soort === 'leeg' || bj.soort === 'vervang') && bj.beginsaldo_nu_cent !== d.beginsaldo_cent
-      ? h('p', { class: 'hulp import-begin' }, `Nu staat bij ${jaar} een beginsaldo van `, h('span', { class: 'nowrap', text: toonBedrag(bj.beginsaldo_nu_cent) }),
+      ? h('p', { class: 'hulp import-begin' }, `Nu staat bij ${jaar} een beginsaldo bank van `, h('span', { class: 'nowrap', text: toonBedrag(bj.beginsaldo_nu_cent) }),
         '. Na importeren is dat het beginsaldo uit je Excel.') : null;
 
     // Per maand: desktop een tabel, telefoon kaarten; meldingen direct onder hun maand
@@ -257,7 +257,7 @@ export function toonImport({ toon, meld, wis, terugJaar, klaar }) {
     // beginsaldo kas € 0,00 (de Excel kent er geen), een bestaand jaar houdt zijn beginsaldo kas
     const kasBegin = 'In dit bestand staan kasboekingen. Die komen in de kas, apart van de bank. Het eindsaldo hieronder is alleen de bank, zoals in je Excel.';
     const kasZin = d.kas ? h('p', { class: 'hulp import-kas' }, bj.soort === 'nieuw'
-      ? `${kasBegin} Je Excel heeft geen beginsaldo kas, dus dat wordt € 0,00.`
+      ? [`${kasBegin} Je Excel heeft geen beginsaldo kas, dus dat wordt `, h('span', { class: 'nowrap', text: toonBedrag(0) }), '.']
       : [`${kasBegin} Het beginsaldo kas van ${jaar} (`, h('span', { class: 'nowrap', text: toonBedrag(bj.beginsaldo_kas_nu_cent) }), ') blijft staan.']) : null;
     if (!toon(ander, kop, h('section', { class: 'import-uitslag', 'aria-label': 'Uitslag' }, uitslag), gegevens, anderBegin,
       kasZin, h('section', { class: 'import-maanden', 'aria-labelledby': 'imp-maanden-kop' }, perMaandKop, tabel, kaarten), apart)) return;
